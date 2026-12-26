@@ -10,6 +10,7 @@ import { PRIZES, KIND, STARS, starsOf, total, locked, earn } from './prizes.js';
 import { drawPicto } from './picto.js';
 import { TRACKS, Player, renderTrack, decode, toWav, unlock, audio, bass, beep, sfx } from './music.js';
 import { ls, saveChoreo, deleteChoreo, allChoreos } from './store.js';
+import * as yts from './ytsearch.js';
 import { YTPlayer, parseLink, prepare as ytPrepare } from './youtube.js';
 import * as trk from './tracker.js';
 import { Stage, THEMES } from './stage.js';
@@ -30,7 +31,7 @@ let screen = '', live = [], liveAt = 0, onFrame = null, lagS = .08; // retraso d
 const dances = builtins(), demo = dances[0];
 let levels = [0, 1, 2, 3].map(i => LEVELS[ls.get('levels', [])[i]] ? ls.get('levels', [])[i] : 'normal'), rule = ls.get('rule', 'duelo');
 const cfg = { lag: 0, lite: false, ...ls.get('cfg', {}) }, saveCfg = () => ls.set('cfg', cfg), lag = () => lagS + cfg.lag;
-stage.setLite(cfg.lite);
+cfg.gfx ||= cfg.lite ? 'lite' : 'auto'; stage.setQuality(cfg.gfx);
 // récords por baile y dificultad; los de versiones anteriores cuentan como «Normal»
 const bests = ls.get('bests', {}), bestOf = (c, k) => bests[c.id]?.[k] || (k === 'normal' && (c.id === 'demo' ? ls.get('demoBest', 0) : c.best)) || 0;
 const setBest = (c, k, v) => { (bests[c.id] ||= {})[k] = v; ls.set('bests', bests); };
@@ -182,6 +183,25 @@ function setupUI() {
   chips($('music'), [...Object.entries(TRACKS).map(([k, t]) => [k, t.name]), ['file', 'Mi canción'], ['yt', 'YouTube'], ['none', 'Sin música']], setup.music, v => { setup.music = v; if (v === 'file') $('song').click(); note(); });
   chips($('secs'), [[15, '15 s'], [30, '30 s'], [45, '45 s'], [60, '1 min'], [120, '2 min'], [240, '4 min']], setup.secs, v => { setup.secs = v; }); note();
 }
+// buscador de YouTube: la misma casilla admite un texto o un enlace
+let ytSel = null, ytTurn = 0; const secs = t => (t || '').split(':').reduce((a, b) => a * 60 + (parseInt(b, 10) || 0), 0);
+const ytCard = v => [el('img', { src: v.img, alt: '', loading: 'lazy' }), el('span', { className: 'len', textContent: v.time, hidden: !v.time }), el('b', { textContent: v.title }), el('small', { textContent: v.by })];
+function ytChoose(v) {
+  ytSel = v; $('ytList').replaceChildren(); $('ytMsg').textContent = ''; $('setupMsg').textContent = ''; const p = $('ytPick'); p.hidden = !v; if (!v) return;
+  const from = el('input', { type: 'text', id: 'ytFrom', value: '0:00', inputMode: 'numeric' }), again = el('button', { type: 'button', className: 'btn ghost small', textContent: 'Cambiar' }); again.onclick = () => { ytChoose(null); $('ytLink').focus(); };
+  const lab = el('label', {}, 'Empieza en (min:seg) ', from); $('ytLink').value = ''; p.replaceChildren(el('div', { className: 'vid' }, ...ytCard(v)), el('div', { className: 'opt' }, lab, again));
+}
+async function ytSearch() {
+  const q = $('ytLink').value.trim(), out = $('ytMsg'), me = ++ytTurn; $('setupMsg').textContent = ''; if (!q) { out.textContent = 'Escribe una canción o un artista.'; return; }
+  if (parseLink(q)) { ytChoose(null); $('ytLink').value = q; out.textContent = 'Enlace reconocido. Ya puedes ir a la cámara.'; return; }
+  if (!yts.hasKey()) { out.replaceChildren('Para buscar aquí falta la clave gratuita de YouTube. Ponla en Ajustes o ', el('a', { href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q), target: '_blank', rel: 'noopener', textContent: 'busca en YouTube' }), ' y pega el enlace.'); return; }
+  out.textContent = 'Buscando…'; $('ytFind').disabled = true;
+  try { const vs = await yts.search(q); if (me !== ytTurn) return; ytChoose(null); $('ytLink').value = q; out.textContent = vs.length ? 'Elige un vídeo:' : 'No hay resultados. Prueba con otras palabras.'; $('ytList').replaceChildren(...vs.map(v => { const b = el('button', { type: 'button', className: 'vid' }, ...ytCard(v)); b.onclick = () => ytChoose(v); return b; })); }
+  catch (e) { if (me === ytTurn) { $('ytList').replaceChildren(); out.textContent = e.message; } } finally { $('ytFind').disabled = false; }
+}
+$('ytFind').onclick = ytSearch; $('ytLink').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ytSearch(); } };
+const keyNote = () => { $('ytKeyNote').textContent = yts.ownKey() ? 'Clave guardada en este navegador.' : yts.hasKey() ? 'El juego ya tiene una clave. Pon la tuya solo si quieres usar otra.' : 'Sin clave: puedes seguir pegando enlaces.'; };
+$('ytKey').value = yts.ownKey(); $('ytKey').onchange = () => { yts.setKey($('ytKey').value); keyNote(); }; keyNote();
 const note = () => { $('ytField').hidden = setup.music !== 'yt'; $('songNote').textContent = setup.music !== 'file' ? '' : setup.file ? `Canción: ${setup.file.name}. Si es más corta, la grabación acaba con ella.` : 'Elige un archivo de audio de tu equipo.'; };
 $('song').onchange = () => { setup.file = $('song').files[0] || setup.file; note(); };
 $('goRec').onclick = () => { unlock(); $('setupMsg').textContent = ''; setupUI(); show('setup'); };
@@ -194,7 +214,7 @@ $('recGo').onclick = async () => {
     if (!setup.file) { $('song').click(); return; }
     try { buffer = await decode(setup.file); secs = Math.min(secs, buffer.duration); aud = { kind: 'blob', blob: setup.file.type.startsWith('audio/') ? setup.file : toWav(buffer, secs) }; } catch { $('setupMsg').textContent = 'No se puede leer esa canción. Prueba con un MP3 o un WAV.'; return; }
   } else if (setup.music === 'yt') {
-    const v = parseLink($('ytLink').value); if (!v) { $('setupMsg').textContent = 'Pega un enlace de YouTube, como https://youtu.be/…'; $('ytLink').focus(); return; }
+    const link = parseLink($('ytLink').value), v = link || (ytSel && { id: ytSel.id, from: secs($('ytFrom')?.value) }); if (!v) { $('setupMsg').textContent = 'Busca una canción y elige un vídeo, o pega un enlace de YouTube.'; $('ytLink').focus(); return; }
     $('recGo').disabled = true; $('recGo').textContent = 'Abriendo YouTube…'; try { await ytPrepare(v.id); } catch (e) { $('setupMsg').textContent = e.message; return; } finally { $('recGo').disabled = false; $('recGo').textContent = 'Ir a la cámara'; }
     aud = { kind: 'yt', ...v };
   } else if (setup.music !== 'none') { aud = { kind: 'track', id: setup.music }; buffer = await renderTrack(setup.music, secs); }
@@ -423,7 +443,7 @@ function prizesUI() {
 // ---------- ajustes, mano, calibración y copia
 $('goCfg').onclick = () => { $('cfgMsg').textContent = ''; show('cfg'); cfgUI(); };
 function cfgUI() {
-  chips($('cLite'), [[false, 'Todos los efectos'], [true, 'Modo ligero']], cfg.lite, v => { cfg.lite = v; saveCfg(); stage.setLite(v); });
+  chips($('cLite'), [['auto', 'Automáticos'], ['alto', 'Realistas'], ['lite', 'Modo ligero']], cfg.gfx, v => { cfg.gfx = v; cfg.lite = v === 'lite'; saveCfg(); stage.setQuality(v); });
   chips($('cHand'), [[false, 'Ratón o dedo'], [true, 'Con la mano']], hand.on, handOn); $('cLag').textContent = cfg.cal ? `Retraso medido: ${Math.round((.08 + cfg.lag) * 1000)} ms.` : 'Todavía sin calibrar.'; $('cLagX').hidden = !cfg.cal;
 }
 async function handOn(v) {

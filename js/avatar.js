@@ -2,6 +2,7 @@
 import * as T from '../vendor/three.module.js';
 import { solve } from './body.js';
 import { locked } from './prizes.js';
+import { GFX, fx } from './gfx.js';
 
 export const OPTIONS = {
   skin: ['#ffe0c7', '#f3c19c', '#dea077', '#c17f55', '#99603c', '#704127', '#4b2a1a', '#7ad1ff'],
@@ -29,6 +30,8 @@ export const randomChar = name => ({ name, kid: Math.random() < .35, skin: pick(
 
 const ramp = new T.DataTexture(new Uint8Array([150, 150, 150, 255, 215, 215, 215, 255, 255, 255, 255, 255]), 3, 1); ramp.magFilter = ramp.minFilter = T.NearestFilter; ramp.needsUpdate = true;
 let seq; const sequins = () => { if (seq) return seq; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#999'; g.fillRect(0, 0, 128, 128); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const l = 55 + ((x * 37 + y * 61 + x * y * 7) % 46); g.fillStyle = `hsl(0 0% ${l}%)`; g.beginPath(); g.arc(x * 8 + (y % 2) * 4 + 2, y * 8 + 4, 3.8, 0, 7); g.fill(); } seq = new T.CanvasTexture(c); seq.wrapS = seq.wrapT = T.RepeatWrapping; seq.repeat.set(3, 2); seq.colorSpace = T.SRGBColorSpace; return seq; };
+let fires; const LOOK = { cloth: [.88, 0, { weave: 1, rim: .3 }], skin: [.52, 0, { skin: 1, rim: .2 }], hair: [.55, 0, { strand: 1, rim: .35 }], rubber: [.34, 0, { rim: .4 }], gloss: [.1, 0, { rim: .1 }], metal: [.16, 1, { rim: .3 }] };
+const real = (color, k) => { const [roughness, metalness, o] = LOOK[k]; return fx(new T.MeshStandardMaterial({ color, roughness, metalness }), o); };
 const outline = new T.MeshBasicMaterial({ color: '#2b0b1e', side: T.BackSide });
 outline.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normalize(normal) * 0.011;'); };
 
@@ -38,12 +41,12 @@ export class Avatar {
   constructor() { this.root = new T.Group(); }
 
   build(c) {
-    this.root.traverse(o => { o.geometry?.dispose(); if (o.material && o.material !== outline) o.material.dispose(); });
+    this.root.traverse(o => { o.geometry?.dispose(); if (o.material && o.material !== outline && o.material !== fires) o.material.dispose(); });
     this.root.clear(); this.char = c;
     const kid = c.kid, h = (.9 + c.height * .2) * (kid ? .66 : 1), fat = (.84 + c.build * .5) * (kid ? .84 : 1), wide = kid ? .76 : 1, mats = {};
-    const mat = col => mats[col] ||= new T.MeshToonMaterial({ color: col, gradientMap: ramp });
+    const mat = col => { const k = col === c.skin && mat.k !== 'metal' ? 'skin' : mat.k; return mats[k + col] ||= GFX.real ? real(col, k) : new T.MeshToonMaterial({ color: col, gradientMap: ramp }); }; mat.k = 'cloth';
     const d = this.d = { torso: .47 * h, shoulder: (.15 + c.shoulders * .06 + c.build * .015) * wide, hip: (.075 + c.hips * .035 + c.build * .01) * wide, upArm: .26 * h, foreArm: .24 * h, hand: .05, thigh: .42 * h, shin: .42 * h, foot: kid ? .1 : .13, ankle: kid ? .062 : .075, neck: kid ? .05 : .075, head: .13 };
-    const mesh = (geo, col, parent = this.root, line = true) => { const m = new T.Mesh(geo, mat(col)); m.castShadow = true; m.receiveShadow = line; if (line) m.add(new T.Mesh(geo, outline)); parent.add(m); return m; };
+    const mesh = (geo, col, parent = this.root, line = true) => { const m = new T.Mesh(geo, mat(col)); m.castShadow = true; m.receiveShadow = line; if (line && !GFX.real) m.add(new T.Mesh(geo, outline)); parent.add(m); return m; };
     const lathe = pts => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), 22);
     // cápsula cónica de longitud L (origen en el extremo A, +Y hacia B)
     const limb = (L, r0, r1) => {
@@ -59,25 +62,25 @@ export class Avatar {
       seg('fa' + s, 'el' + s, 'wr' + s, d.foreArm, .043 * F, .034 * F, skin);
       if (long) seg('fs' + s, 'el' + s, 'wr' + s, d.foreArm * .8, .05 * F, .05 * F, tc);
       if (c.top === 'camiseta' || c.top === 'lentejuelas') seg('us' + s, 'sh' + s, 'el' + s, d.upArm * .5, .062 * F, .062 * F, tc);
-      seg('ha' + s, 'wr' + s, 'ha' + s, d.hand, .046, .052, s === 'R' ? c.glove : skin);
+      mat.k = 'rubber'; seg('ha' + s, 'wr' + s, 'ha' + s, d.hand, .046, .052, s === 'R' ? c.glove : skin); mat.k = 'cloth';
       const pant = c.bottom === 'pantalon';
       seg('th' + s, 'hip' + s, 'kn' + s, d.thigh, .082 * F, .058 * F, pant ? bc : skin);
       seg('sn' + s, 'kn' + s, 'an' + s, d.shin, .055 * F, .04 * F, skin);
       if (pant) seg('sp' + s, 'kn' + s, 'an' + s, d.shin * .82, .06 * F, .058 * F, bc);
       if (c.bottom === 'corto') seg('ts' + s, 'hip' + s, 'kn' + s, d.thigh * .55, .092 * F, .084 * F, bc);
-      seg('ft' + s, 'an' + s, 'to' + s, d.foot, .058, .048, c.shoes);
+      mat.k = 'rubber'; seg('ft' + s, 'an' + s, 'to' + s, d.foot, .058, .048, c.shoes); mat.k = 'cloth';
     }
     // torso
     const w = d.shoulder + .015, hp = d.hip + .075 * F, belly = Math.max((.105 * F + c.build * .05) * (kid ? .92 : 1), hp * .82), L = d.torso;
     this.torso = new T.Group(); this.root.add(this.torso);
     const body = mesh(lathe([[.0001, L * .1], [hp * .8, L * .1], [hp * .97, L * .16], [belly, L * .42], [w * .84, L * .72], [w * .9, L * .86], [w * .74, L * .98], [.055, L * 1.05], [.0001, L * 1.06]]), tc, this.torso); body.scale.z = .66 + c.build * .12;
-    if (c.top === 'lentejuelas') { const q = new T.MeshToonMaterial({ color: tc, gradientMap: ramp, map: sequins() }); body.material = q; for (const s of ['L', 'R']) S['us' + s].m.material = q; }
+    if (c.top === 'lentejuelas') { const q = GFX.real ? fx(new T.MeshStandardMaterial({ color: tc, map: sequins(), bumpMap: sequins(), bumpScale: 3, metalness: .85, roughness: .24 }), { rim: .5 }) : new T.MeshToonMaterial({ color: tc, gradientMap: ramp, map: sequins() }); body.material = q; for (const s of ['L', 'R']) S['us' + s].m.material = q; }
     if (c.extra === 'alas') for (const s of [-1, 1]) for (const [x, y, r, sx, sy] of [[.17, .92, -.7, .5, 1.5], [.21, .7, -1.15, .45, 1.25], [.17, .52, -1.6, .4, .95]]) { const f = mesh(new T.SphereGeometry(.14 * (kid ? .8 : 1), 18, 12), c.glove, this.torso); f.position.set(s * x * (kid ? .85 : 1), L * y, -.14); f.rotation.z = s * r; f.scale.set(sx, sy, .22); }
     const pel = mesh(lathe([[.0001, -.09], [hp * .55, -.085], [hp * .92, -.02], [hp, L * .08], [hp * .97, L * .2], [.0001, L * .2]]), bc, this.torso); pel.scale.z = .74 + c.build * .1;
     if (c.bottom === 'falda') { const k = mesh(lathe([[hp * .9, L * .02], [hp * 1.6, -.235], [hp * 1.72, -.225], [hp * 1.72, -.2], [hp * 1.12, L * .05], [hp * .98, L * .2]]), bc, this.torso); k.scale.z = .85; }
     if (c.top === 'sudadera') { const hood = mesh(new T.TorusGeometry(.075, .032, 10, 24), tc, this.torso); hood.position.set(0, L * 1.02, -.015); hood.rotation.x = Math.PI / 2 - .25; }
     seg('nk', 'chest', 'neck', d.neck + .03, .044 * F, .042 * F, skin);
-    this.buildHead(c, mesh, mat);
+    mat.k = 'hair'; this.buildHead(c, mesh, mat);
     this.shadow = null;
   }
 
@@ -86,9 +89,9 @@ export class Avatar {
     const sph = (r, col, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, line = true) => { const m = mesh(new T.SphereGeometry(r, 24, 18), col, H, line); m.position.set(x, y, z); m.scale.set(sx, sy, sz); return m; };
     sph(.128, c.skin, 0, 0, 0, 1, 1.12, 1);
     for (const s of [-1, 1]) {
-      sph(.028, c.skin, s * .127, -.01, 0);
+      sph(.028, c.skin, s * .127, -.01, 0); mat.k = 'gloss';
       sph(.0165, '#2b0b1e', s * .046, .008, .121, 1, 1.5, .5, false); sph(.0055, '#ffffff', s * .046 + .005, .018, .131, 1, 1, .5, false);
-      const b = sph(.02, c.hairColor, s * .048, .052, .113, 1.2, .3, .5, false); b.rotation.z = -s * .15;
+      mat.k = 'hair'; const b = sph(.02, c.hairColor, s * .048, .052, .113, 1.2, .3, .5, false); b.rotation.z = -s * .15;
     }
     sph(.013, c.skin, 0, -.02, .13, 1, .9, .8);
     const mouth = mesh(new T.TorusGeometry(.034, .0065, 8, 18, Math.PI), '#2b0b1e', H, false); mouth.position.set(0, -.042, .116); mouth.rotation.set(-.25, 0, Math.PI);
@@ -102,14 +105,14 @@ export class Avatar {
     if (c.hair === 'monos') { cap(.142, .014, -.004, 1.55); for (const s of [-1, 1]) sph(.066, hc, s * .105, .145, -.03); }
     if (c.hair === 'cresta') { cap(.133, .012, -.002, 1.3); if (!hat) for (let i = 0; i < 6; i++) { const a = -.5 + i * .42; sph(.045, hc, 0, Math.cos(a) * .165, Math.sin(-a) * .15 + .01, .55, 1.25, 1.1); } }
     if (c.hair === 'trenzas') { cap(.142, .014, -.004, 1.55); for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) sph(.04 - i * .003, hc, s * (.128 + i * .006), -.06 - i * .052, -.02, 1, .95, 1); sph(.022, c.glove, s * .152, -.31, -.02); } }
-    if (c.hair === 'fuego') { cap(.14, .014, -.004, 1.5); for (let i = 0; i < 13; i++) { const a = i / 12 * 6.283, q = i ? .075 : 0, k = mesh(new T.ConeGeometry(.042, i ? .15 : .21, 10), i % 2 ? '#ffd23f' : '#ff5a1f', H); k.position.set(Math.cos(a) * q, .17 - q * .35, Math.sin(a) * q - .02); k.rotation.set(Math.sin(a) * q * 5, 0, -Math.cos(a) * q * 5); } }
+    if (c.hair === 'fuego') { cap(.14, .014, -.004, 1.5); for (let i = 0; i < 13; i++) { const a = i / 12 * 6.283, q = i ? .075 : 0, k = mesh(new T.ConeGeometry(.042, i ? .15 : .21, 10), i % 2 ? '#ffd23f' : '#ff5a1f', H); if (GFX.real) { fires ||= fx(new T.MeshStandardMaterial({ color: '#401000', roughness: 1 }), { fire: 1 }); k.material = fires; k.castShadow = false; } k.position.set(Math.cos(a) * q, .17 - q * .35, Math.sin(a) * q - .02); k.rotation.set(Math.sin(a) * q * 5, 0, -Math.cos(a) * q * 5); } }
     const up = c.hair === 'afro' ? .075 : c.hair === 'fuego' ? .03 : 0;
-    if (c.extra === 'corona') { const b = mesh(new T.CylinderGeometry(.108, .1, .05, 26, 1, true), '#ffc21a', H); b.position.y = .145 + up; b.material.side = T.DoubleSide; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + .22, k = mesh(new T.ConeGeometry(.026, .075, 8), '#ffc21a', H); k.position.set(Math.cos(a) * .102, .2 + up, Math.sin(a) * .102); sph(.013, c.glove, Math.cos(a) * .104, .242 + up, Math.sin(a) * .104, 1, 1, 1, false); } }
+    if (c.extra === 'corona') { mat.k = 'metal'; const b = mesh(new T.CylinderGeometry(.108, .1, .05, 26, 1, true), '#ffc21a', H); b.position.y = .145 + up; b.material.side = T.DoubleSide; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + .22, k = mesh(new T.ConeGeometry(.026, .075, 8), '#ffc21a', H); k.position.set(Math.cos(a) * .102, .2 + up, Math.sin(a) * .102); sph(.013, c.glove, Math.cos(a) * .104, .242 + up, Math.sin(a) * .104, 1, 1, 1, false); } }
     if (c.extra === 'orejas') for (const s of [-1, 1]) { const k = mesh(new T.ConeGeometry(.05, .11, 14), hc, H); k.position.set(s * .085, .165 + up, -.005); k.rotation.z = -s * .38; k.scale.z = .55; const q = mesh(new T.ConeGeometry(.028, .066, 12), '#ff9ec4', H, false); q.position.set(s * .085, .157 + up, .021); q.rotation.z = -s * .38; q.scale.z = .4; }
-    if (c.extra === 'antifaz') { for (const s of [-1, 1]) { const g = sph(.05, c.glove, s * .05, .01, .1, 1.15, .78, .42, false); g.rotation.y = s * .3; const t = mesh(new T.ConeGeometry(.02, .06, 10), c.glove, H, false); t.position.set(s * .108, .045, .088); t.rotation.z = -s * .9; } sph(.02, c.glove, 0, .008, .125, 1.4, .8, .4, false); }
+    mat.k = 'gloss'; if (c.extra === 'antifaz') { for (const s of [-1, 1]) { const g = sph(.05, c.glove, s * .05, .01, .1, 1.15, .78, .42, false); g.rotation.y = s * .3; const t = mesh(new T.ConeGeometry(.02, .06, 10), c.glove, H, false); t.position.set(s * .108, .045, .088); t.rotation.z = -s * .9; } sph(.02, c.glove, 0, .008, .125, 1.4, .8, .4, false); }
     if (c.extra === 'gafas') { for (const s of [-1, 1]) { const g = mesh(new T.TorusGeometry(.037, .008, 8, 24), c.glove, H, false); g.position.set(s * .05, .008, .13); g.rotation.y = s * .18; } const b = mesh(new T.CylinderGeometry(.006, .006, .03), c.glove, H, false); b.rotation.z = Math.PI / 2; b.position.set(0, .014, .137); }
     if (c.extra === 'cascos') { const b = mesh(new T.TorusGeometry(c.hair === 'afro' ? .2 : .158, .014, 10, 30, Math.PI), c.glove, H); b.position.y = .01; for (const s of [-1, 1]) sph(.05, c.glove, s * .15, -.005, 0, .6, 1, 1); }
-    if (hat) { const k = mesh(new T.SphereGeometry(.153, 26, 14, 0, Math.PI * 2, 0, 1.45), c.glove, H); k.position.y = .03; k.rotation.x = -.12; k.material.side = T.DoubleSide; const b = mesh(new T.CylinderGeometry(.12, .12, .018, 24), c.glove, H); b.position.set(0, .075, .15); b.scale.z = 1.15; b.rotation.x = .1; }
+    mat.k = 'cloth'; if (hat) { const k = mesh(new T.SphereGeometry(.153, 26, 14, 0, Math.PI * 2, 0, 1.45), c.glove, H); k.position.y = .03; k.rotation.x = -.12; k.material.side = T.DoubleSide; const b = mesh(new T.CylinderGeometry(.12, .12, .018, 24), c.glove, H); b.position.set(0, .075, .15); b.scale.z = 1.15; b.rotation.x = .1; }
   }
 
   /** away: de espaldas, conservando la derecha en su sitio (para correr hacia el fondo). */

@@ -29,6 +29,8 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 | `js/motion.js` | Zancadas, saltos, agacharse e inclinarse |
 | `js/calib.js`, `js/hand.js` | Calibración y manejo con la mano |
 | `js/prizes.js`, `js/backup.js` | Premios y copia de seguridad |
+| `js/gfx.js` | Materiales realistas y procesado final |
+| `js/ytsearch.js`, `js/config.js` | Buscador de YouTube y su clave |
 | `js/picto.js` | Figuras del siguiente paso |
 | `js/avatar.js` | Personajes 3D |
 | `js/stage.js`, `js/scenes.js` | Escenario, luces y fondos |

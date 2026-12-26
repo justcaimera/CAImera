@@ -49,7 +49,8 @@
     <p class="msg" id="cfgMsg" role="status"></p>
     <fieldset><legend>Cámara</legend><p>Una prueba de 12 segundos mide el retraso de tu cámara y comprueba la luz y la distancia. <span id="cLag"></span></p><div class="row"><button class="btn" id="cCal">Calibrar</button><button class="btn ghost" id="cLagX">Quitar calibración</button></div></fieldset>
     <fieldset><legend>Manejar los menús</legend><div class="chips" id="cHand"></div><p class="note">Con la mano, la cámara sigue encendida en los menús. Las imágenes tampoco se guardan ni se envían.</p></fieldset>
-    <fieldset><legend>Efectos</legend><div class="chips" id="cLite"></div><p class="note">El modo ligero quita sombras y resolución para que vaya más fluido en equipos lentos.</p></fieldset>
+    <fieldset><legend>Efectos</legend><div class="chips" id="cLite"></div><p class="note">«Automáticos» baja la calidad si tu equipo no llega a 50 imágenes por segundo. El modo ligero usa un dibujo más sencillo, sin sombras ni reflejos.</p></fieldset>
+    <fieldset><legend>Buscador de YouTube</legend><label for="ytKey">Clave de YouTube</label><input type="password" id="ytKey" autocomplete="off" spellcheck="false"><p class="note" id="ytKeyNote"></p><p class="note">Se crea gratis en <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">Google Cloud</a>, con «YouTube Data API v3». Se guarda solo en este navegador y permite unas 100 búsquedas al día.</p></fieldset>
     <fieldset><legend>Copia de seguridad</legend><p>Guarda en un archivo tus personajes, bailes, récords y premios. No contiene imágenes.</p><div class="row"><button class="btn" id="cSave">Guardar copia</button><button class="btn ghost" id="cLoad">Recuperar copia</button><input type="file" id="cFile" accept=".json,application/json" hidden></div></fieldset>
     <div class="row"><button class="btn ghost" id="full">Pantalla completa</button></div>
   </div>
@@ -75,7 +76,12 @@
   <header><button class="btn ghost" data-go="dance">Volver</button><h2>Nueva coreografía</h2></header>
   <div class="body">
     <fieldset><legend>Música</legend><div class="chips" id="music"></div>
-      <label id="ytField" hidden>Enlace de YouTube<input type="text" id="ytLink" inputmode="url" autocomplete="off" placeholder="https://youtu.be/…"><span class="note">Sonará con el reproductor de YouTube, que se verá en pequeño. Puede haber anuncios y algunos vídeos no lo permiten. Al usarlo, YouTube sabrá qué vídeo pones, pero nunca verá tu cámara.</span></label>
+      <div id="ytField" hidden>
+        <label for="ytLink">Busca una canción en YouTube</label>
+        <div class="find"><input type="search" id="ytLink" autocomplete="off" enterkeyhint="search" placeholder="Canción o artista, o pega un enlace"><button type="button" class="btn small" id="ytFind">Buscar</button></div>
+        <p class="note" id="ytMsg" role="status"></p>
+        <div id="ytPick" hidden></div><div id="ytList"></div>
+        <p class="note">Sonará con el reproductor de YouTube, que se verá en pequeño. Puede haber anuncios. YouTube sabrá qué buscas y qué vídeo pones, pero nunca verá tu cámara. Se aplican las <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">condiciones de YouTube</a> y la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">privacidad de Google</a>.</p></div>
       <input type="file" id="song" accept="audio/*" hidden><p class="note" id="songNote"></p></fieldset>
     <fieldset><legend>Duración</legend><div class="chips" id="secs"></div></fieldset>
     <p>Aléjate hasta que se te vea de la cabeza a los pies, con buena luz. La grabación empieza sola cuando estés en posición.</p>

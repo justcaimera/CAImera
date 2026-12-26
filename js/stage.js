@@ -1,7 +1,8 @@
 // Escenario: luces y sombras, fondo elegido, personaje y confeti.
 import * as T from '../vendor/three.module.js';
 import { Avatar, DEFAULT_CHAR } from './avatar.js';
-import { SCENES, getScene } from './scenes.js';
+import { SCENES, getScene, resetScenes } from './scenes.js';
+import { GFX, U, Pipeline, environment } from './gfx.js';
 
 export const THEMES = {
   coral: ['#ff4f45', '#ff6d57', '#c92a35'], turquesa: ['#00a79d', '#17bdb0', '#00736f'], sol: ['#ffb400', '#ffc62e', '#e07a00'],
@@ -11,6 +12,7 @@ export class Stage {
   constructor(canvas) {
     const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    this.gfx = new Pipeline(r); GFX.real = this.gfx.ok; this.fps = { t: 0, n: 0, s: 0 }; this.cam0 = 0;
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(30, 1, .1, 160);
     this.shift = [0, 0, 1]; this.want = [0, 0, 1]; this.time = 0; this.pulse = 0; this.gap = 1.15; this.view = null;
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
@@ -49,15 +51,25 @@ export class Stage {
   }
   /** Objetos sueltos de un minijuego. */
   extra(g) { if (this.add) this.scene.remove(this.add); this.add = g; if (g) this.scene.add(g); }
-  light(b) { const [c, i, p] = b.sun, [a, d, k] = b.amb; this.sun.color.set(c); this.sun.intensity = i; this.sun.position.set(...p); this.amb.color.set(a); this.amb.groundColor.set(d); this.amb.intensity = k; this.scene.fog = b.fog ? new T.Fog(...b.fog) : null; }
+  light(b) { const [c, i, p] = b.sun, [a, d, k] = b.amb; this.sun.color.set(c); this.sun.intensity = i; this.sun.position.set(...p); this.amb.color.set(a); this.amb.groundColor.set(d); this.amb.intensity = k; this.scene.fog = b.fog ? new T.Fog(...b.fog) : null; this.look = { exposure: .86, ...b.look }; if (GFX.real) { this.sun.intensity = i * 1.25; this.amb.intensity = k * .2; b.env ||= environment(this.r, b); this.scene.environment = b.env; this.scene.environmentIntensity = .4; } else this.scene.environment = null; }
   poseOne(i, p, x = 0, y = 0) { this.cast[i].pose(p, x + this.slotX(i), y); }
-  /** Modo ligero: sin sombras, menos resolución y menos confeti. */
-  setLite(on) { this.lite = on; this.r.setPixelRatio(on ? 1 : Math.min(devicePixelRatio, 1.75)); this.sun.castShadow = !on; this.size(); }
+  /** 'auto' baja la calidad si no llega a 50 imágenes por segundo; 'alto' la mantiene; 'lite' usa el dibujo sencillo, sin sombras ni procesado. */
+  setQuality(q) {
+    const lite = q === 'lite' || !this.gfx.ok, was = GFX.real; this.auto = q === 'auto'; this.lite = q === 'lite'; GFX.real = !lite; this.sun.castShadow = q !== 'lite'; this.sun.shadow.radius = lite ? 3 : 5; this.level(3); this.tried = 0;
+    if (was !== GFX.real) { this.bg.g.visible = false; this.bg = null; resetScenes(); this.ps?.removeFromParent(); this.ps = null; for (const a of this.cast) if (a.key) { a.build(a.char); } this.background(this.bgId); } this.size();
+  }
+  level(n) { this.gfx.setLevel(n); this.r.setPixelRatio(this.lite ? 1 : Math.min(devicePixelRatio, [1, .85, 1, 1.5][n])); this.fps = { t: 0, n: 0, s: 0 }; }
+  /** Mide el ritmo cada tres segundos. Baja hasta llegar a 50 imágenes por segundo; si ni el último nivel mejora, el freno no son los gráficos y los recupera. */
+  pace() {
+    const now = performance.now(), f = this.fps, d = now - (f.t || now); f.t = now; if (!this.auto || this.lite || d > 2500 || document.hidden) return; if (f.n++ < 6) return; f.s += d; if (f.s < 3000) return; const ms = f.s / (f.n - 6), L = this.gfx.level; f.n = 6; f.s = 0;
+    if (ms <= 20) { this.tried = 0; return; } if (L > 1) { this.tried ||= ms; this.level(L - 1); this.size(); return; }
+    if (this.tried) { this.auto = false; if (ms > this.tried * .88) { this.level(3); this.size(); } this.tried = 0; }
+  }
   /** Retrato de un personaje, dibujado con el mismo renderizador. */
   portrait(ch, pose, size = 168) {
     if (!this.ps) { this.ps = new T.Scene(); this.ps.add(new T.HemisphereLight('#ffffff', '#ffd9cc', 1.9)); const l = new T.DirectionalLight('#ffffff', 2.2); l.position.set(-2, 3, 5); this.ps.add(l); this.pa = new Avatar(); this.ps.add(this.pa.root); this.pc = new T.PerspectiveCamera(20, 1, .1, 20); }
     this.pa.build(ch); this.pa.pose(pose, 0, 0); const o = this.pa.joints, top = o.head[1] - o.low; this.pc.aspect = this.w / this.h; this.pc.position.set(0, top * .92, 2.55); this.pc.lookAt(0, top * .93, 0); this.pc.updateProjectionMatrix();
-    this.ps.background = new T.Color(ch.kid ? '#a9ecff' : '#ffe59a'); this.r.render(this.ps, this.pc);
+    this.ps.environment = this.scene.environment; this.ps.environmentIntensity = .4; this.r.setRenderTarget(null); this.ps.background = new T.Color(ch.kid ? '#a9ecff' : '#ffe59a'); this.r.render(this.ps, this.pc);
     const s = this.r.domElement, q = Math.min(s.width, s.height), c = document.createElement('canvas'); c.width = c.height = size; c.getContext('2d').drawImage(s, (s.width - q) / 2, (s.height - q) / 2, q, q, 0, 0, size, size); this.render(0); return c;
   }
   background(id) {
@@ -81,7 +93,7 @@ export class Stage {
     this.cam.fov = this.view ? 46 : 30; this.cam.setViewOffset(this.w, this.h, this.view ? 0 : -sx * this.w, this.view ? 0 : -sy * this.h, this.w, this.h); this.cam.updateProjectionMatrix();
     this.bg.tick?.(this.time, this.pulse); this.cast.forEach((a, i) => { if (!a.root.visible) return; const p = a.root.position, air = Math.max(0, p.y + (a.joints?.low || 0)); this.shadows[i].position.x = p.x; this.shadows[i].position.z = p.z; this.shadows[i].scale.setScalar((1 - Math.min(.6, air)) * (a.char.kid ? .75 : 1)); });
     this.bits.forEach((b, i) => { if (b.y > -1) { b.vy -= 5 * dt; b.vy = Math.max(-1.1, b.vy); b.x += b.vx * dt; b.vx *= .985; b.y += b.vy * dt; b.r += dt * 5; } M.compose(PV.set(b.x || 0, b.y, b.z || 0), Q.setFromEuler(E.set(b.r || 0, (b.r || 0) * .7, 0)), ONE); this.conf.setMatrixAt(i, M); }); this.conf.instanceMatrix.needsUpdate = true;
-    this.r.render(this.scene, this.cam);
+    if (GFX.real) { U.t.value = this.time; this.cam.layers.enable(1); this.gfx.render(this.scene, this.cam, this.sun, this.look); if (dt) this.pace(); } else this.r.render(this.scene, this.cam);
   }
 }
 function soft() { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(30,6,20,.55)'); q.addColorStop(1, 'rgba(30,6,20,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); }

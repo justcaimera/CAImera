@@ -79,7 +79,7 @@ function show(n) {
   if (n === 'home' || n === 'cat' || n === 'retos' || n === 'about' || n === 'char' || n === 'dance' || n === 'setup' || n === 'cfg' || n === 'prizes') stage.theme('coral');
 }
 // en el móvil, el personaje ocupa el hueco que deja libre cada pantalla
-const rect = q => document.querySelector(q).getBoundingClientRect(), FREE = { home: () => [rect('#home h1').bottom - 6, rect('.tiles').top, -.08], review: () => [rect('.rvTop').bottom, rect('.rvBot').top] };
+const rect = q => document.querySelector(q).getBoundingClientRect(), FREE = { home: () => [rect('#home h1').bottom - 6, rect('.tiles').top, -.08], review: () => [rect(rvPick ? '#rvFix' : '.rvTop').bottom, rect('.rvBot').top] };
 function layout() { if (screen === 'game' && G?.ps.length > 1 && innerWidth > 760) return stage.frame(-.03, .015, .76); const [x, y, z] = LAYOUT[screen] || [0, 0, 1]; if (innerWidth <= 760) { const box = FREE[screen]?.(); if (box) return stage.fit(...box); stage.frame(0, { game: -.04, prep: 0 }[screen] ?? -.27, { game: 1 }[screen] ?? .62); } else stage.frame(x, y, screen === 'cup' ? [1, .92, .66, .5][players.length - 1] : z); }
 addEventListener('resize', layout); document.querySelector('.priv').addEventListener('toggle', layout);
 document.addEventListener('click', e => { const g = e.target.closest?.('[data-go]'); if (g) show(g.dataset.go); });
@@ -345,7 +345,7 @@ function movesUI() {
 }
 // corregir un paso suelto
 let rvPick = null, lazy = null, poses = null;
-function fixUI() { $('rvFix').hidden = !rvPick; if (rvPick) $('rvFixT').textContent = `Paso ${draft.moves.indexOf(rvPick) + 1}, segundo ${rvPick.t.toFixed(1).replace('.', ',')}`; }
+function fixUI() { $('rvFix').hidden = !rvPick; if (innerWidth <= 760) layout(); if (rvPick) $('rvFixT').textContent = `Paso ${draft.moves.indexOf(rvPick) + 1}, segundo ${rvPick.t.toFixed(1).replace('.', ',')}`; }
 function fixed(msg, t) { const T = t + take.t0; keepMoves(); remake(); rvPick = draft.moves.reduce((a, m) => !a || Math.abs(m.t - T + take.t0) < Math.abs(a.t - T + take.t0) ? m : a, null); movesUI(); $('rvMsg').textContent = msg; rvPlay(Math.max(0, t - 1)); }
 const nudge = d => { const m = rvPick, i = draft.moves.indexOf(m), lo = i ? draft.moves[i - 1].t + .3 : .2, hi = i < draft.moves.length - 1 ? draft.moves[i + 1].t - .3 : draft.duration - .1; m.t = Math.min(hi, Math.max(lo, m.t + d)); fixed('', m.t); };
 $('fxEarly').onclick = () => nudge(-.1); $('fxLate').onclick = () => nudge(.1);

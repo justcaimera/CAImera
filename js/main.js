@@ -42,6 +42,11 @@ import { Report } from './report.js';
 import * as how from './howto.js';
 import { planner } from './plan.js';
 import { bossMode } from './boss.js';
+import { ninjaMode, moleMode, wipeMode } from './swat.js';
+import { raftMode, leakMode } from './crew.js';
+import { lavaMode, relayMode } from './floor.js';
+import { volleyMode } from './volley.js';
+import { mirrorMode } from './mirror.js';
 
 const $ = id => document.getElementById(id), el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
 const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
@@ -187,9 +192,9 @@ function whoUI() {
   const n = players.length, voices = 1 + (whoFor.parts?.length || 0);
   $('whoN').parentNode.dataset.max = whoFor.max || 4; chips($('whoN'), [1, 2, 3, 4].slice(0, whoFor.max || 4).map(q => [q, q === 1 ? '1 jugador' : `${q}`]), n, q => { while (players.length < q) players.push((chars.find(c => !players.includes(c.id)) || chars[0]).id); players.length = q; spare = null; slot = Math.min(slot, q - 1); whoUI(); });
   ls.set('players', [...players, ...(spare || [])]); char = byId(players[0]); stage.setCast(players.map(byId)); stage.frame(...(innerWidth <= 760 ? [0, -.27, .62] : [.24, .02, [1, 1, .72, .52][n - 1]]));
-  $('whoRule').hidden = n < 2 || (!!whoFor.mode && !(whoFor.sides && n === 2)); $('whoRuleT').textContent = whoFor.sides ? 'Equipos' : 'Puntuación'; chips($('whoRuleC'), whoFor.sides ? [['duelo', 'Uno contra otro'], ['equipo', 'Juntos contra la máquina']] : [['duelo', 'Cada uno por su cuenta'], ['equipo', 'En equipo']], rule, v => { rule = v; ls.set('rule', v); });
+  const pairs = canPair(whoFor), rules = whoFor.sides ? [['duelo', 'Uno contra otro'], ['equipo', 'Juntos contra la máquina']] : [['duelo', 'Cada uno por su cuenta'], ...(whoFor.mode ? [] : [['equipo', 'En equipo']]), ...(pairs ? [['parejas', '2 contra 2']] : [])]; $('whoRule').hidden = n < 2 || (!!whoFor.mode && !(whoFor.sides && n === 2) && !pairs); $('whoRuleT').textContent = whoFor.sides ? 'Equipos' : 'Puntuación'; chips($('whoRuleC'), rules, rules.some(q => q[0] === rule) ? rule : 'duelo', v => { rule = v; ls.set('rule', v); whoUI(); });
   $('whoLvT').textContent = n < 2 ? 'Dificultad' : `Dificultad del jugador ${slot + 1}`; chips($('whoLv'), Object.entries(LVN), levels[slot], v => { levels[slot] = v; ls.set('levels', levels); whoUI(); });
-  $('whoSlots').hidden = n < 2; $('whoHint').textContent = (n < 2 ? 'Elige tu personaje.' : `Poneos en este orden, de izquierda a derecha de la pantalla. Elige el personaje del jugador ${slot + 1}.`) + (voices > 1 && n > 1 ? ' Cada uno tiene sus propios pasos: sigue la fila de tu color.' : '') + (whoFor.sides && n > 2 ? ` Los jugadores 1 y 2 van juntos contra ${n === 3 ? 'el 3 y la máquina' : 'el 3 y el 4'}.` : '');
+  $('whoSlots').hidden = n < 2; $('whoHint').textContent = (n < 2 ? 'Elige tu personaje.' : `Poneos en este orden, de izquierda a derecha de la pantalla. Elige el personaje del jugador ${slot + 1}.`) + (voices > 1 && n > 1 ? ' Cada uno tiene sus propios pasos: sigue la fila de tu color.' : '') + (whoFor.sides && n > 2 ? ` Los jugadores 1 y 2 van juntos contra ${n === 3 ? 'el 3 y la máquina' : 'el 3 y el 4'}.` : '') + (pairs && rule === 'parejas' ? ' Equipo rojo: jugadores 1 y 2. Equipo azul: jugadores 3 y 4.' : '');
   $('whoSlots').replaceChildren(...players.map((id, i) => { const c = byId(id), b = el('button', { type: 'button' }, portrait(c), el('b', { textContent: 'J' + (i + 1) }), el('span', { textContent: c.name }), el('span', { textContent: LVN[levels[i]] })); b.style.setProperty('--j', PCOL[i]); b.setAttribute('aria-pressed', i === slot); b.onclick = () => { slot = i; whoUI(); }; return b; }));
   gallery($('whoPick'), players[slot], c => { players[slot] = c.id; if (slot < players.length - 1) slot++; whoUI(); });
 }
@@ -234,8 +239,8 @@ const play = (aud, buffer, o) => aud.kind === 'yt' ? new YTPlayer(aud, o) : new 
 const waitText = p => p.waiting ? (p.stuck ? 'Si el vídeo no arranca, pulsa ▶ en él.' : 'Esperando al vídeo…') : '';
 
 // ---------- grabar
-const setup = { music: 'yt', secs: 30, yt: 0, file: null }, LONG = 900; // yt: 0 es el vídeo entero, hasta 15 minutos
-$('ytGo').onclick = () => { setup.music = 'yt'; setupUI(); if (!ytSel && matchMedia('(hover: hover)').matches) $('ytLink').focus(); };
+const setup = { music: 'disco', secs: 30, yt: 0, file: null }, LONG = 900; // yt: 0 es el vídeo entero, hasta 15 minutos
+$('ytGo').onclick = () => { const shut = setup.music === 'yt' && !ytSel && !$('ytLink').value.trim(); setup.music = shut ? 'disco' : 'yt'; setupUI(); if (shut) return; if (!ytSel && matchMedia('(hover: hover)').matches) $('ytLink').focus(); };
 function setupUI() {
   chips($('music'), [...Object.entries(TRACKS).map(([k, t]) => [k, t.name]), ['file', 'Mi canción'], ['none', 'Sin música']], setup.music, v => { setup.music = v; if (v === 'file') $('song').click(); note(); });
   note();
@@ -265,9 +270,10 @@ async function ytSearch() {
 $('ytFind').onclick = ytSearch; $('ytLink').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ytSearch(); } };
 const keyNote = () => { $('ytKeyNote').textContent = yts.ownKey() ? 'Clave guardada en este navegador.' : yts.hasKey() ? 'El juego ya tiene una clave. Pon la tuya solo si quieres usar otra.' : 'Sin clave: puedes seguir pegando enlaces.'; };
 $('ytKey').value = yts.ownKey(); $('ytKey').onchange = () => { yts.setKey($('ytKey').value); keyNote(); }; keyNote();
-const note = () => { const yt = setup.music === 'yt'; $('ytField').hidden = !yt; $('ytGo').setAttribute('aria-pressed', yt); $('songNote').textContent = setup.music !== 'file' ? '' : setup.file ? `Canción: ${setup.file.name}. Si es más corta, la grabación acaba con ella.` : 'Elige un archivo de audio de tu equipo.'; secsUI(); };
+const note = () => { const yt = setup.music === 'yt'; $('ytField').hidden = !yt; $('ytGo').setAttribute('aria-expanded', yt); $('ytGo').setAttribute('aria-pressed', yt); $('songNote').textContent = setup.music !== 'file' ? '' : setup.file ? `Canción: ${setup.file.name}. Si es más corta, la grabación acaba con ella.` : 'Elige un archivo de audio de tu equipo.'; secsUI(); };
 $('song').onchange = () => { setup.file = $('song').files[0] || setup.file; note(); };
-$('goRec').onclick = () => { unlock(); $('setupMsg').textContent = ''; setupUI(); show('setup'); };
+$('goRec').onclick = () => { unlock(); $('setupMsg').textContent = ''; if (setup.music === 'yt' && !ytSel) setup.music = 'disco'; setupUI(); show('setup'); };
+$('ytNew').onclick = () => { $('goRec').click(); if (setup.music !== 'yt') $('ytGo').click(); };
 let samples = [], recPlayer = null, take = null;
 
 // los avisos salen al final del panel: se desplaza hasta ellos
@@ -384,7 +390,9 @@ $('rvSave').onclick = async () => {
 // ---------- jugar
 const topOf = (id, v) => { if (v !== undefined) { (bests[id] ||= {}).top = v; ls.set('bests', bests); } return bests[id]?.top || 0; };
 const toolbox = { option: optionOf, who: (c, m) => openWho(c, m), show: n => show(n), sure, $, el, stage, players: () => players.map(byId), chars: () => chars, levels: () => levels.map((l, i) => l === 'auto' ? levelOf(byId(players[i] || players[0]), playing) : l), rule: () => cl.cup ? 'duelo' : rule, lag: () => lag(), match: (...a) => newMatch(...a), results: q => results(q), feed: (...a) => feed(...a), setScore: (...a) => setScore(...a), nameOf: p => nameOf(p), record: topOf };
-const MODES = { jefe: bossMode(toolbox), race: raceMode(toolbox), party: partyMode(toolbox), tenis: tennisMode(toolbox), muros: wallMode(toolbox), boxeo: boxMode(toolbox), bolos: bowlMode(toolbox), portero: keeperMode(toolbox), beisbol: baseballMode(toolbox), basket: basketMode(toolbox), golf: golfMode(toolbox), aventura: adventureMode(toolbox), funcional: fitMode(toolbox), estirar: stretchMode(toolbox), reto: challengeMode(toolbox), fruta: fruitMode(toolbox), simon: simonMode(toolbox), bateria: drumMode(toolbox), esqui: rideMode(toolbox), vuela: flyMode(toolbox) };
+const MODES = { jefe: bossMode(toolbox), race: raceMode(toolbox), party: partyMode(toolbox), tenis: tennisMode(toolbox), muros: wallMode(toolbox), boxeo: boxMode(toolbox), bolos: bowlMode(toolbox), portero: keeperMode(toolbox), beisbol: baseballMode(toolbox), basket: basketMode(toolbox), golf: golfMode(toolbox), aventura: adventureMode(toolbox), funcional: fitMode(toolbox), estirar: stretchMode(toolbox), reto: challengeMode(toolbox), fruta: fruitMode(toolbox), simon: simonMode(toolbox), bateria: drumMode(toolbox), esqui: rideMode(toolbox), vuela: flyMode(toolbox), ninjas: ninjaMode(toolbox), topos: moleMode(toolbox), cristales: wipeMode(toolbox), rapidos: raftMode(toolbox), fugas: leakMode(toolbox), lava: lavaMode(toolbox), relevos: relayMode(toolbox), voley: volleyMode(toolbox), espejo: mirrorMode(toolbox) };
+/** Dos contra dos: con cuatro jugadores, en cualquier juego que puntúe a cada uno por separado. */
+const canPair = c => players.length === 4 && !c.team && !c.sides && !['jefe', 'estirar', 'torneo'].includes(c.mode), pairsOn = () => rule === 'parejas' && !cl.cup && G.ps.length === 4 && G.hum.length === 4 && canPair(G.c || G.what), TEAM = ['Equipo rojo', 'Equipo azul'];
 const cl = club({ ...toolbox, unlock: () => unlock(), dances: () => dances, modes: () => MODES, portrait: c => portrait(c), starRow: (...a) => starRow(...a), color: i => PCOL[i], newPrizes: () => { thumbs = false; }, go: id => id === 'torneo' ? openWho(cl.what) : MODES[id] ? openGame(id) : openWho(dances.find(d => d.id === id)), play: c => startPlay(c) });
 const plan = planner({ ...toolbox, dances: () => dances, chips: (...a) => chips(...a), play: id => { const c = MODES[id]?.what || dances.find(d => d.id === id); capPlayers(c); startPlay(c); } });
 $('eNext').onclick = () => { if (plan.run) plan.next(); else if (cl.cup) cl.resume(); else show('home'); };
@@ -414,7 +422,7 @@ function openCat(k) { if (k === 'you') return openYou(); if (k === 'bailar') ret
 const lastGame = () => { const l = ls.get('last', null); return l && (MODES[l.id] || l.id) ? l : null; };
 function homeUI() { cl.dailyUI(); }
 $('goLast').onclick = async () => { unlock(); const l = lastGame(); if (MODES[l.id]) return openGame(l.id); const c = [...await allChoreos(), ...dances, ...retos()].find(q => q.id === l.id); c ? openWho(c) : show('dance'); };
-$('goAny').onclick = () => { unlock(); const l = ls.get('last', null)?.id, all = [...GAMES.filter(g => g.id !== 'reto').map(g => MODES[g.id].what), ...dances.slice(0, 4)].filter(c => c.id !== l && c.id !== whoFor?.id); openWho(all[Math.floor(Math.random() * all.length)]); };
+$('goAny').onclick = () => { unlock(); const l = ls.get('last', null)?.id, all = [...GAMES.filter(g => g.id !== 'reto' && !MODES[g.id].what.cam).map(g => MODES[g.id].what), ...dances.slice(0, 4)].filter(c => c.id !== l && c.id !== whoFor?.id); openWho(all[Math.floor(Math.random() * all.length)]); };
 $('rtBack').onclick = () => openCat('accion');
 const bufferFor = c => c.audio.kind === 'track' ? renderTrack(TRACKS[c.audio.id] ? c.audio.id : 'disco', c.audioStart + c.duration + 1) : c.audio.kind === 'blob' ? decode(c.audio.blob) : null;
 function openHow(c, go, back) { const S = how.stepsOf(c); let t0 = performance.now(); $('hwName').textContent = c.name; $('hwNo').checked = !!ls.get('how', {}).no; $('hwList').replaceChildren(...S.map((s, i) => { const b = el('button', { type: 'button', textContent: s.t }); b.onclick = () => { t0 = performance.now() - i * how.HOLD * 1000; }; return el('li', {}, b); }));
@@ -437,7 +445,7 @@ function newMatch(cast, extra) {
   show('game'); stage.setCast(cast); if (n > 1 && innerWidth > 760) stage.frame(-.03, .015, .76); // hueco para los marcadores
   $('gScore').hidden = $('gStars').hidden = n > 1 || !!extra.prac; $('multi').hidden = n < 2; $('multi').style.setProperty('--n', n); $('prac').hidden = !extra.prac;
   $('multi').replaceChildren(...G.ps.map((p, i) => { p.sc = el('strong', { textContent: '0' }); p.st = el('div', { className: 'stars' }); p.fd = el('div', { className: 'fd' }); const d = el('div', { className: 'pl' }, portrait(p.ch), el('div', {}, el('b', { textContent: nameOf(p) }), p.sc, p.st), p.fd); d.style.setProperty('--j', PCOL[i]); return d; }));
-  G.ps.forEach(p => setScore(p, 0));
+  G.ps.forEach(p => setScore(p, 0)); if (pairsOn()) [...$('multi').children].forEach((d, i) => { d.dataset.team = i < 2 ? 0 : 1; });
   onFrame = people => {
     const now = performance.now(), t = G.player.time() - lag() * (G.player.rate || 1), seen = assign(people, G.anchors), sw = G.swap?.(t), who = sw ? [seen[1], seen[0]] : seen; live = who; G.rep.frames++; G.w.see(people, now); seen.forEach((f, i) => { if (f) G.anchors[i] += (f.hx - G.anchors[i]) * .25; });
     who.forEach((f, i) => { // al cruzarse, cada persona sigue siendo la misma en el otro lado
@@ -552,6 +560,7 @@ function results({ name, s, team, stars, best, tip = '', rows, prac = [], prizes
   const { ps } = G, many = ps.length > 1, rank = [...ps].sort((a, b) => b.score - a.score), top = rank[0], n = starsOf(s); G.player.stop(); G.held = false; $('eNext').hidden = true; $('eAgain').classList.add('main'); const cupOn = !!cl.cup, W = G.c || G.what, plus = cl.after(G, { s, name }), pn = cupOn ? '' : plan.after(W.id), rv = rival && !team && W.id === rival.id ? s > rival.s ? `¡Reto superado! ${num(s)} frente a ${num(rival.s)}.` : `Te falta poco para superar el reto: ${num(s)} de ${num(rival.s)}.` : ''; prizes = [...prizes, ...plus.prizes]; best = [rv, pn, plus.note, best].filter(Boolean).join(' '); const slow = G.slow > 1 / 20 && !cfg.lite;
   show('end'); const tie = many && Math.round(rank[1].score) === Math.round(top.score); stage.setCast(ps.map(p => p.ch)); party4 = ps.map((p, i) => ({ ch: p.ch, won: team || !many ? n > 1 : tie ? Math.round(p.score) === Math.round(top.score) : p === top, i })); if (many && innerWidth > 760) stage.frame(.24, .02, [1, 1, .72, .52][ps.length - 1]);
   const words = ['¡A por otra!', '¡Buen comienzo!', '¡Muy bien!', '¡Qué ritmo!', '¡Impresionante!', '¡Leyenda!'][n];
+  const duo = pairsOn() && !team ? [0, 2].map(i => Math.round((ps[i].score + ps[i + 1].score) / 2)) : null, wt = duo && (duo[0] === duo[1] ? -1 : duo[0] > duo[1] ? 0 : 1); if (duo) { title = wt < 0 ? '¡Empate entre equipos!' : `¡Gana el ${TEAM[wt].toLowerCase()}!`; best = `${TEAM[0]} (${nameOf(ps[0])} y ${nameOf(ps[1])}): ${num(duo[0])}. ${TEAM[1]} (${nameOf(ps[2])} y ${nameOf(ps[3])}): ${num(duo[1])}. ${best}`; party4.forEach((q, i) => { q.won = wt < 0 || (i < 2 ? 0 : 1) === wt; }); }
   $('eTitle').textContent = title || (many && !team ? (top.score < 1 ? '¡A por otra!' : tie ? '¡Empate!' : `¡Gana ${nameOf(top)}!`) : words); $('eName').textContent = name;
   const solo = !many || team || stars; $('eStars').hidden = $('eScore').hidden = !solo || !!stars; $('eRows').hidden = !rows; $('eRank').hidden = !many || team && ps.every(p => Math.round(p.score) === Math.round(ps[0].score)); $('eBest').textContent = best; $('eTip').textContent = tip; $('eSlow').hidden = !slow;
   if (many) $('eRank').replaceChildren(...rank.map(p => { const st = el('div', { className: 'stars' }); starRow(st, starsOf(p.score), true); const l = el('li', {}, el('b', { className: 'pos', textContent: rank.findIndex(q => Math.round(q.score) === Math.round(p.score)) + 1 }), portrait(p.ch), el('div', {}, el('b', { textContent: nameOf(p) }), st), el('strong', { textContent: unit(Math.round(p.score), p) })); l.style.setProperty('--j', PCOL[ps.indexOf(p)]); return l; }));
@@ -680,7 +689,7 @@ function loop(now) {
   } else if (screen === 'how' && demoTick) { const [p, x, y] = demoTick(now); stage.pose(p, x, y); }
   else if (screen === 'end' && party4.length) { party4.forEach(q => { const [p, y] = cheer(q.ch, q.won, idle, q.i); stage.poseOne(q.i, p, 0, y); }); }
   else if (screen === 'cup' && (stage.step = sdt, cl.tick(idle))) { /* podio */ } else { const [x, y, g] = rootAt(c, t); stage.pose(screen === 'char' || screen === 'prizes' ? REST : poseAt(c, t), screen === 'char' ? 0 : x, screen === 'char' ? 0 : y, screen === 'char' || screen === 'prizes' ? 1 : g); }
-  if (screen !== 'rec') { const own = screen === 'review' ? draft : screen === 'game' ? G?.c : null; stage.render(paused ? 0 : sdt, own && own.audio.kind !== 'yt' ? bass() : .5 + .5 * Math.cos(idle * 12.36)); }
+  if (screen !== 'rec' && !(screen === 'game' && G?.flat)) { const own = screen === 'review' ? draft : screen === 'game' ? G?.c : null; stage.render(paused ? 0 : sdt, own && own.audio.kind !== 'yt' ? bass() : .5 + .5 * Math.cos(idle * 12.36)); }
 }
 // si la página se recargó al conceder la cámara, se vuelve donde estaba
 const back = ls.get('resume', null); ls.set('resume', null); show('home'); eHandUI(); inst.start(new URL(import.meta.url).searchParams.get('v'));

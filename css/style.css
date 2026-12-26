@@ -262,3 +262,15 @@ html,body{overflow:hidden;height:100%}#home{overflow:hidden}
 @media (prefers-reduced-motion:reduce){#cover .wall i{animation:none}}
 /* Créditos: un solo desplegable con autoría, privacidad y aviso legal */
 #creds{align-self:flex-start}#creds summary{min-height:44px;gap:14px}#creds[open]{z-index:5}.cbox{display:none}#creds[open] .cbox{display:grid;gap:10px;position:absolute;left:-3px;bottom:calc(100% + 6px);width:min(420px,calc(100vw - 28px));padding:16px 18px;background:#fff;border:3px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--ink)}#creds .cbox p{position:static;margin:0;padding:0;border:0;background:none;border-radius:0}#creds .cp{display:flex;gap:10px}#creds .cp b{display:inline}#creds .cl{display:flex;flex-wrap:wrap;gap:4px 20px}#creds .cl a,#creds .cl button{border:0;background:none;padding:6px 0;min-height:44px;display:inline-flex;align-items:center;color:var(--ink);font:inherit;font-weight:800;text-decoration:underline}
+/* YouTube en Bailar, equipos y juegos nuevos */
+.newc.yt{background:#d9002c;color:#fff}.newc.yt:hover{background:#f00033}.newc.yt svg{width:52px;height:37px;flex:none}
+.pl[data-team]{position:relative}.pl[data-team="0"]{box-shadow:0 0 0 4px #e8232f}.pl[data-team="1"]{box-shadow:0 0 0 4px #2f6bff}
+#mirror{position:absolute;inset:0;width:100%;height:100%;z-index:0;background:var(--ink)}#game:has(>#mirror)>:not(#mirror){z-index:1}#game[data-sport=espejo]~#pip.game{display:none}
+#game[data-sport=fugas] .wait,#game[data-sport=espejo] .wait{padding:0 12%}
+#game[data-sport=lava] .pl .stars{color:#e8232f;font-size:18px;letter-spacing:1px}
+@media(min-width:761px){#game[data-sport=espejo] #multi,#game[data-sport=espejo][data-n="1"] #multi{top:auto;bottom:26px;left:20px;right:20px;justify-content:center}#game[data-sport=espejo] #feed{top:auto;bottom:24%}}
+@media(min-width:761px) and (min-height:481px){#cat[data-k=accion] #catList,#cat[data-k=reflejos] #catList{grid-template-columns:repeat(5,1fr)}}
+@media(min-width:761px) and (max-width:1180px){#cat[data-k=accion] .card b,#cat[data-k=reflejos] .card b{font-size:15px;padding:6px 8px 0}#cat[data-k=accion] .card span:not(.ft *),#cat[data-k=reflejos] .card span:not(.ft *){font-size:13px;padding:0 8px}}
+@media(min-width:761px) and (max-width:1180px) and (max-height:620px){#cat[data-k=accion] .card>span:not(.ft),#cat[data-k=reflejos] .card>span:not(.ft){display:none}}
+@media(min-width:761px){#dTabs{gap:5px}#dTabs button{padding:4px 7px;font-size:14px}}
+@media(min-width:1181px) and (max-width:1420px){#cat[data-k=accion] .card b,#cat[data-k=reflejos] .card b{font-size:17px}}

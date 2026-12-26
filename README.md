@@ -2,7 +2,7 @@
 
 **[Jugar ahora](https://justcaimera.github.io/CAImera/)**
 
-Videojuego para el navegador, de 1 a 4 jugadores, que usa la cámara web como mando: baile, siete deportes, aventuras, juegos de reflejos, retos con vídeo, entrenamiento y estiramientos. En Baile grabas una coreografía, tu personaje 3D la aprende y quien juega la imita para ganar puntos y estrellas.
+Videojuego para el navegador, de 1 a 4 jugadores, que usa la cámara web como mando: baile, ocho deportes, aventuras, juegos de reflejos, retos con vídeo, entrenamiento y estiramientos. En Baile grabas una coreografía, tu personaje 3D la aprende y quien juega la imita para ganar puntos y estrellas.
 
 ## Jugar en local
 
@@ -39,6 +39,11 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 | `js/glide.js` | Esquí, surf y Vuela |
 | `js/reflex.js`, `js/drums.js` | Corta la fruta, Simón dice y Batería |
 | `js/boss.js` | Jefe final, en equipo |
+| `js/swat.js` | Ninjas, Topos y Limpiacristales |
+| `js/crew.js` | Rápidos y Tapa las fugas, en equipo |
+| `js/floor.js` | El suelo es lava y Relevos locos |
+| `js/volley.js` | Voleibol |
+| `js/mirror.js` | Espejo loco. Dibuja la cámara en un lienzo de la página: la imagen no se guarda ni se envía |
 | `js/adapt.js`, `js/watch.js`, `js/report.js` | Dificultad automática, avisos de cámara e informe de partida |
 | `js/howto.js`, `js/plan.js`, `js/photo.js`, `js/cheer.js` | Demostración, plan semanal, foto del podio y celebraciones |
 | `js/wellness.js` | Entrenamiento funcional y Estiramientos |
@@ -72,6 +77,8 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 - [x] Esquí y surf, y Vuela, para 1 o 2 jugadores
 - [x] Corta la fruta, Batería (también con YouTube) y Simón dice, de 1 a 4 jugadores
 - [x] Jefe final, de 1 a 4 jugadores en equipo
+- [x] Rápidos, Tapa las fugas, Ninjas, Topos, Limpiacristales, El suelo es lava, Voleibol, Espejo loco y Relevos locos
+- [x] 2 contra 2 con cuatro jugadores
 - [x] Dificultad automática, avisos de cámara e informe de partida sin imágenes
 - [x] Demostración de cada juego, favoritos, listas recomendadas y plan semanal
 - [x] Retos por enlace, foto del podio, celebraciones y música propia para cada juego

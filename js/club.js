@@ -13,7 +13,7 @@ const days = n => `${n} ${n === 1 ? 'día' : 'días'}`, PTS = [10, 7, 5, 3], WIN
 export function club(x) {
   const { $, el } = x; let cup = null;
   // ---------- reto del día: el mismo para todo el mundo, según la fecha
-  const pool = () => [...GAMES.filter(g => g.id !== 'reto').map(g => ({ id: g.id, name: g.name, game: true })), ...x.dances().filter(d => d.id !== 'demo' && !d.parts?.length).map(d => ({ id: d.id, name: d.name }))];
+  const pool = () => [...GAMES.filter(g => !['reto', 'espejo'].includes(g.id)).map(g => ({ id: g.id, name: g.name, game: true })), ...x.dances().filter(d => d.id !== 'demo' && !d.parts?.length).map(d => ({ id: d.id, name: d.name }))];
   function today() { const l = pool(), n = Math.floor(Date.parse(day() + 'T12:00:00Z') / 864e5); return l[(n * 7) % l.length]; }
   const daily = () => { const d = ls.get('daily', {}); return { last: d.last || '', best: +d.best || 0, n: d.last === ago(0) || d.last === ago(1) ? +d.n || 0 : 0, done: d.last === ago(0) }; };
   function dailyUI() { const t = today(), d = daily(); $('goDay').lastChild.replaceChildren(el('b', { textContent: d.done ? 'Reto de hoy, hecho' : `Reto de hoy: ${t.name}` }), el('small', { textContent: d.n ? `Racha de ${days(d.n)}` : 'Empieza tu racha' })); $('goDay').classList.toggle('done', d.done); }
@@ -40,7 +40,7 @@ export function club(x) {
   const what = { id: 'torneo', mode: 'torneo', name: 'Torneo', how: 'Varias pruebas seguidas y un podio al final. En cada una se reparten puntos según el puesto; si juegas solo, puntúas de 0 a 100.', opt: { key: 'cupN', title: 'Duración', items: [['3', '3 pruebas'], ['5', '5 pruebas'], ['7', '7 pruebas']] }, opt2: { key: 'cupK', title: 'Pruebas', items: [['mix', 'De todo'], ['deportes', 'Deportes'], ['bailar', 'Bailes'], ['accion', 'Acción'], ['reflejos', 'Reflejos']] } };
   const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   function start() {
-    const n = +x.option(what), kind = x.option(what, 2), of = c => mix(c === 'bailar' ? x.dances().filter(d => !d.parts?.length) : GAMES.filter(g => g.cat === c && g.id !== 'reto' && x.players().length <= (x.modes()[g.id].what.max || 4)).map(g => x.modes()[g.id].what)), decks = { bailar: of('bailar'), deportes: of('deportes'), accion: of('accion'), reflejos: of('reflejos') };
+    const n = +x.option(what), kind = x.option(what, 2), of = c => mix(c === 'bailar' ? x.dances().filter(d => !d.parts?.length) : GAMES.filter(g => g.cat === c && !['reto', 'espejo'].includes(g.id) && x.players().length <= (x.modes()[g.id].what.max || 4)).map(g => x.modes()[g.id].what)), decks = { bailar: of('bailar'), deportes: of('deportes'), accion: of('accion'), reflejos: of('reflejos') };
     const order = kind === 'mix' ? mix(['bailar', 'deportes', 'accion', 'reflejos']) : [kind], list = []; for (let i = 0; list.length < n; i++) { const k = order[i % order.length]; if (!decks[k].length) decks[k] = of(k).filter(c => c.id !== list.at(-1)?.id); list.push(decks[k].pop()); }
     cup = { list, i: 0, pts: x.players().map(() => 0), marks: [], cast: x.players() }; x.show('cup'); cupUI();
   }

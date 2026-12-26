@@ -104,7 +104,7 @@ function tower(n, L) {
   return { g, put, metal, fog: ['#dff0ff', 36, 90], sun: ['#fff0d2', 3, [-4, 6, 6]], amb: ['#ffffff', '#b8cfe8', GFX.real ? 2.4 : 1.8], look: { fogC: '#ffffff', fogK: [.001, .3, 14], sunAt: [-13, 18, -40], shafts: 0, exposure: .9 } };
 }
 export function wipeMode(x) {
-  const what = { id: 'cristales', mode: 'cristales', name: 'Limpiacristales', cat: 'reflejos' }, BR = { facil: .3, normal: .25, dificil: .2 }, GOAL = { facil: 7, normal: 7, dificil: 7 };
+  const what = { id: 'cristales', mode: 'cristales', name: 'Limpiacristales', cat: 'reflejos' }, BR = { facil: .3, normal: .25, dificil: .2 }, GOAL = { facil: 10, normal: 11, dificil: 11 };
   async function start() {
     const music = await renderLoop('cristales'), n = x.players().length, L = n === 1 ? 2.6 : 2.05, X = lanes(n, L), w = tower(n, L), order = DIRT.map((_, i) => i).sort(() => Math.random() - .5); let over = 0;
     const A = open(x, what, start, { world: w, view: { pos: by(n, [[0, 1.45, 4], [0, 1.6, 5], [0, 1.8, 6.5], [0, 2, 8.2]]), look: [0, 1.2, -2] }, music, name: 'Limpiacristales: un minuto', wait: 'Frota el cristal con las dos manos hasta dejarlo limpio', hold: 1.2, tick, person: (p, f, t) => rub(p, p.b.see(f, t, p.av.d), t) }), { ps, say, card, G } = A; G.info = () => ({});
@@ -119,13 +119,13 @@ export function wipeMode(x) {
     function rub(p, b, t) {
       if (over || t < 0 || t < p.flash + .55) return; const ox = p.ox || 0, r = BR[p.lv] * Math.max(.8, b.k) * CW / p.W; let moved = false; p.q.globalCompositeOperation = 'destination-out'; p.q.lineCap = 'round'; p.q.lineWidth = r * 2;
       for (const h of HANDS) { const a = b.pts[h]; if (!a.ok || !a.now) continue; const U = o => [(o.x + ox + p.W / 2) / p.W * CW, (1 - (o.y - p.y0) / p.H) * CH], u = U(a.was || a.now), v = U(a.now); p.q.beginPath(); p.q.moveTo(...u); p.q.lineTo(v[0] + .1, v[1]); p.q.stroke(); moved = true; const x0 = Math.min(u[0], v[0]) - r, x1 = Math.max(u[0], v[0]) + r, y0 = Math.min(u[1], v[1]) - r, y1 = Math.max(u[1], v[1]) + r; for (let y = Math.max(0, Math.floor(y0 / 12)); y <= Math.min(GY - 1, y1 / 12); y++) for (let c = Math.max(0, Math.floor(x0 / 12)); c <= Math.min(GX - 1, x1 / 12); c++) { if (p.cell[y * GX + c]) continue; if (near([c * 12 + 6, y * 12 + 6], { x: u[0], y: u[1] }, { x: v[0], y: v[1] }) < r) { p.cell[y * GX + c] = 1; p.left--; } } }
-      if (moved) p.tx.needsUpdate = true; const was = p.pct; p.pct = 1 - p.left / (GX * GY); if (Math.floor(p.pct * 5) > Math.floor(was * 5)) beep(0, 900 + p.pct * 700, .05, .09); if (p.pct > .84) { p.n++; p.flash = t; p.q.clearRect(0, 0, CW, CH); p.tx.needsUpdate = true; sfx.gold(); say(p, p.n % 3 ? 'perfect' : 'gold', '¡RELUCIENTE!', `${plural(p.n, 'ventana', 'ventanas')}`); p.redo = true; } card(p, `${Math.round(p.redo ? 100 : p.pct / .84 * 100)} %`, `Ventana ${p.n + (p.redo ? 0 : 1)}`);
+      if (moved) p.tx.needsUpdate = true; const was = p.pct; p.pct = 1 - p.left / (GX * GY); if (Math.floor(p.pct * 5) > Math.floor(was * 5)) beep(0, 900 + p.pct * 700, .05, .09); if (p.pct > .72) { p.n++; p.flash = t; p.q.clearRect(0, 0, CW, CH); p.tx.needsUpdate = true; sfx.gold(); say(p, p.n % 3 ? 'perfect' : 'gold', '¡RELUCIENTE!', `${plural(p.n, 'ventana', 'ventanas')}`); p.redo = true; } card(p, `${Math.round(p.redo ? 100 : p.pct / .72 * 100)} %`, `Ventana ${p.n + (p.redo ? 0 : 1)}`);
     }
     function tick(t, dt) {
       if (!over && t > WSECS) { over = t + 1.8; A.big('¡Tiempo!'); clap(1.5); sfx.gold(); } if (over && t > over) return finish(); A.bar(t / WSECS);
       for (const p of ps) { p.ox = clamp(p.walk.vx * .9, -.3, .3); if (p.redo && t > p.flash + .55) { p.redo = false; fresh(p); card(p, '0 %', `Ventana ${p.n + 1}`); } p.pane.position.x = X(p.i) + (p.redo ? 0 : Math.max(0, .5 - (t - p.flash - .55)) * (p.n ? -1.2 : 0)); p.pane.material.opacity = .93; x.stage.stand(p.i, A.live(p), X(p.i) + p.ox, 0, 0, false); HANDS.forEach((s, i) => { const h = A.hand(p, s); p.tool[i].position.set(h[0], h[1], .5); }); }
     }
-    function finish() { ps.forEach(p => { p.tot = p.n + Math.min(1, p.pct / .84) * (p.redo ? 0 : 1); p.score = clamp(p.tot / GOAL[p.lv], 0, 1) * 10000; }); A.end({ rec: p => +p.tot.toFixed(1), best: v => `${String(v).replace('.', ',')} ventanas`, unit: p => `${p.tot.toFixed(1).replace('.', ',')} ventanas`, tip: 'Con las dos manos a la vez y pasadas largas se limpia mucho más rápido.' }); }
+    function finish() { ps.forEach(p => { p.tot = p.n + Math.min(1, p.pct / .72) * (p.redo ? 0 : 1); p.score = clamp(p.tot / GOAL[p.lv], 0, 1) * 10000; }); A.end({ rec: p => +p.tot.toFixed(1), best: v => `${String(v).replace('.', ',')} ${v === 1 ? 'ventana' : 'ventanas'}`, unit: p => `${p.tot.toFixed(1).replace('.', ',')} ${p.tot.toFixed(1) === '1.0' ? 'ventana' : 'ventanas'}`, tip: 'Con las dos manos a la vez y pasadas largas se limpia mucho más rápido.' }); }
   }
   return { what, start, warm: () => renderLoop('cristales') };
 }

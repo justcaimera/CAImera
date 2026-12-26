@@ -76,7 +76,7 @@ export class Avatar {
       seg('fa' + s, 'el' + s, 'wr' + s, d.foreArm, .043 * F, .034 * F, skin);
       if (long) seg('fs' + s, 'el' + s, 'wr' + s, d.foreArm * .8, .05 * F, .05 * F, tc);
       if (c.top === 'camiseta' || c.top === 'lentejuelas') seg('us' + s, 'sh' + s, 'el' + s, d.upArm * .5, .062 * F, .062 * F, tc);
-      mat.k = 'rubber'; seg('ha' + s, 'wr' + s, 'ha' + s, d.hand, .046, .052, s === 'R' ? c.glove : skin); mat.k = 'cloth';
+      mat.k = 'rubber'; seg('ha' + s, 'wr' + s, 'ha' + s, d.hand, .046, .052, skin); mat.k = 'cloth';
       const pant = c.bottom === 'pantalon';
       seg('th' + s, 'hip' + s, 'kn' + s, d.thigh, .082 * F, .058 * F, pant ? bc : skin);
       seg('sn' + s, 'kn' + s, 'an' + s, d.shin, .055 * F, .04 * F, skin);

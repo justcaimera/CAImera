@@ -121,7 +121,7 @@ function charForm() {
   const age = el('div', { className: 'chips' }); chips(age, [[true, 'Infantil'], [false, 'Adulto']], !!char.kid, v => setChar('kid', v)); out.push(el('fieldset', {}, el('legend', { textContent: 'Edad' }), age));
   out.push(sl); colors('skin', 'Piel', OPTIONS.skin); opts('hair', 'Peinado', OPTIONS.hair); colors('hairColor', 'Color de pelo', OPTIONS.hairColor);
   opts('top', 'Parte de arriba', OPTIONS.top); colors('topColor', 'Color de arriba', OPTIONS.cloth); opts('bottom', 'Parte de abajo', OPTIONS.bottom); colors('bottomColor', 'Color de abajo', OPTIONS.cloth);
-  colors('shoes', 'Zapatillas', OPTIONS.cloth); opts('extra', 'Complemento', OPTIONS.extra); colors('glove', 'Guante y complemento', OPTIONS.cloth); F.replaceChildren(...out); charGallery();
+  colors('shoes', 'Zapatillas', OPTIONS.cloth); opts('extra', 'Complemento', OPTIONS.extra); colors('glove', 'Color del complemento', OPTIONS.cloth); F.replaceChildren(...out); charGallery();
 }
 $('random').onclick = () => { if (char.model) { const o = chars.filter(c => c.model && c !== char); useChar(o[Math.floor(Math.random() * o.length)]); stage.burst(30); return; } Object.assign(char, randomChar(char.name)); saveChars(); stage.setCast([char]); charForm(); stage.burst(30); };
 

@@ -35,7 +35,7 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 
 ## Privacidad
 
-La imagen de la cámara se analiza en el propio equipo y no se envía a ningún servidor. Las coreografías se guardan solo en el navegador.
+Las imágenes de la cámara no se guardan ni se envían: se analizan al momento en el propio equipo. De cada coreografía solo se guardan los movimientos, los pasos y la música, en el navegador de cada persona. Si se crea a partir de un vídeo, se conservan los movimientos y el sonido, nunca las imágenes.
 
 ## Software de terceros
 

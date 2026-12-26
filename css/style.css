@@ -22,6 +22,8 @@ button{cursor:pointer}
 .side{flex-direction:column;width:min(46%,560px);right:auto}
 #home{justify-content:center;gap:18px;padding:24px 0 24px clamp(20px,5vw,80px)}
 #home .lead{color:#fff;max-width:24em;text-shadow:0 1px 0 var(--tema2)}
+.priv{display:flex;gap:14px;align-items:center;background:#fff;border:4px solid var(--ink);border-radius:20px;padding:12px 18px;font-size:15px;line-height:1.35}
+.priv b{display:block;font-size:18px;font-weight:800;line-height:1.2;margin-bottom:2px}.priv svg{flex:none;width:42px;height:42px;fill:var(--agua)}.priv path+path{fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .mode{display:block;width:100%;text-align:left;border:4px solid var(--ink);border-radius:24px;background:var(--sol);padding:18px 24px;box-shadow:0 7px 0 var(--ink);font-weight:700;transition:transform .1s,box-shadow .1s}
 .mode b{display:block;font:400 clamp(28px,3.6vw,46px)/1.1 var(--tit)}
 .mode:not(.off):hover{transform:translateY(-3px);box-shadow:0 10px 0 var(--ink)}.mode:not(.off):active{transform:translateY(7px);box-shadow:none}
@@ -86,5 +88,5 @@ progress{width:100%;height:14px;appearance:none;border:0;border-radius:9px;overf
  .side.panel{inset:auto 0 0 0;margin:0;border-radius:26px 26px 0 0;height:60%;border-width:4px 0 0}
  .rvTop{width:auto;right:16px;max-height:36%}#strip{width:66vw}#feed{top:17%}#pip.game{width:30vw;left:12px}.rvHead span{display:none}
 }
-@media(max-height:560px){#home{gap:10px}.two{display:none}h1{font-size:40px}}
+@media(max-height:560px){#home{gap:10px}.two{display:none}h1{font-size:36px}.priv{padding:8px 14px;font-size:14px}.mode{padding:10px 18px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}#feed span{animation:none}}

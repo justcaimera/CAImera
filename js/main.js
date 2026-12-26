@@ -1,7 +1,7 @@
 import { solve, legsVisible, armsVisible, REST } from './body.js';
 import { FPS, buildTake, sliceTake, poseAt, rootAt, findMoves, scoreMove, rankOf, RANKS, demoChoreo } from './choreo.js';
 import { drawPicto } from './picto.js';
-import { TRACKS, Player, renderTrack, decode, unlock, audio, bass, beep } from './music.js';
+import { TRACKS, Player, renderTrack, decode, toWav, unlock, audio, bass, beep } from './music.js';
 import { ls, saveChoreo, deleteChoreo, allChoreos } from './store.js';
 import * as trk from './tracker.js';
 import { Stage, THEMES } from './stage.js';
@@ -53,8 +53,17 @@ $('random').onclick = () => { char = randomChar(char.name); ls.set('char', char)
 
 // ---------- lista de coreografías
 let choreos = [];
+// Versiones anteriores guardaban el vídeo subido entero: se sustituye por su sonido.
+async function purgeVideos() {
+  for (const c of await allChoreos()) {
+    if (c.audio?.kind !== 'blob' || c.audio.blob.type.startsWith('audio/')) continue;
+    try { c.audio = { kind: 'blob', blob: toWav(await decode(c.audio.blob), 240) }; } catch { c.audio = { kind: 'none' }; }
+    await saveChoreo(c);
+  }
+}
+const purged = purgeVideos().catch(() => {});
 async function renderList() {
-  choreos = [demo, ...await allChoreos()];
+  await purged; choreos = [demo, ...await allChoreos()];
   $('list').replaceChildren(...choreos.map(c => {
     const pic = drawPicto(c, c.moves.find(m => m.gold) || c.moves[0] || { t: 1 }, { size: 184, card: THEMES[c.theme][0] });
     const go = el('button', { className: 'btn main', textContent: 'Jugar' }); go.onclick = () => startPlay(c);
@@ -114,7 +123,7 @@ $('recGo').onclick = async () => {
   $('setupMsg').textContent = '';
   if (setup.music === 'file') {
     if (!setup.file) { $('song').click(); return; }
-    try { buffer = await decode(setup.file); secs = Math.min(secs, buffer.duration); aud = { kind: 'blob', blob: setup.file }; } catch { $('setupMsg').textContent = 'No se puede leer esa canción. Prueba con un MP3 o un WAV.'; return; }
+    try { buffer = await decode(setup.file); secs = Math.min(secs, buffer.duration); aud = { kind: 'blob', blob: setup.file.type.startsWith('audio/') ? setup.file : toWav(buffer, secs) }; } catch { $('setupMsg').textContent = 'No se puede leer esa canción. Prueba con un MP3 o un WAV.'; return; }
   } else if (setup.music !== 'none') { aud = { kind: 'track', id: setup.music }; buffer = await renderTrack(setup.music, secs); }
   if (!await prep('Colócate para grabar', { to: 'setup' })) return show('setup');
   show('rec'); samples = []; recPlayer = new Player(buffer, { lead: 4, ticks: true });
@@ -132,7 +141,7 @@ $('vid').onchange = async () => {
   const fail = m => { URL.revokeObjectURL(v.src); setupUI(); show('setup'); $('setupMsg').textContent = m; };
   try { await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = no; }); } catch { return fail('No se puede leer ese vídeo. Prueba con un MP4.'); }
   try { await trk.loadModel(p => { $('busyBar').value = p; }); } catch { return fail('No se pudo cargar el detector de movimiento.'); }
-  let buffer = null, aud = { kind: 'none' }; try { buffer = await decode(file); aud = { kind: 'blob', blob: file }; } catch { /* vídeo sin sonido */ }
+  let buffer = null, aud = { kind: 'none' }; try { buffer = await decode(file); aud = { kind: 'blob', blob: toWav(buffer, 240) }; /* nunca el vídeo */ } catch { /* vídeo sin sonido */ }
   $('busyTitle').textContent = 'Aprendiendo los pasos del vídeo'; $('busyStop').hidden = false; const S = [], max = Math.min(240, v.duration);
   await v.play(); let halt = false; $('busyStop').onclick = () => { halt = true; };
   await new Promise(ok => { let cost = 0; const go = () => { const a = performance.now(), t = v.currentTime, f = trk.detect(v); if (f !== undefined) { S.push({ t, f }); cost += (performance.now() - a - cost) * .2; v.playbackRate = Math.min(1, Math.max(.25, 45 / cost)); } // en equipos lentos, el vídeo va más despacio

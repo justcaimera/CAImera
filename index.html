@@ -14,6 +14,7 @@
 <section id="home" class="scr side">
   <h1>JustcAImera</h1>
   <p class="lead">Tu cuerpo es el mando. Ponte delante de la cámara y juega.</p>
+  <aside class="priv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 21 5v6.5c0 5.4-3.7 9.3-9 11-5.3-1.7-9-5.6-9-11V5z"/><path d="m7.6 12 3.1 3.2 5.8-6.2"/></svg><p><b>Tus imágenes no se guardan ni se envían</b>La cámara se analiza al momento en tu equipo. Al grabar un baile solo se guardan los movimientos, nunca el vídeo, y no salen de tu navegador.</p></aside>
   <button class="mode" id="goDance"><b>Baile</b><span>Graba una coreografía y rétate a seguirla</span></button>
   <div class="two">
     <button class="mode off" disabled><b>Carrera</b><span>Próximamente</span></button>
@@ -40,6 +41,7 @@
       <input type="file" id="song" accept="audio/*" hidden><p class="note" id="songNote"></p></fieldset>
     <fieldset><legend>Duración</legend><div class="chips" id="secs"></div></fieldset>
     <p>Aléjate hasta que se te vea de la cabeza a los pies, con buena luz. La grabación empieza sola cuando estés en posición.</p>
+    <p class="note">Se graban tus movimientos, no tu imagen. Si usas un vídeo, solo se conservan los movimientos y el sonido, en este navegador.</p>
     <p class="msg" id="setupMsg" role="alert"></p>
   </div>
   <footer><button class="btn main" id="recGo">Ir a la cámara</button><button class="btn ghost" id="vidGo">Usar un vídeo</button><input type="file" id="vid" accept="video/*" hidden></footer>
@@ -49,7 +51,7 @@
   <div class="prepBox"><h2 id="prepTitle">Colócate</h2><div class="slot" id="slotPrep"></div>
     <p id="prepMsg" role="status"></p><progress id="prepBar" max="1" value="0"></progress>
     <div class="row"><button class="btn main" id="prepCam">Activar cámara</button><button class="btn" id="prepSkip" hidden>Empezar así</button><button class="btn ghost" id="prepBack">Cancelar</button></div>
-    <p class="note">La imagen se analiza en tu equipo: no se graba ni se envía.</p></div>
+    <p class="note">Las imágenes no se guardan ni se envían: solo se usan los movimientos.</p></div>
 </section>
 
 <section id="rec" class="scr">

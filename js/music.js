@@ -41,6 +41,15 @@ export async function renderTrack(id, secs) {
   }
   return cache[key] = await c.startRendering();
 }
+/** Solo el sonido, en WAV: así de un vídeo nunca se guardan las imágenes. */
+export function toWav(buf, secs = buf.duration) {
+  const ch = Math.min(2, buf.numberOfChannels), n = Math.min(buf.length, Math.ceil(secs * buf.sampleRate)), v = new DataView(new ArrayBuffer(44 + n * ch * 2));
+  const str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * ch * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * ch * 2, true); v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * ch * 2, true);
+  for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) v.setInt16(44 + (i * ch + c) * 2, Math.max(-1, Math.min(1, d[i])) * 32767, true); }
+  return new Blob([v.buffer], { type: 'audio/wav' });
+}
 export async function decode(blob) { return audio().decodeAudioData(await blob.arrayBuffer()); }
 
 /** Reproductor con cuenta atrás: time() es negativo hasta que empieza la música. */

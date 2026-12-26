@@ -403,6 +403,8 @@ let yKind = null; function youUI() {
   const L = yKind === 'favs' ? F : RECO[yKind][1]; $('yNone').hidden = L.length > 0; $('yList').replaceChildren(...L.map(cardFor).filter(Boolean).map(g => gameCard(g, () => { if (yKind === 'favs') youUI(); })));
 }
 const openYou = () => { unlock(); youUI(); show('you'); }, openPlan = from => { unlock(); $('plBack').onclick = () => from === 'forma' ? openCat('forma') : openYou(); show('plan'); plan.ui(); };
+// el desplegable de créditos se cierra al pulsar fuera
+addEventListener('pointerdown', e => { if ($('creds').open && !$('creds').contains(e.target)) $('creds').open = false; });
 $('goFav').onclick = () => { yKind = null; openYou(); }; $('goPlan').onclick = () => openPlan('you');
 function catUI(k) {
   $('catT').textContent = CATS[k][0]; tabs($('catTabs'), k); $('cat').dataset.k = k;
@@ -590,7 +592,7 @@ const pause = on => {
 $('gPause').onclick = () => pause(true); $('gOn').onclick = () => pause(false);
 $('gAgain').onclick = () => { audio().resume(); if (G.prac) { $('paused').hidden = true; G.prac.at = G.prac.tries = 0; pracPlay(2); } else G.again(); }; const leave = to => { G.player.stop(); audio().resume(); show(to); }; $('gOut').onclick = () => leave(homeOf(G.c || G.what)); $('gHome').onclick = () => leave('home');
 $('eAgain').onclick = () => startPlay(G.c || G.what); $('eMore').onclick = () => show(homeOf(G.c || G.what));
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('dare').hidden) return $('drNo').click(); if (!$('shot').hidden) return $('shNo').click(); if (screen === 'how') return $('hwBack').click(); if (screen === 'review') return !$('pose').hidden ? $('poNo').click() : rvPick ? $('fxBack').click() : 0; if (screen === 'plan') return $('plBack').click(); if (screen === 'you') return show('home'); if (screen === 'game') pause($('paused').hidden); else if (screen === 'prep') prepEnd?.(false); else if (screen === 'calib') calEnd(); else if (screen === 'probe') pr.close(); else if (screen === 'bgs') show(bgsFrom); else if (screen === 'retoEd') MODES.reto.close(); else if (screen === 'retos') openCat('accion'); else if (['char', 'dance', 'prizes', 'cfg', 'cat', 'about', 'cup'].includes(screen)) show('home'); else if (screen === 'who') $('whoBack').click(); else if (screen === 'end') $(cl.cup ? 'eNext' : 'eMore').click(); else if (screen === 'setup') show('dance'); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('dare').hidden) return $('drNo').click(); if (!$('shot').hidden) return $('shNo').click(); if (screen === 'how') return $('hwBack').click(); if (screen === 'review') return !$('pose').hidden ? $('poNo').click() : rvPick ? $('fxBack').click() : 0; if (screen === 'plan') return $('plBack').click(); if (screen === 'you') return show('home'); if (screen === 'home') { $('creds').open = false; return; } if (screen === 'game') pause($('paused').hidden); else if (screen === 'prep') prepEnd?.(false); else if (screen === 'calib') calEnd(); else if (screen === 'probe') pr.close(); else if (screen === 'bgs') show(bgsFrom); else if (screen === 'retoEd') MODES.reto.close(); else if (screen === 'retos') openCat('accion'); else if (['char', 'dance', 'prizes', 'cfg', 'cat', 'about', 'cup'].includes(screen)) show('home'); else if (screen === 'who') $('whoBack').click(); else if (screen === 'end') $(cl.cup ? 'eNext' : 'eMore').click(); else if (screen === 'setup') show('dance'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); music(); });
 
 // ---------- premios

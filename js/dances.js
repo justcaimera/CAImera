@@ -3,6 +3,7 @@ import { NJ, poseFromAngles } from './body.js';
 import { FPS } from './choreo.js';
 import { TRACKS } from './music.js';
 
+export const GAP = 1.15; // distancia entre personajes
 const A = {
   rest: {}, upR: { aR: [165, 172], aL: [30, 120], lR: [14, 4], lean: -5, x: .08 }, upL: { aL: [165, 172], aR: [30, 120], lL: [14, 4], lean: 5, x: -.08 },
   T: { aR: [90, 90], aL: [90, 90], lR: [18, 14], lL: [18, 14] }, V: { aR: [150, 155], aL: [150, 155], lR: [18, 14], lL: [18, 14] },
@@ -20,14 +21,16 @@ const A = {
   roof: { aR: [150, 178], aL: [150, 178], lR: [30, 6], lL: [30, 6] }, tapR: { aR: [40, 160], aL: [40, 20], lR: [30, 24], lL: [4, 2], x: .1 }, tapL: { aL: [40, 160], aR: [40, 20], lL: [30, 24], lR: [4, 2], x: -.1 },
 };
 Object.assign(A, { delante: { ...A.V, g: 1.3 }, atras: { ...A.hips, g: .82 }, entraR: { ...A.kneeR, g: 1.22, x: .15 }, entraL: { ...A.kneeL, g: 1.38, x: -.15 } }); // g: lo grande que se ve, más de 1 es hacia delante
-const full = k => ({ aR: [12, 8, 0], aL: [12, 8, 0], lR: [6, 2, 0, 0], lL: [6, 2, 0, 0], lean: 0, yaw: 0, x: 0, g: 1, ...k });
+// pasos de pareja: el de la izquierda usa los que acaban en D y el de la derecha, los que acaban en I
+Object.assign(A, { altoD: { aR: [70, 158], aL: [40, 30], lR: [20, 14], lL: [14, 6], x: .1 }, altoI: { aL: [70, 158], aR: [40, 30], lL: [20, 14], lR: [14, 6], x: -.1 }, bajoD: { aR: [48, 62], aL: [60, -60], lR: [26, 16], lL: [18, 10], x: -.06, lean: 6 }, bajoI: { aL: [48, 62], aR: [60, -60], lL: [26, 16], lR: [18, 10], x: .06, lean: -6 }, techoD: { aR: [128, 150], aL: [50, -50], lR: [24, 18], lL: [10, 4], x: .02 }, techoI: { aL: [128, 150], aR: [50, -50], lL: [24, 18], lR: [10, 4], x: -.02 } });
+const full = k => ({ aR: [12, 8, 0], aL: [12, 8, 0], lR: [6, 2, 0, 0], lL: [6, 2, 0, 0], lean: 0, yaw: 0, x: 0, off: 0, g: 1, ...k });
 
 /** seq: pasos separados por espacios; «paso:3» dura 3 tiempos en lugar de `every`; «*» marca los de oro. */
-function part(bpm, seq, every, bounceK = 9) {
-  const B = 60 / bpm, keys = [{ b: 0, k: A.rest }, { b: 3, k: A.rest }], moves = []; let at = 4;
-  for (const w of seq.trim().split(/\s+/)) { const [, n, g, d] = w.match(/^(\w+)(\*?)(?::([\d.]+))?$/); keys.push({ b: at, k: A[n] }); moves.push({ t: at * B, gold: !!g }); at += +(d || every); }
+function part(bpm, seq, every, bounceK = 9, side = 0) {
+  const B = 60 / bpm, keys = [{ b: 0, k: A.rest }, { b: 3, k: A.rest }], moves = []; let at = 4, off = 0; // «!» marca un choque de manos y «>» delante, cruzarse
+  for (const w of seq.trim().split(/\s+/)) { const [, cr, n, sg, d] = w.match(/^(>?)(\w+)([*!]*)(?::([\d.]+))?$/), g = sg.includes('*'), tc = sg.includes('!'); if (cr) { const to = off ? 0 : side * GAP; keys.push({ b: at - 1, k: { ...A.kneeR, x: (off + to) / 2, off: (off + to) / 2, g: side > 0 ? 1.25 : .86 } }); off = to; } keys.push({ b: at, k: off ? { ...A[n], x: (A[n].x || 0) + off, off } : A[n] }); moves.push({ t: at * B, gold: g, ...(tc ? { touch: true } : {}), ...(cr ? { cross: (at - 1) * B } : {}) }); at += +(d || every); }
   keys.push({ b: at + 2, k: keys.at(-1).k });
-  const dur = keys.at(-1).b * B, n = Math.round(dur * FPS), P = new Float32Array(n * NJ * 3), X = new Float32Array(n), Y = new Float32Array(n), G = new Float32Array(n);
+  const dur = keys.at(-1).b * B, n = Math.round(dur * FPS), P = new Float32Array(n * NJ * 3), X = new Float32Array(n), Y = new Float32Array(n), G = new Float32Array(n), O = new Float32Array(n);
   let c = 0;
   for (let i = 0; i < n; i++) {
     const b = i / FPS / B; while (c < keys.length - 2 && keys[c + 1].b <= b) c++;
@@ -37,16 +40,18 @@ function part(bpm, seq, every, bounceK = 9) {
     const k = {}; for (const q in a) k[q] = L(a[q], z[q]);
     const bounce = bounceK * (0.5 + 0.5 * Math.cos(b * Math.PI * 2)); // rebote de rodillas al ritmo
     for (const S of ['lR', 'lL']) { k[S][0] += bounce; k[S][1] -= bounce * 0.8; }
-    P.set(poseFromAngles(k), i * NJ * 3); X[i] = k.x; G[i] = k.g;
+    P.set(poseFromAngles(k), i * NJ * 3); X[i] = k.x; G[i] = k.g; O[i] = k.off;
   }
-  return { n, P, X, Y, G, legs: true, moves, duration: dur };
+  return { n, P, X, Y, G, legs: true, moves, duration: dur, ...(side ? { X0: X.map((v, i) => v - O[i]) } : {}) };
 }
 function dance(id, name, level, track, theme, every, ...seqs) {
-  const ps = seqs.map(s => part(TRACKS[track].bpm, s, every)), dur = Math.min(...ps.map(p => p.duration));
-  return { ...ps[0], duration: dur, parts: ps.slice(1), id, name, level, audioStart: 0, theme, audio: { kind: 'track', id: track }, demo: true };
+  const pair = seqs.some(s => s.includes('>')), ps = seqs.map((s, i) => part(TRACKS[track].bpm, s, every, 9, pair ? i % 2 ? -1 : 1 : 0)), dur = Math.min(...ps.map(p => p.duration));
+  return { ...ps[0], duration: dur, parts: ps.slice(1), id, name, level, audioStart: 0, theme, audio: { kind: 'track', id: track }, demo: true, ...(pair ? { cross: true } : {}) };
 }
 /** Serie suelta de posturas, sin rebote; la usa Fiesta. */
 export const sequence = (bpm, seq, every) => part(bpm, seq, every, 0);
+/** Posturas con nombre para el editor de pasos. */
+export const poseList = () => ['T', 'V', 'star', 'clap', 'roof', 'low', 'hips', 'crossU', 'upR', 'upL', 'sideR', 'sideL', 'flexR', 'flexL', 'kneeR', 'kneeL', 'diskoR', 'diskoL', 'robotR', 'robotL', 'waveR', 'waveL', 'lunR', 'lunL', 'kickR', 'kickL', 'tapR', 'tapL'].map(n => poseFromAngles(full(A[n])));
 export const builtins = () => [
   dance('demo', 'Primeros pasos', 'Fácil', 'disco', 'coral', 2, 'upR upL upR upL sideR sideL sideR sideL flexR flexL flexR flexL V T V hips* kneeR kneeL kneeR kneeL diskoR diskoL diskoR diskoL clap T clap T upR upL hips star*'),
   dance('verano', 'Verano latino', 'Fácil', 'latino', 'sol', 2, 'hipR hipL hipR hipL waveR waveL waveR waveL delante T atras T* hipR hipL hipR hipL tapR tapL tapR tapL clap T clap star* waveR waveL waveR waveL hips V hips star*'),
@@ -55,4 +60,5 @@ export const builtins = () => [
   dance('voltaje', 'Voltaje', 'Difícil', 'electro', 'cielo', 2, 'T V T V flexR:1 flexL:1 flexR:1 flexL kneeR kneeL kickR kickL robotR:1 robotL:1 robotR:1 robotL crossU low crossU low* lunR lunL kickR kickL upR:1 upL:1 upR:1 upL roof T diskoR:1 diskoL:1 diskoR:1 diskoL clap T low star* kneeR:1 kneeL:1 kneeR:1 kneeL flexR flexL V hips crossU star*'),
   dance('guitarra', 'A todo rock', 'Difícil', 'rock', 'lima', 2, 'low roof low roof kickR kickL kickR kickL upR:1 upL:1 upR:1 upL lunR lunL T star* tapR:1 tapL:1 tapR:1 tapL kneeR kneeL flexR flexL delante T atras low* kickR kickL lunR lunL roof:1 low:1 roof:1 low V hips V star*'),
   dance('duo', 'A dúo', 'Normal', 'latino', 'rosa', 2, 'upR T upL T sideR sideL hipR hipL clap T clap T* flexR flexL flexR flexL lunR lunL V low waveR waveL waveR waveL tapR tapL hips star*', 'T upL T upR sideL sideR hipL hipR T clap T clap* flexL flexR flexL flexR lunL lunR low V waveL waveR waveL waveR tapL tapR hips star*'),
+  dance('choca', 'Choca esas', 'Para dos', 'funk', 'lima', 2, 'T V altoD! T altoD! V bajoD! hips bajoD! hips* diskoR diskoL >V T techoI! hips techoI! T flexR flexL altoI! V altoI!* >V T sideR sideL bajoD! T altoD! hips techoD! star altoD!*', 'T V altoI! T altoI! V bajoI! hips bajoI! hips* diskoL diskoR >V T techoD! hips techoD! T flexL flexR altoD! V altoD!* >V T sideL sideR bajoI! T altoI! hips techoI! star altoI!*'),
 ];

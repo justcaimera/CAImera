@@ -41,7 +41,7 @@ export function drawPicto(k, move, { size = 220, body = '#ffffff', card = null }
     }
   }
   // etiqueta cuando el paso se desplaza por la habitación
-  const i = k.moves ? k.moves.findIndex(m => Math.abs(m.t - move.t) < 1e-6) : -1, st = i >= 0 && stepOf(k, move.t, i ? k.moves[i - 1].t : 0);
+  const i = k.moves ? k.moves.findIndex(m => Math.abs(m.t - move.t) < 1e-6) : -1, st = i >= 0 && (move.touch ? { name: '¡Choca!' } : move.cross ? { name: 'Cruza' } : stepOf(k, move.t, i ? k.moves[i - 1].t : 0));
   if (st) { g.font = `800 ${size * .115}px Figtree,system-ui,sans-serif`; const h = size * .17, wd = Math.min(size * .74, g.measureText(st.name).width + size * .1); g.fillStyle = INK; g.beginPath(); g.roundRect(0, 0, wd, h, h / 2); g.fill(); g.fillStyle = '#ffd23f'; g.textBaseline = 'middle'; g.fillText(st.name, size * .05, h * .53, wd - size * .1); }
   if (move.gold) {
     g.fillStyle = '#ffd23f'; g.strokeStyle = INK; g.lineWidth = size * .02; g.beginPath();

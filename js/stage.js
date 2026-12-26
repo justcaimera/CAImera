@@ -41,13 +41,13 @@ export class Stage {
   }
   theme(n) { const [a, b, c] = THEMES[n] || THEMES.coral; this.u.a.value.set(a); this.u.b.value.set(b); this.floorU.a.value.set(c); this.cols = [a, c]; this.bg?.theme?.(a, c); document.documentElement.style.setProperty('--tema', a); document.documentElement.style.setProperty('--tema2', c); }
   /** De 1 a 4 personajes, de izquierda a derecha. */
-  setCast(chars) { this.at = []; this.count = chars.length; this.cast.forEach((a, i) => { const on = i < chars.length; a.root.visible = this.shadows[i].visible = on; if (on) { const k = JSON.stringify(chars[i]); if (a.key !== k) { a.build(chars[i]); a.key = k; } } }); }
+  setCast(chars) { this.at = []; this.free = false; this.count = chars.length; this.cast.forEach((a, i) => { const on = i < chars.length; a.root.visible = this.shadows[i].visible = on; if (on) { const k = JSON.stringify(chars[i]); if (a.key !== k) { a.build(chars[i]); a.key = k; } } }); }
   slotX(i) { return (i - (this.count - 1) / 2) * this.gap; }
   pose(p, x, y, g = 1) { for (let i = 0; i < this.count; i++) this.poseOne(i, p, x, y, g); }
   /** Coloca a un personaje según se ha movido: x en metros, g lo grande que se ve (1.3 = un 30 % más cerca). Siempre queda dentro de la pantalla. */
   place(x, g, slot) {
     const D = this.D || 5.3, many = this.count > 1, up = Math.log(this.tight ? 1.12 : Math.max(1.1, Math.min(many ? 1.3 : 1.6, D / 3.9))), dn = Math.log(1 + (many ? 1.4 : 2) / D), L = Math.log(g), q = Math.exp(ease(L, L > 0 ? up : dn));
-    const half = .268 * this.cam.aspect * D / q * (1 - 2 * Math.abs(this.want[0])), lim = Math.max(.2, Math.min(many ? .9 : 1.8, half - Math.abs(slot) - .45)); return [slot + ease(x, lim), D * (1 - 1 / q)];
+    const half = .268 * this.cam.aspect * D / q * (1 - 2 * Math.abs(this.want[0])), lim = this.free ? 3 : Math.max(.2, Math.min(many ? .9 : 1.8, half - Math.abs(slot) - .45)); return [slot + ease(x, lim), D * (1 - 1 / q)];
   }
   /** Personaje suelto en un mundo propio; away: de espaldas. */
   stand(i, p, x, y, z, away) {

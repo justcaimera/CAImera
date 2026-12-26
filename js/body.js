@@ -6,6 +6,7 @@ const MP = [0, 7, 8, 11, 12, 13, 14, 15, 16, 19, 20, 23, 24, 25, 26, 27, 28, 29,
 export const J = { nose: 0, earL: 1, earR: 2, shL: 3, shR: 4, elL: 5, elR: 6, wrL: 7, wrR: 8, haL: 9, haR: 10,
   hipL: 11, hipR: 12, knL: 13, knR: 14, anL: 15, anR: 16, heL: 17, heR: 18, toL: 19, toR: 20 };
 export const NJ = MP.length;
+const SIZE = [[11, 23], [12, 24], [11, 12], [23, 24], [11, 24], [12, 23], [23, 25], [24, 26], [25, 27], [26, 28]];
 const Z = 0.7; // la profundidad que estima una sola cámara tiene ruido: se atenúa
 
 /** Todas las personas del fotograma, sin duplicados y de izquierda a derecha de la pantalla. */
@@ -34,7 +35,10 @@ export function fromMediaPipe(res, aspect, who = 0) {
   });
   const mid = (a, b, k) => (im[a][k] + im[b][k]) / 2;
   const sx = mid(11, 12, 'x') * aspect, sy = mid(11, 12, 'y'), hx = mid(23, 24, 'x') * aspect, hy = mid(23, 24, 'y');
-  return { p, v, hx: aspect - hx, hy, sx: aspect - sx, sy, foot: Math.max(im[27].y, im[28].y), scale: Math.max(0.03, Math.hypot(sx - hx, sy - hy)), img: im };
+  // tamaño en la imagen frente al tamaño real: así inclinarse, agacharse o girar no parece alejarse
+  let a = 0, b = 0; for (const [i, k] of SIZE) { if (Math.min(im[i].visibility ?? 1, im[k].visibility ?? 1) < .5) continue; const W = Math.hypot(w[i].x - w[k].x, w[i].y - w[k].y); a += Math.hypot((im[i].x - im[k].x) * aspect, im[i].y - im[k].y) * W; b += W * W; }
+  const scale = Math.max(0.03, Math.hypot(sx - hx, sy - hy)), mag = b > .02 ? Math.max(.05, a / b) : scale * 2;
+  return { mag, wx: (aspect / 2 - hx) / mag, p, v, hx: aspect - hx, hy, sx: aspect - sx, sy, foot: Math.max(im[27].y, im[28].y), scale, img: im };
 }
 
 export const LEGS = [J.knL, J.knR, J.anL, J.anR];

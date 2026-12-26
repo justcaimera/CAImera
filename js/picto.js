@@ -1,6 +1,6 @@
 // Pictogramas: la figurita que anuncia cada paso.
 import { solve } from './body.js';
-import { poseAt } from './choreo.js';
+import { poseAt, stepOf } from './choreo.js';
 const INK = '#2b0b1e';
 
 export function drawPicto(k, move, { size = 220, body = '#ffffff', arm = '#ffd23f', card = null } = {}) {
@@ -38,6 +38,9 @@ export function drawPicto(k, move, { size = 220, body = '#ffffff', arm = '#ffd23
       g.beginPath(); g.moveTo(r * .9, 0); g.lineTo(-r * .5, -r * .75); g.lineTo(-r * .5, r * .75); g.closePath(); g.fill(); if (ex) g.stroke(); g.restore();
     }
   }
+  // etiqueta cuando el paso se desplaza por la habitación
+  const i = k.moves ? k.moves.findIndex(m => Math.abs(m.t - move.t) < 1e-6) : -1, st = i >= 0 && stepOf(k, move.t, i ? k.moves[i - 1].t : 0);
+  if (st) { g.font = `800 ${size * .115}px Figtree,system-ui,sans-serif`; const h = size * .17, wd = Math.min(size * .74, g.measureText(st.name).width + size * .1); g.fillStyle = INK; g.beginPath(); g.roundRect(0, 0, wd, h, h / 2); g.fill(); g.fillStyle = '#ffd23f'; g.textBaseline = 'middle'; g.fillText(st.name, size * .05, h * .53, wd - size * .1); }
   if (move.gold) {
     g.fillStyle = '#ffd23f'; g.strokeStyle = INK; g.lineWidth = size * .02; g.beginPath();
     for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = size * (i % 2 ? .045 : .1); g.lineTo(size * .87 + Math.cos(a) * r, size * .13 + Math.sin(a) * r); }

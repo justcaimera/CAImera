@@ -1,4 +1,5 @@
 import { solve, legsVisible, armsVisible, assign, REST } from './body.js';
+import { Walk } from './walk.js';
 import { FPS, buildTake, sliceTake, poseAt, rootAt, findMoves, judge, rankOf, RANKS, LEVELS, comboOf, maxRaw } from './choreo.js';
 import { builtins } from './dances.js';
 import { hand } from './hand.js';
@@ -356,7 +357,7 @@ async function startPlay(c, prac = null) {
 function newMatch(cast, extra) {
   const n = cast.length, hum = extra.hum || cast.map((_, i) => i), H = hum.length, anchors = live.length >= H ? assign(live, live.slice(0, H).map(f => f.hx)).map(f => f.hx) : hum.map((_, i) => (i + .5) / H * 1.78);
   G?.player.stop(); if (stage.own) stage.world(null); $('game').dataset.kind = extra.kind; $('paused').hidden = true; $('feed').replaceChildren(); $('gWait').textContent = $('count').textContent = '';
-  G = { anchors, ps: cast.map((ch, i) => ({ ch, lv: levels[Math.max(0, hum.indexOf(i))], hist: [], raw: 0, score: 0, combo: 0, top: 0, tally: {}, tips: {}, last: null, lastAt: 0 })), slow: 1 / 60, ...extra };
+  G = { anchors, ps: cast.map((ch, i) => ({ ch, lv: levels[Math.max(0, hum.indexOf(i))], hist: [], raw: 0, score: 0, combo: 0, top: 0, tally: {}, tips: {}, last: null, lastAt: 0, walk: new Walk() })), slow: 1 / 60, ...extra };
   show('game'); stage.setCast(cast); if (n > 1 && innerWidth > 760) stage.frame(-.03, .015, .76); // hueco para los marcadores
   $('gScore').hidden = $('gStars').hidden = n > 1 || !!extra.prac; $('multi').hidden = n < 2; $('multi').style.setProperty('--n', n); $('prac').hidden = !extra.prac;
   $('multi').replaceChildren(...G.ps.map((p, i) => { p.sc = el('strong', { textContent: '0' }); p.st = el('div', { className: 'stars' }); p.fd = el('div', { className: 'fd' }); const d = el('div', { className: 'pl' }, portrait(p.ch), el('div', {}, el('b', { textContent: nameOf(p) }), p.sc, p.st), p.fd); d.style.setProperty('--j', PCOL[i]); return d; }));
@@ -366,7 +367,7 @@ function newMatch(cast, extra) {
     who.forEach((f, i) => {
       if (!f) return; const p = G.ps[hum[i]], k = Math.exp(-(now - p.lastAt) / 32); G.anchors[i] += (f.hx - G.anchors[i]) * .25; // suavizado leve, según el tiempo entre fotogramas
       if (p.last) for (let q = 0; q < f.p.length; q++) f.p[q] = p.last[q] * k + f.p[q] * (1 - k);
-      p.last = f.p; p.lastAt = now; p.hist.push({ t, p: f.p, v: f.v }); while (p.hist.length && p.hist[0].t < t - 2.5) p.hist.shift(); G.person?.(p, f, now / 1000);
+      p.last = f.p; p.lastAt = now; p.walk.see(f, t); p.hist.push({ t, p: f.p, v: f.v, x: p.walk.x, g: p.walk.g }); while (p.hist.length && p.hist[0].t < t - 2.5) p.hist.shift(); G.person?.(p, f, now / 1000);
     });
   };
   return G;
@@ -391,7 +392,7 @@ function score(p, tr, m, from) {
   if (r.pts >= .55) p.combo++; else if (r.pts === 0) p.combo = 0; p.top = Math.max(p.top, p.combo); const x = comboOf(p.combo);
   p.raw += r.pts * (m.gold ? 2 : 1) * x; if (!G.prac) setScore(p, p.raw / tr.max * 10000);
   if (r.pts < .55 && j.tip) { const q = p.tips[j.tip.group] ||= { n: 0, ...j.tip }; q.n++; (p.weak ||= []).push(tr.i - 1); }
-  feed(p, el('span', { className: gold ? 'gold' : r.key, textContent: gold ? '¡DORADO!' : r.name }), r.pts < .8 && j.tip ? el('em', { textContent: j.tip.text }) : p.combo >= 4 ? el('em', { className: 'cb', textContent: `${p.combo} seguidos${G.prac ? '' : ` ×${String(x).replace('.', ',')}`}` }) : '');
+  feed(p, el('span', { className: gold ? 'gold' : r.key, textContent: gold ? '¡DORADO!' : r.name }), j.tip && (r.pts < .8 || j.tip.group === 7) ? el('em', { textContent: j.tip.text }) : p.combo >= 4 ? el('em', { className: 'cb', textContent: `${p.combo} seguidos${G.prac ? '' : ` ×${String(x).replace('.', ',')}`}` }) : '');
   if (gold) sfx.gold(); else if (r.pts >= .55) sfx.hit(p.combo, 1 / G.ps.length); else if (r.pts === 0) sfx.miss();
   return gold ? 120 : r.pts === 1 ? 35 : 0;
 }
@@ -548,8 +549,8 @@ function loop(now) {
   if (screen === 'calib' && K) { if (!K.off) calTick(); const q = K?.off ? 0 : Math.max(0, K.player.time()); stage.pose(cal.guide(q), 0, 0); }
   else if (screen === 'game' && G) {
     if (!paused) { if (real < .5) G.slow += (real - G.slow) * .02; G.tick(G.player.time(), dt); }
-    if (screen === 'game' && G.tracks) { t = G.player.time(); G.ps.forEach((p, i) => { const [x, y] = rootAt(p.tr.k, t); stage.poseOne(i, poseAt(p.tr.k, t), x, y); }); }
-  } else { const [x, y] = rootAt(c, t); stage.pose(screen === 'char' || screen === 'prizes' ? REST : poseAt(c, t), screen === 'char' ? 0 : x, screen === 'char' ? 0 : y); }
+    if (screen === 'game' && G.tracks) { t = G.player.time(); G.ps.forEach((p, i) => { const [x, y, g] = rootAt(p.tr.k, t); stage.poseOne(i, poseAt(p.tr.k, t), x, y, g); }); }
+  } else { const [x, y, g] = rootAt(c, t); stage.pose(screen === 'char' || screen === 'prizes' ? REST : poseAt(c, t), screen === 'char' ? 0 : x, screen === 'char' ? 0 : y, screen === 'char' || screen === 'prizes' ? 1 : g); }
   if (screen !== 'rec') { const own = screen === 'review' ? draft : screen === 'game' ? G?.c : null; stage.render(paused ? 0 : sdt, own && own.audio.kind !== 'yt' ? bass() : .5 + .5 * Math.cos(idle * 12.36)); }
 }
 // si la página se recargó al conceder la cámara, se vuelve donde estaba

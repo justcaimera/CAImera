@@ -8,6 +8,7 @@ export const THEMES = {
   coral: ['#ff4f45', '#ff6d57', '#c92a35'], turquesa: ['#00a79d', '#17bdb0', '#00736f'], sol: ['#ffb400', '#ffc62e', '#e07a00'],
   rosa: ['#f2387c', '#ff5b95', '#b3185a'], cielo: ['#2563ff', '#447bff', '#1537b0'], lima: ['#7cc400', '#92d61c', '#4b8500'],
 };
+import { soft as ease } from './walk.js';
 export class Stage {
   constructor(canvas) {
     const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -42,7 +43,12 @@ export class Stage {
   /** De 1 a 4 personajes, de izquierda a derecha. */
   setCast(chars) { this.count = chars.length; this.cast.forEach((a, i) => { const on = i < chars.length; a.root.visible = this.shadows[i].visible = on; if (on) { const k = JSON.stringify(chars[i]); if (a.key !== k) { a.build(chars[i]); a.key = k; } } }); }
   slotX(i) { return (i - (this.count - 1) / 2) * this.gap; }
-  pose(p, x, y) { for (let i = 0; i < this.count; i++) this.cast[i].pose(p, x + this.slotX(i), y); }
+  pose(p, x, y, g = 1) { for (let i = 0; i < this.count; i++) this.poseOne(i, p, x, y, g); }
+  /** Coloca a un personaje según se ha movido: x en metros, g lo grande que se ve (1.3 = un 30 % más cerca). Siempre queda dentro de la pantalla. */
+  place(x, g, slot) {
+    const D = this.D || 5.3, many = this.count > 1, up = Math.log(this.tight ? 1.12 : Math.max(1.1, Math.min(many ? 1.3 : 1.6, D / 3.9))), dn = Math.log(1 + (many ? 1.4 : 2) / D), L = Math.log(g), q = Math.exp(ease(L, L > 0 ? up : dn));
+    const half = .268 * this.cam.aspect * D / q * (1 - 2 * Math.abs(this.want[0])), lim = Math.max(.2, Math.min(many ? .9 : 1.8, half - Math.abs(slot) - .45)); return [slot + ease(x, lim), D * (1 - 1 / q)];
+  }
   /** Personaje suelto en un mundo propio; away: de espaldas. */
   stand(i, p, x, y, z, away) { this.cast[i].pose(p, x, y, away); this.cast[i].root.position.z = z; }
   runner(i, p, x, y, z) { this.cast[i].pose(p, x, y, true); this.cast[i].root.position.z = z; }
@@ -54,7 +60,7 @@ export class Stage {
   /** Objetos sueltos de un minijuego. */
   extra(g) { if (this.add) this.scene.remove(this.add); this.add = g; if (g) this.scene.add(g); }
   light(b) { const [c, i, p] = b.sun, [a, d, k] = b.amb; this.sun.color.set(c); this.sun.intensity = i; this.sun.position.set(...p); this.amb.color.set(a); this.amb.groundColor.set(d); this.amb.intensity = k; this.scene.fog = b.fog ? new T.Fog(...b.fog) : null; this.look = { exposure: .86, ...b.look }; if (GFX.real) { this.sun.intensity = i * 1.25; this.amb.intensity = k * .2; b.env ||= environment(this.r, b); this.scene.environment = b.env; this.scene.environmentIntensity = .4; } else this.scene.environment = null; }
-  poseOne(i, p, x = 0, y = 0) { this.cast[i].pose(p, x + this.slotX(i), y); }
+  poseOne(i, p, x = 0, y = 0, g = 1) { const [X, z] = this.place(x, g, this.slotX(i)); this.cast[i].pose(p, X, y); this.cast[i].root.position.z = z; }
   /** 'auto' baja la calidad si no llega a 50 imágenes por segundo; 'alto' la mantiene; 'lite' usa el dibujo sencillo, sin sombras ni procesado. */
   setQuality(q) {
     const lite = q === 'lite' || !this.gfx.ok, was = GFX.real; this.auto = q === 'auto'; this.lite = q === 'lite'; GFX.real = !lite; this.sun.castShadow = q !== 'lite'; this.sun.shadow.radius = lite ? 3 : 5; this.level(3); this.tried = 0;
@@ -86,15 +92,15 @@ export class Stage {
   }
   size() { const c = this.r.domElement, w = c.clientWidth || 1, h = c.clientHeight || 1; this.w = w; this.h = h; this.r.setSize(w, h, false); this.cam.aspect = w / h; }
   /** x,y: fracción de pantalla que se desplaza el personaje; z: tamaño relativo. */
-  frame(x, y, z) { this.want = [x, y, z]; }
+  frame(x, y, z) { this.tight = false; this.want = [x, y, z]; }
   /** Encaja al personaje de cuerpo entero entre dos alturas de la pantalla, en píxeles. */
-  fit(top, bottom, x = 0) { const h = this.h, r = Math.max(.12, (bottom - top) / h); this.want = [x, (top + bottom) / 2 / h - .5, 1.32 * Math.max(1, .62 / this.cam.aspect) * r]; }
+  fit(top, bottom, x = 0) { this.tight = true; const h = this.h, r = Math.max(.12, (bottom - top) / h); this.want = [x, (top + bottom) / 2 / h - .5, 1.32 * Math.max(1, .62 / this.cam.aspect) * r]; }
   burst(n = 60) { if (this.lite) n = Math.ceil(n / 4); let k = 0; for (const b of this.bits) { if (b.y > -1 || k++ >= n) continue; Object.assign(b, { x: (Math.random() - .5) * 2.4, y: .6 + Math.random(), z: (Math.random() - .3) * 1.2, vx: (Math.random() - .5) * 2.2, vy: 2 + Math.random() * 2.6, r: Math.random() * 6 }); } }
   render(dt, beat = 0) {
     this.time += dt; this.pulse += (beat - this.pulse) * Math.min(1, dt * 14); this.u.t.value = this.time; this.u.k.value = this.pulse * this.pulse;
     const e = Math.min(1, dt * 5); this.shift = this.shift.map((v, i) => v + (this.want[i] - v) * e);
     const [sx, sy, z] = this.shift, narrow = Math.max(1, .62 / this.cam.aspect); // en pantallas estrechas, más lejos
-    const need = this.count > 1 ? ((this.count - 1) * this.gap + 1.9) / (.536 * this.cam.aspect) : 0, D = Math.max(5.3 * narrow / z, need); if (this.view) { const { pos, look } = this.view; this.cam.position.set(pos[0], pos[1], pos[2] * Math.max(1, 1.15 / this.cam.aspect)); this.cam.lookAt(...look); } else { this.cam.position.set(Math.sin(this.time * .3) * .42, 1.25 + Math.sin(this.time * .21) * .06, D); this.cam.lookAt(0, .98, 0); }
+    const need = this.count > 1 ? ((this.count - 1) * this.gap + 1.9) / (.536 * this.cam.aspect) : 0, D = Math.max(5.3 * narrow / z, need); this.D = D; if (this.view) { const { pos, look } = this.view; this.cam.position.set(pos[0], pos[1], pos[2] * Math.max(1, 1.15 / this.cam.aspect)); this.cam.lookAt(...look); } else { this.cam.position.set(Math.sin(this.time * .3) * .42, 1.25 + Math.sin(this.time * .21) * .06, D); this.cam.lookAt(0, .98, 0); }
     this.cam.fov = this.view ? 46 : 30; this.cam.setViewOffset(this.w, this.h, this.view ? 0 : -sx * this.w, this.view ? 0 : -sy * this.h, this.w, this.h); this.cam.updateProjectionMatrix();
     this.bg.tick?.(this.time, this.pulse); this.cast.forEach((a, i) => { if (!a.root.visible) return; const p = a.root.position, air = Math.max(0, p.y + (a.joints?.low || 0)); this.shadows[i].position.x = p.x; this.shadows[i].position.z = p.z; this.shadows[i].scale.setScalar((1 - Math.min(.6, air)) * (a.char.kid ? .75 : 1)); });
     this.bits.forEach((b, i) => { if (b.y > -1) { b.vy -= 5 * dt; b.vy = Math.max(-1.1, b.vy); b.x += b.vx * dt; b.vx *= .985; b.y += b.vy * dt; b.r += dt * 5; } M.compose(PV.set(b.x || 0, b.y, b.z || 0), Q.setFromEuler(E.set(b.r || 0, (b.r || 0) * .7, 0)), ONE); this.conf.setMatrixAt(i, M); }); this.conf.instanceMatrix.needsUpdate = true;

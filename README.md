@@ -30,6 +30,7 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 | `js/race.js`, `js/party.js` | Carrera y Fiesta |
 | `js/walls.js` | Muros: adoptar la postura del hueco antes de que llegue |
 | `js/tennis.js`, `js/swing.js` | Deportes: tenis y reconocimiento de golpes |
+| `js/walk.js` | Desplazamiento por la habitación: a los lados, adelante y atrás |
 | `js/games.js` | Catálogo de actividades y categorías |
 | `js/arena.js` | Base común de los juegos nuevos: partida, robots, público y pelotas |
 | `js/sports.js` | Boxeo, Portero, Béisbol y Baloncesto |

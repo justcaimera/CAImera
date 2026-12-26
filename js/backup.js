@@ -4,7 +4,7 @@ import { ls, saveChoreo, allChoreos } from './store.js';
 const KEYS = ['chars', 'players', 'levels', 'bests', 'demoBest', 'stars', 'cfg', 'bg', 'rule', 'retos'];
 const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = no; r.readAsDataURL(blob); });
 const un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const f32 = async a => b64(new Blob([a])), take = async k => ({ n: k.n, legs: k.legs, moves: k.moves, P: await f32(k.P), X: await f32(k.X), Y: await f32(k.Y) });
+const f32 = async a => b64(new Blob([a])), take = async k => ({ n: k.n, legs: k.legs, moves: k.moves, P: await f32(k.P), X: await f32(k.X), Y: await f32(k.Y), ...(k.G ? { G: await f32(k.G) } : {}) });
 export async function exportFile() {
   const out = ['{"app":"Just cAImera","v":1,"data":' + JSON.stringify(Object.fromEntries(KEYS.map(k => [k, ls.get(k, null)]))) + ',"choreos":['], all = await allChoreos();
   for (let i = 0; i < all.length; i++) {
@@ -16,6 +16,7 @@ export async function exportFile() {
 const num = (v, d = 0) => Number.isFinite(+v) ? +v : d;
 function untake(k) {
   const g = s => { const u = un64(s); return new Float32Array(u.buffer, 0, u.length >> 2); }, r = { n: num(k.n), legs: !!k.legs, P: g(k.P), X: g(k.X), Y: g(k.Y), moves: k.moves.map(m => ({ t: num(m.t), gold: !!m.gold })) };
+  if (k.G) { r.G = g(k.G); if (r.G.length !== r.n || !r.G.every(v => v > .2 && v < 5)) throw new Error('dañado'); }
   if (r.n < 2 || r.P.length !== r.n * 63 || r.X.length !== r.n || r.Y.length !== r.n || !r.P.every(Number.isFinite)) throw new Error('dañado'); return r;
 }
 /** Añade lo que trae el archivo a lo que ya hay. Devuelve { choreos, chars }; falla si el archivo no vale, sin cambiar nada. */

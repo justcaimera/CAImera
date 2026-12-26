@@ -22,7 +22,7 @@ export const GAMES = {
       for (const b of c.list) for (const p of c.ps) {
         const on = t > b.t && t < b.t + 2.3 && !b.hit.has(p), o = p.av.joints; let m = b.hit.get(p) === undefined ? p.balls.get(b) : null; if (!on || !o) { if (p.balls.has(b)) { c.g.remove(p.balls.get(b)); p.balls.delete(b); if (!b.hit.has(p)) b.hit.set(p, 0); } continue; }
         const L = (p.av.d.upArm + p.av.d.foreArm + .06) * b.r, A = b.a * Math.PI / 180, bx = b.s * (p.av.d.shoulder + Math.sin(A) * L), by = p.av.d.torso - Math.cos(A) * L, R = p.av.root.position; if (!m) { m = orb(.1, b.col); c.g.add(m); p.balls.set(b, m); p.of++; } // relativo a la cadera
-        m.position.set(p.x + bx, by - (p.floor ?? o.low) + Math.sin(t * 3 + b.t) * .015, .12); m.scale.setScalar(.1 * Math.min(1, (t - b.t) * 6)); const lim = .19 / EASE[p.lv];
+        m.position.set(p.x + bx, by - (p.floor ?? o.low) + Math.sin(t * 3 + b.t) * .015, .12 + (p.z || 0)); m.scale.setScalar(.1 * Math.min(1, (t - b.t) * 6)); const lim = .19 / EASE[p.lv];
         for (const h of [o.haL, o.haR]) if (Math.hypot(R.x + h[0] - m.position.x, R.y + h[1] - m.position.y) < lim) { b.hit.set(p, 1); p.pt++; c.g.remove(m); p.balls.delete(b); sfx.pop(); c.say(p, 'super', '¡POP!'); break; }
       }
     }, init1(p) { p.balls = new Map(); } },
@@ -53,7 +53,7 @@ export const GAMES = {
     tick(t, c) {
       for (const b of c.list) {
         const dt = b.t - t; if (dt > 1.6 || b.gone) continue; b.m ||= c.ps.map(p => { const m = orb(.13, b.col); c.g.add(m); m.userData.p = p; return m; });
-        for (const m of b.m) { const p = m.userData.p, d = p.av.d; m.position.set(p.x + b.s * .24, d.thigh + d.shin + d.torso + .16 + Math.max(0, dt) * .25, dt * 3.4); } if (dt < .35 && !b.w) { b.w = 1; beep(0, b.s ? 620 : 330, .07); }
+        for (const m of b.m) { const p = m.userData.p, d = p.av.d; m.position.set(p.x + b.s * .24, d.thigh + d.shin + d.torso + .16 + Math.max(0, dt) * .25, dt * 3.4 + (p.z || 0)); } if (dt < .35 && !b.w) { b.w = 1; beep(0, b.s ? 620 : 330, .07); }
         for (const p of c.ps) if (dt < .35 && dt > -.4) { const lim = .15 * EASE[p.lv]; if (b.s ? p.m.lean * -b.s > lim : p.m.duckAt > b.t - .4) (b.ok ||= new Set()).add(p); }
         if (dt < -.4) { b.gone = true; b.m.forEach(m => c.g.remove(m)); for (const p of c.ps) { const ok = b.ok?.has(p); p.of++; if (ok) p.pt++; ok ? sfx.hit(2, .7) : sfx.miss(); c.say(p, ok ? 'super' : 'miss', ok ? '¡ESQUIVADA!' : '¡PUM!', ok ? '' : b.s ? `Inclínate a la ${b.s < 0 ? 'derecha' : 'izquierda'}` : 'Agáchate'); } }
       }
@@ -77,7 +77,7 @@ export function partyMode(x) {
     }
     function tick(t) {
       if (r < 0) next(t); if (screenOver) return; const d = GAMES[ids[r]], q = t - T0;
-      G.ps.forEach((p, i) => { const up = p.m.air ? Math.max(0, p.m.rise) * .55 : 0, k = p.last || REST; x.stage.poseOne(i, k, 0, up); });
+      G.ps.forEach((p, i) => { const up = p.m.air ? Math.max(0, p.m.rise) * .55 : 0, k = p.last || REST; const go = ids[r] !== 'comba' && p.walk; x.stage.poseOne(i, k, go ? go.x : 0, up, go ? go.g : 1); const at = p.av.root.position; p.x = at.x; p.z = at.z; });
       x.$('count').textContent = q < 0 && q > -3 ? Math.ceil(-q) : ''; if (phase === 'intro' && q > -3 && !G.beeps?.has(Math.ceil(q))) { (G.beeps ||= new Set()).add(Math.ceil(q)); beep(0, 660); }
       if (phase === 'intro' && q >= 0) { phase = 'play'; G.beeps = null; x.$('gWait').textContent = ''; beep(0, 990); if (ids[r] !== 'estatuas') setMusic(true); }
       if (phase === 'play') { play(q); x.$('gFill').style.transform = `scaleX(${Math.min(1, q / d.secs)})`; }

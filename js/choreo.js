@@ -1,5 +1,6 @@
 // De grabación en bruto a coreografía: limpieza, detección de pasos y puntuación.
 import { J, NJ, REST, LEGS, sub, norm, jt } from './body.js';
+import { magOf, sideOf } from './walk.js';
 
 export const FPS = 30;
 
@@ -19,7 +20,7 @@ const median = a => { const b = [...a].sort((x, y) => x - y); return b.length ? 
 export function buildTake(samples, duration) {
   const n = Math.max(2, Math.round(duration * FPS)), good = samples.filter(s => s.f);
   if (good.length < 10) return null;
-  const P = new Float32Array(n * NJ * 3), X = new Float32Array(n), Y = new Float32Array(n);
+  const P = new Float32Array(n * NJ * 3), X = new Float32Array(n), Y = new Float32Array(n), G = new Float32Array(n);
   const resample = (keys, get, set) => {
     if (!keys.length) return false;
     let k = 0;
@@ -46,13 +47,18 @@ export function buildTake(samples, duration) {
       smooth(P, n, NJ * 3, o, c === 2 ? 3 : 1.5);
     }
   }
-  // desplazamiento lateral y saltos, medidos en la imagen
-  const sc = median(good.map(s => s.f.scale)), mx = median(good.map(s => s.f.hx));
-  resample(good, f => (f.hx - mx) / sc * 0.5, (i, v) => { X[i] = Math.max(-0.9, Math.min(0.9, v)); });
-  smooth(X, n, 1, 0, 3);
+  // desplazamiento: a los lados en metros, y cerca o lejos como tamaño respecto al del principio (1)
+  const mg = good.map(s => magOf(s.f)), t0 = good[0].t, first = mg.filter((_, i) => good[i].t < t0 + 1.2), m0 = median(first.length > 4 ? first : mg), mx = median(good.map(s => sideOf(s.f)));
+  const near3 = (a, i) => median([a[Math.max(0, i - 1)], a[i], a[Math.min(a.length - 1, i + 1)]]);
+  resample(good.map((s, i) => ({ t: s.t, f: Math.log(near3(mg, i) / m0) })), v => v, (i, v) => { G[i] = Math.max(-0.9, Math.min(0.9, v)); }); smooth(G, n, 1, 0, 5);
+  resample(good, f => sideOf(f) - mx, (i, v) => { X[i] = Math.max(-1.8, Math.min(1.8, v)); });
+  smooth(X, n, 1, 0, 3); for (let i = 0; i < n; i++) G[i] = Math.exp(G[i]);
   if (legs) {
-    resample(good, f => f.foot / sc * 0.5, (i, v) => { Y[i] = v; });
-    smooth(Y, n, 1, 0, 1.5);
+    // al acercarse, los pies bajan en la imagen: se descuenta para que andar no parezca un salto
+    const fs = good.map(s => s.f.foot), am = mg.reduce((a, b) => a + b) / mg.length, af = fs.reduce((a, b) => a + b) / fs.length; let sxy = 0, sxx = 0; mg.forEach((m, i) => { sxy += (m - am) * (fs[i] - af); sxx += (m - am) ** 2; });
+    const slope = Math.sqrt(sxx / mg.length) > .05 * am ? Math.max(0, Math.min(2, sxy / sxx)) : 0;
+    resample(good, f => f.foot, (i, v) => { Y[i] = v; });
+    smooth(Y, n, 1, 0, 1.5); for (let i = 0; i < n; i++) Y[i] = (Y[i] - slope * (G[i] * m0 - am)) / (G[i] * m0);
     const raw = Y.slice();
     for (let i = 0; i < n; i++) {
       const base = median(raw.subarray(Math.max(0, i - 30), Math.min(n, i + 31)));
@@ -60,12 +66,12 @@ export function buildTake(samples, duration) {
     }
     smooth(Y, n, 1, 0, 1.2);
   }
-  return { n, P, X, Y, legs, quality: good.length / samples.length };
+  return { n, P, X, Y, G, legs, quality: good.length / samples.length };
 }
 
 export function sliceTake(k, t0, t1) {
   const a = Math.round(t0 * FPS), b = Math.max(a + 2, Math.min(k.n, Math.round(t1 * FPS)));
-  return { ...k, n: b - a, P: k.P.slice(a * NJ * 3, b * NJ * 3), X: k.X.slice(a, b), Y: k.Y.slice(a, b) };
+  return { ...k, n: b - a, P: k.P.slice(a * NJ * 3, b * NJ * 3), X: k.X.slice(a, b), Y: k.Y.slice(a, b), ...(k.G ? { G: k.G.slice(a, b) } : {}) };
 }
 
 const buf = new Float32Array(NJ * 3);
@@ -75,9 +81,10 @@ export function poseAt(k, t, out = buf) {
   for (let q = 0; q < S; q++) out[q] = k.P[i * S + q] * (1 - u) + k.P[j * S + q] * u;
   return out;
 }
+/** [metros a la derecha, altura del salto, tamaño por cercanía]. */
 export function rootAt(k, t) {
   const x = Math.min(k.n - 1, Math.max(0, t * FPS)), i = Math.floor(x), j = Math.min(k.n - 1, i + 1), u = x - i;
-  return [k.X[i] * (1 - u) + k.X[j] * u, k.Y[i] * (1 - u) + k.Y[j] * u];
+  return [k.X[i] * (1 - u) + k.X[j] * u, k.Y[i] * (1 - u) + k.Y[j] * u, k.G ? k.G[i] * (1 - u) + k.G[j] * u : 1];
 }
 
 // ---------- comparación de posturas por dirección de cada segmento
@@ -94,12 +101,18 @@ const ang = (a, b) => Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[
 const WT = [...LIMBS.map(l => l[2]), 0.6];
 const poseDiff = (A, B) => A.reduce((s, a, i) => s + ang(a, B[i]) * WT[i], 0) / 3;
 
+/** Paso que da el baile entre el movimiento anterior y este, si es grande: { dx, dg, name }. */
+export function stepOf(k, T, prevT) {
+  const a = rootAt(k, Math.max(0, prevT, T - 2)), b = rootAt(k, T), dx = b[0] - a[0], dg = Math.log(b[2] / a[2]), side = Math.abs(dx) / .6, deep = Math.abs(dg) / .13; if (Math.max(side, deep) < 1) return null;
+  return { dx, dg, from: Math.max(0, prevT, T - 2), name: deep >= side ? dg > 0 ? 'Adelante' : 'Atrás' : dx > 0 ? 'Derecha' : 'Izquierda' };
+}
+
 /** Encuentra los pasos: momentos en que el cuerpo "llega" a una postura distinta de la anterior. */
 export function findMoves(k, density = 1) {
   const gap = [1.4, 0.75, 0.5][density], thr = [0.6, 0.38, 0.25][density], D = [];
   for (let i = 0; i < k.n; i++) D.push(dirs(k.P.subarray(i * NJ * 3, (i + 1) * NJ * 3)));
   const sp = new Float32Array(k.n);
-  for (let i = 1; i < k.n; i++) sp[i] = poseDiff(D[i], D[i - 1]) * FPS;
+  for (let i = 1; i < k.n; i++) sp[i] = (poseDiff(D[i], D[i - 1]) + Math.abs(k.X[i] - k.X[i - 1]) * .5 + (k.G ? Math.abs(k.G[i] - k.G[i - 1]) : 0)) * FPS;
   smooth(sp, k.n, 1, 0, 3);
   const cand = [], end = k.n - 1;
   for (let i = Math.round(0.7 * FPS); i <= end - 6; i++) if (sp[i] <= sp[i - 1] && sp[i] < sp[i + 1]) cand.push(i);
@@ -136,9 +149,9 @@ const REST_D = dirs(REST);
 
 /** Exigencia por nivel: margen en grados sin penalizar, grados hasta 0 puntos y retraso admitido. */
 export const LEVELS = {
-  facil: { name: 'Fácil', free: 22, range: 66, early: -0.3, late: 0.6 },
-  normal: { name: 'Normal', free: 14, range: 60, early: -0.2, late: 0.45 },
-  dificil: { name: 'Difícil', free: 8, range: 46, early: -0.15, late: 0.3 },
+  facil: { name: 'Fácil', free: 22, range: 66, early: -0.3, late: 0.6, walk: 0 },
+  normal: { name: 'Normal', free: 14, range: 60, early: -0.2, late: 0.45, walk: .12 },
+  dificil: { name: 'Difícil', free: 8, range: 46, early: -0.15, late: 0.3, walk: .2 },
 };
 const PART = ['brazo izquierdo', 'antebrazo izquierdo', 'brazo derecho', 'antebrazo derecho', 'muslo izquierdo', 'pierna izquierda', 'muslo derecho', 'pierna derecha', 'cuerpo'];
 const GROUP = [0, 0, 1, 1, 2, 2, 3, 3, 4];
@@ -190,6 +203,9 @@ export function judge(k, T, prevT, history, L = LEVELS.normal) {
   if (!h) tip = { part: 'fuera', group: 5, text: 'Ponte donde te vea la cámara' };
   else if (best < 0.7) tip = advice(target, h.d || (h.d = dirs(h.p)), w, target.map((_, i) => { const Q = LIMBS[i]; return !Q || (h.v[Q[1]] > 0.4 && (!Q[3] || k.legs)); }));
   if (h && best >= 0.45 && best < 0.84 && bestLag >= L.late - 0.06) tip = { part: 'tiempo', group: 6, text: 'Adelántate un poco' };
+  // si el baile se desplaza, también cuenta (poco) moverse por la habitación
+  const st = L.walk && stepOf(k, T, prevT), at = t => { let q = null; for (const h of history) if (h.g && (!q || Math.abs(h.t - t) < Math.abs(q.t - t))) q = h; return q && Math.abs(q.t - t) < .3 ? q : null; }, A = st && at(st.from + bestLag), B = st && at(T + bestLag);
+  if (A && B) { const deep = st.name === 'Adelante' || st.name === 'Atrás', want = deep ? st.dg : st.dx, got = deep ? Math.log(B.g / A.g) : B.x - A.x, m = Math.max(0, Math.min(1, got / want / .6)); best *= 1 - L.walk * (1 - m); if (m < .4 && best >= .45) tip = { part: 'sitio', group: 7, text: deep ? `Da un paso ${want > 0 ? 'adelante' : 'atrás'}` : `Muévete a la ${want > 0 ? 'derecha' : 'izquierda'}` }; }
   return { s: best, tip, lag: bestLag };
 }
 /** Compara una postura quieta con la del jugador. ref: postura buscada; f: { p, v }. Devuelve { s: 0..1, tip }. */

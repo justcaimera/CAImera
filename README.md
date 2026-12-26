@@ -26,6 +26,8 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 | `js/choreo.js` | Limpieza de la grabación, detección de pasos y puntuación |
 | `js/dances.js` | Bailes incluidos |
 | `js/race.js`, `js/party.js` | Carrera y Fiesta |
+| `js/walls.js` | Muros: adoptar la postura del hueco antes de que llegue |
+| `js/tennis.js`, `js/swing.js` | Deportes: tenis y reconocimiento de golpes |
 | `js/motion.js` | Zancadas, saltos, agacharse e inclinarse |
 | `js/calib.js`, `js/hand.js` | Calibración y manejo con la mano |
 | `js/prizes.js`, `js/backup.js` | Premios y copia de seguridad |

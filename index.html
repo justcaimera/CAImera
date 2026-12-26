@@ -30,7 +30,7 @@
   window.cover = { step, bad, done(skip, start) {
     if (over) return; step(1, ''); const out = () => { C.classList.add('out'); setTimeout(() => C.remove(), 450); };
     if (skip) { over = true; return C.remove(); }
-    const end = () => { if (at < 1 && !document.hidden) return setTimeout(end, 40); over = true; const b = $('cvGo'); $('cvBan').hidden = true; $('cvMsg').textContent = 'Tus imágenes no se guardan ni se envían'; b.hidden = false; b.focus({ preventScroll: true }); b.onclick = () => { start?.(); out(); }; }; end();
+    const end = () => { if (at < 1 && !document.hidden) return setTimeout(end, 40); over = true; const b = $('cvGo'); $('cvBan').hidden = true; $('cvMsg').textContent = 'Tus imágenes no se guardan ni se envían'; b.hidden = false; if (matchMedia('(hover: hover)').matches) b.focus({ preventScroll: true }); b.onclick = () => { start?.(); out(); }; }; end();
   } };
   // los archivos del juego se piden a la vez y cada uno que llega hace avanzar la barra
   const F = { '../vendor/three.core.js': 30, '../vendor/three.module.js': 14, main: 3, scenes: 3, gfx: 2, avatar: 2, stage: 2, race: 1, party: 1, rig: 1, choreo: 1, music: 1, body: 1, dances: 1 }, all = Object.values(F).reduce((a, b) => a + b); let got = 0;
@@ -46,6 +46,7 @@
   <nav class="tiles" aria-label="Juegos">
     <button class="tile" id="goDance"><img src="img/t-baile.webp" alt="" width="640" height="400"><b>Baile</b><span>Graba coreografías y síguelas</span></button>
     <button class="tile t2" id="goSports"><img src="img/t-tenis.webp" alt="" width="640" height="400"><b>Deportes</b><span>Juega al tenis con el brazo</span></button>
+    <button class="tile t5" id="goWalls"><img src="img/t-muros.webp" alt="" width="640" height="400"><b>Muros</b><span>Copia la forma y pasa</span></button>
     <button class="tile t3" id="goRace"><img src="img/t-carrera.webp" alt="" width="640" height="400"><b>Carrera</b><span>Corre, salta y agáchate</span></button>
     <button class="tile t4" id="goParty"><img src="img/t-fiesta.webp" alt="" width="640" height="400"><b>Fiesta</b><span>Tres minijuegos al azar</span></button>
   </nav>

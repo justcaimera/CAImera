@@ -192,6 +192,13 @@ export function judge(k, T, prevT, history, L = LEVELS.normal) {
   if (h && best >= 0.45 && best < 0.84 && bestLag >= L.late - 0.06) tip = { part: 'tiempo', group: 6, text: 'Adelántate un poco' };
   return { s: best, tip, lag: bestLag };
 }
+/** Compara una postura quieta con la del jugador. ref: postura buscada; f: { p, v }. Devuelve { s: 0..1, tip }. */
+export function fitPose(ref, f, L = LEVELS.normal) {
+  const R = ref.d ||= dirs(ref.p), M = dirs(f.p), w = ref.w ||= R.map((d, i) => WT[i] * (.15 + 1.6 * Math.min(1, ang(d, REST_D[i])))), legs = LIMBS.some((Q, i) => Q[3] && f.v[Q[1]] > .4 && i < 6) && LIMBS.every(Q => !Q[3] || f.v[Q[1]] > .4);
+  let a = 0, b = 0, worst = 1; const seen = R.map((r, i) => { const Q = LIMBS[i], on = !Q || f.v[Q[1]] > .4; if (Q?.[3] && !legs) return false; const s = on ? Math.min(1, Math.max(0, 1 - (ang(r, M[i]) * 57.3 - L.free) / L.range)) : 0; a += s * w[i]; b += w[i]; if (w[i] > .3) worst = Math.min(worst, s); return on; });
+  // una sola extremidad muy fuera de sitio también tropieza con el muro
+  const s = b ? a / b * (.72 + .28 * Math.min(1, worst * 2)) : 0; return { s, tip: advice(R, M, w, seen)?.text || 'Ponte donde te vea la cámara' };
+}
 export const scoreMove = (k, T, prevT, history, L) => judge(k, T, prevT, history, L).s;
 /** Multiplicador por aciertos seguidos. */
 export const comboOf = n => n >= 15 ? 2 : n >= 8 ? 1.5 : n >= 4 ? 1.2 : 1;

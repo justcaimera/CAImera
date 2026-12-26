@@ -7,6 +7,7 @@ import { exportFile, importFile } from './backup.js';
 import { raceMode } from './race.js';
 import { partyMode } from './party.js';
 import { tennisMode } from './tennis.js';
+import { wallMode } from './walls.js';
 import { PRIZES, KIND, STARS, starsOf, total, locked, earn } from './prizes.js';
 import { drawPicto } from './picto.js';
 import { TRACKS, Player, renderTrack, decode, toWav, unlock, audio, bass, beep, sfx } from './music.js';
@@ -311,9 +312,9 @@ $('rvSave').onclick = async () => {
 // ---------- jugar
 const topOf = (id, v) => { if (v !== undefined) { (bests[id] ||= {}).top = v; ls.set('bests', bests); } return bests[id]?.top || 0; };
 const toolbox = { $, el, stage, players: () => players.map(byId), chars: () => chars, levels: () => levels, rule: () => rule, lag: () => lag(), match: (...a) => newMatch(...a), results: q => results(q), feed: (...a) => feed(...a), setScore: (...a) => setScore(...a), nameOf: p => nameOf(p), record: topOf };
-const MODES = { race: raceMode(toolbox), party: partyMode(toolbox), tenis: tennisMode(toolbox) }; // Carrera, Fiesta y Deportes
+const MODES = { race: raceMode(toolbox), party: partyMode(toolbox), tenis: tennisMode(toolbox), muros: wallMode(toolbox) }; // Carrera, Fiesta y Deportes
 const homeOf = c => c?.mode ? (c.sport ? 'sports' : 'home') : 'dance';
-$('goSports').onclick = () => { unlock(); show('sports'); const v = topOf('tenis'); $('tnBest').textContent = v ? `Peloteo más largo: ${v} golpes` : ''; }; $('goTennis').onclick = () => openWho(MODES.tenis.what);
+$('goSports').onclick = () => { unlock(); show('sports'); const v = topOf('tenis'); $('tnBest').textContent = v ? `Peloteo más largo: ${v} golpes` : ''; }; $('goWalls').onclick = () => { unlock(); openWho(MODES.muros.what); }; $('goTennis').onclick = () => openWho(MODES.tenis.what);
 $('goRace').onclick = () => { unlock(); openWho(MODES.race.what); }; $('goParty').onclick = () => { unlock(); openWho(MODES.party.what); };
 const bufferFor = c => c.audio.kind === 'track' ? renderTrack(TRACKS[c.audio.id] ? c.audio.id : 'disco', c.audioStart + c.duration + 1) : c.audio.kind === 'blob' ? decode(c.audio.blob) : null;
 async function startPlay(c, prac = null) {

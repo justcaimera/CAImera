@@ -49,10 +49,10 @@ button{cursor:pointer}
 .chips.kind{padding:0 22px 12px}.chips.kind button{flex:1}
 #cover{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;overflow:hidden;background:#7d1220;transition:opacity .4s,transform .4s}#cover.out{opacity:0;transform:scale(1.06);pointer-events:none}
 #cover picture img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 60%}#cover .lg{position:relative;width:auto;height:clamp(110px,30vh,300px);max-width:88vw;object-fit:contain;margin-top:clamp(14px,3vh,34px);transform:rotate(-3deg)}
-#cover .ban{position:relative;margin-top:auto;width:108vw;min-height:clamp(74px,13vh,118px);flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 max(9vw,28px);transform:rotate(-1.6deg);background:var(--ink);border:solid var(--ink);border-width:7px 0;color:#fff;font:400 clamp(26px,5vh,50px)/1 var(--tit);overflow:hidden}
+#cover .ban{position:relative;z-index:2;margin-top:auto;width:108vw;min-height:clamp(74px,13vh,118px);flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 max(9vw,28px);transform:rotate(-1.6deg);background:var(--ink);border:solid var(--ink);border-width:7px 0;color:#fff;font:400 clamp(26px,5vh,50px)/1 var(--tit);overflow:hidden}
 #cover .ban i{position:absolute;inset:0;background:repeating-linear-gradient(115deg,#ff4f45 0 38px,#e23a34 38px 76px);transform:scaleX(0);transform-origin:left}#cover .ban b,#cover .ban strong{position:relative;font-weight:400;font-variant-numeric:tabular-nums}
 #cover .go{justify-content:center;background:var(--sol);color:var(--ink);font-size:clamp(32px,6.4vh,62px);animation:go .35s}#cover .go:hover{background:#ffe27d}#cover .go:focus-visible{outline-offset:-14px}@keyframes go{from{transform:rotate(-1.6deg) scaleY(.4)}}
-#cover p{position:relative;align-self:stretch;margin:-16px 0 0;padding:16px 20px clamp(16px,3vh,28px);min-height:62px;background:var(--ink);color:#fff;font-weight:700;text-align:center;font-size:18px}
+#cover p{position:relative;align-self:stretch;margin:-22px 0 0;padding:34px 20px clamp(16px,3vh,28px);min-height:62px;background:var(--ink);color:#fff;font-weight:700;text-align:center;font-size:18px}
 @media(max-aspect-ratio:1/1){#cover:before{content:"";position:absolute;inset:0 0 auto;height:34%;z-index:1;background:linear-gradient(#7d1220 30%,#7d122000)}#cover .lg{z-index:2;height:auto;width:min(84vw,520px);margin-top:4vh}#cover picture img{object-position:50% 100%}}
 @media (prefers-reduced-motion:reduce){#cover,#cover .go{transition:none;animation:none}}
 .panel{background:#fff}
@@ -137,3 +137,8 @@ progress{width:100%;height:14px;appearance:none;border:0;border-radius:9px;overf
  .tiles{gap:10px 10px}.tile{border-width:3px;border-radius:18px;box-shadow:0 4px 0 var(--ink)}.tile img{height:clamp(52px,10vh,92px);border-bottom-width:3px}.tile b{font-size:20px;padding:6px 12px 8px}.tile span{display:none}
  .rail{top:14px;transform:none;right:12px;gap:8px}.rail button{width:72px;height:clamp(52px,8.4vh,64px);border-radius:16px;font-size:12px}.rail svg{width:24px;height:24px}.priv{font-size:14px}.priv summary{padding:4px 12px}.priv p{padding:0 14px 10px 48px}#home claude-share{display:none}}
 @media(max-height:560px) and (min-width:761px){#home h1 img{max-height:70px}#home{gap:10px}.tile img{height:15vh}.tile span{display:none}.tile b{padding-bottom:8px}.rail button{height:58px}.rail{gap:7px}}
+
+.tiles{grid-template-columns:repeat(6,1fr)}.tile{grid-column:span 2}.tile:nth-child(-n+2){grid-column:span 3}.t5{background:#ffb877}.tile:nth-child(n+3) b{font-size:clamp(17px,1.7vw,25px)}.tile:nth-child(n+3) span{font-size:14px}
+@media(max-width:760px){.tile:nth-child(n+3) b{font-size:clamp(14px,4.3vw,19px);padding:6px 9px 8px}}
+#game[data-kind=muros] #strip{display:none}#game[data-kind=muros] .pl .stars{display:block;font-size:19px;line-height:1.05;letter-spacing:1px;color:#e8232f}#game[data-kind=muros] .pl .stars s{text-decoration:none;color:#d9c9d1}#game[data-kind=muros] #ptCard{width:clamp(96px,22vh,190px)}.pl.out{opacity:.55}
+@media(min-width:761px){#game[data-kind=muros][data-n="1"] #multi{justify-content:flex-start;left:16px;right:auto;top:52px}#game[data-kind=muros][data-n="1"] #feed{top:auto;bottom:30%}}

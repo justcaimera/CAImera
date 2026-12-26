@@ -16,6 +16,8 @@ import * as trk from './tracker.js';
 import { Stage, THEMES } from './stage.js';
 import { SCENES } from './scenes.js';
 import { OPTIONS, DEFAULT_CHAR, PRESETS, randomChar } from './avatar.js';
+import { face } from './rig.js';
+import { GFX } from './gfx.js';
 
 const $ = id => document.getElementById(id), el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
 const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
@@ -27,6 +29,7 @@ const old = ls.get('char', null), saved = ls.get('chars', null) || (old ? [{ ...
 let chars = [...saved.filter(c => !c.preset), ...PRESETS.map(p => ({ ...p, ...saved.find(c => c.id === p.id) }))];
 const byId = id => chars.find(c => c.id === id) || chars[0];
 let players = (ls.get('players', null) || [chars[0].id]).slice(0, 4).map(id => byId(id).id), char = byId(players[0]);
+const boot = window.cover || { step() {}, done() {} }; boot.step(.72, 'Montando el escenario');
 let screen = '', live = [], liveAt = 0, onFrame = null, lagS = .08; // retraso de cámara y análisis, en segundos
 const dances = builtins(), demo = dances[0];
 let levels = [0, 1, 2, 3].map(i => LEVELS[ls.get('levels', [])[i]] ? ls.get('levels', [])[i] : 'normal'), rule = ls.get('rule', 'duelo');
@@ -73,20 +76,25 @@ function swatches(box, items, value, cb, label) { box.replaceChildren(...items.m
 
 // ---------- personaje
 const pics = new Map();
-const portrait = c => { const k = JSON.stringify({ ...c, name: '' }); if (!pics.has(k)) pics.set(k, stage.portrait(c, REST)); const s = pics.get(k), d = el('canvas', { width: s.width, height: s.height }); d.getContext('2d').drawImage(s, 0, 0); return d; };
+const faces = new Map();
+/** Las personas realistas traen su foto; en modo ligero se dibujan como muñecos. */
+function photo(c) { const d = el('canvas', { width: 168, height: 168 }), g = d.getContext('2d'); if (!faces.has(c.model)) { const m = new Image(); m.src = face(c.model); faces.set(c.model, m); } const m = faces.get(c.model), put = () => g.drawImage(m, 0, 0, 168, 168); if (m.complete && m.naturalWidth) put(); else m.addEventListener('load', put); return d; }
+const portrait = c => { if (c.model && GFX.real) return photo(c); const k = JSON.stringify({ ...c, name: '' }); if (!pics.has(k)) pics.set(k, stage.portrait(c, REST)); const s = pics.get(k), d = el('canvas', { width: s.width, height: s.height }); d.getContext('2d').drawImage(s, 0, 0); return d; };
 const saveChars = () => ls.set('chars', chars);
 /** Galería de personajes; cada uno es un botón con su retrato. */
-function gallery(box, active, cb) { box.replaceChildren(...chars.map(c => { const b = el('button', { type: 'button' }, portrait(c), el('b', { textContent: c.name || 'Sin nombre' }), el('span', { textContent: c.kind || 'Propio' })); b.setAttribute('aria-pressed', c.id === active); b.onclick = () => cb(c); return b; })); }
+function gallery(box, active, cb, only = () => true) { box.replaceChildren(...chars.filter(only).map(c => { const b = el('button', { type: 'button' }, portrait(c), el('b', { textContent: c.name || 'Sin nombre' }), el('span', { textContent: c.kind || 'Propio' })); b.setAttribute('aria-pressed', c.id === active); b.onclick = () => cb(c); return b; })); }
+const lastOf = {}; // último personaje usado de cada estilo
 let picT; function setChar(k, v) { char[k] = v; saveChars(); if (k !== 'name') stage.setCast([char]); clearTimeout(picT); picT = setTimeout(charGallery, 350); }
 function useChar(c) { char = c; players[0] = c.id; ls.set('players', players); stage.setCast([char]); charForm(); }
-function charGallery() { if (screen === 'char') gallery($('charPick'), char.id, useChar); $('delChar').hidden = !!char.preset || chars.length < 2; }
+function charGallery() { if (screen === 'char') { const real = !!char.model; chips($('charKind'), [[true, 'Realistas'], [false, 'Infantiles']], real, v => { if (v === !!char.model) return; lastOf[real] = char.id; useChar(chars.find(c => c.id === lastOf[v]) || chars.find(c => !!c.model === v)); $('charPick').scrollLeft = 0; }); gallery($('charPick'), char.id, useChar, c => !!c.model === real); } $('delChar').hidden = !!char.preset || chars.length < 2; }
 $('newChar').onclick = () => { const c = { ...randomChar('Personaje ' + (chars.filter(x => !x.preset).length + 1)), id: 'p' + Date.now(), kind: 'Propio' }; chars.unshift(c); saveChars(); useChar(c); $('charPick').scrollLeft = 0; };
 $('delChar').onclick = () => { const b = $('delChar'); if (b.textContent !== '¿Seguro?') { b.textContent = '¿Seguro?'; setTimeout(() => { b.textContent = 'Borrar'; }, 2500); return; } b.textContent = 'Borrar'; chars = chars.filter(c => c !== char); saveChars(); players = players.map(id => byId(id).id); useChar(byId(players[0])); };
 function charForm() {
   const F = $('charForm'), out = [], name = el('input', { id: 'cname', maxLength: 16, value: char.name, autocomplete: 'off', placeholder: 'Escribe tu nombre' });
   name.oninput = () => setChar('name', name.value); out.push(el('label', {}, 'Nombre', name));
   const sl = el('div', { className: 'grid2' });
-  for (const [k, t] of [['height', 'Altura'], ['build', 'Complexión'], ['shoulders', 'Hombros'], ['hips', 'Caderas']]) { const r = el('input', { type: 'range', min: 0, max: 1, step: .05, value: char[k], id: 'c-' + k }); r.oninput = () => setChar(k, +r.value); sl.append(el('label', {}, t, r)); }
+  for (const [k, t] of [['height', 'Altura'], ...(char.model ? [] : [['build', 'Complexión'], ['shoulders', 'Hombros'], ['hips', 'Caderas']])]) { const r = el('input', { type: 'range', min: 0, max: 1, step: .05, value: char[k], id: 'c-' + k }); r.oninput = () => setChar(k, +r.value); sl.append(el('label', {}, t, r)); }
+  if (char.model) { F.replaceChildren(...out, sl, el('p', { className: 'note', textContent: 'La cara, el pelo y la ropa de las personas realistas vienen con el modelo. Para cambiarlo todo, elige un personaje infantil.' + (GFX.real ? '' : ' Tienes puesto el modo ligero, que las dibuja como muñecos: puedes quitarlo en Ajustes.') })); charGallery(); return; }
   const colors = (k, t, list) => { const b = el('div', { className: 'sw' }); swatches(b, list.map(c => [c, c]), char[k], v => setChar(k, v), t); out.push(el('fieldset', {}, el('legend', { textContent: t }), b)); };
   const opts = (k, t, o) => { const b = el('div', { className: 'chips' }); chips(b, Object.entries(o).map(([v, n]) => [v, n, locked(k, v)]), char[k], v => setChar(k, v)); out.push(el('fieldset', {}, el('legend', { textContent: t }), b)); };
   const age = el('div', { className: 'chips' }); chips(age, [[true, 'Infantil'], [false, 'Adulto']], !!char.kid, v => setChar('kid', v)); out.push(el('fieldset', {}, el('legend', { textContent: 'Edad' }), age));
@@ -94,7 +102,7 @@ function charForm() {
   opts('top', 'Parte de arriba', OPTIONS.top); colors('topColor', 'Color de arriba', OPTIONS.cloth); opts('bottom', 'Parte de abajo', OPTIONS.bottom); colors('bottomColor', 'Color de abajo', OPTIONS.cloth);
   colors('shoes', 'Zapatillas', OPTIONS.cloth); opts('extra', 'Complemento', OPTIONS.extra); colors('glove', 'Guante y complemento', OPTIONS.cloth); F.replaceChildren(...out); charGallery();
 }
-$('random').onclick = () => { Object.assign(char, randomChar(char.name)); saveChars(); stage.setCast([char]); charForm(); stage.burst(30); };
+$('random').onclick = () => { if (char.model) { const o = chars.filter(c => c.model && c !== char); useChar(o[Math.floor(Math.random() * o.length)]); stage.burst(30); return; } Object.assign(char, randomChar(char.name)); saveChars(); stage.setCast([char]); charForm(); stage.burst(30); };
 
 // ---------- lista de coreografías
 let choreos = [], listed = 0;
@@ -439,7 +447,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 $('goPrizes').onclick = () => { show('prizes'); prizesUI(); };
 function prizesUI() {
   const t = total(), next = PRIZES.find(p => p.need > t); $('pzTotal').textContent = `${t} ★`; $('pzNext').textContent = next ? `Te faltan ${next.need - t} para conseguir: ${next.name}.` : '¡Los tienes todos!';
-  $('pzList').replaceChildren(...PRIZES.map(p => { const has = p.need <= t, look = p.kind === 'bg' ? null : { ...char, extra: 'nada', ...(p.kind === 'hair' ? {} : { hair: 'corto' }), [p.kind]: p.id }, pic = p.kind === 'bg' ? stage.thumb(p.id, 168, 168) : portrait(look); return el('li', { className: has ? 'has' : '' }, pic, el('b', { textContent: p.name }), el('span', { textContent: has ? `${KIND[p.kind]} conseguido` : `${p.need} ★` })); }));
+  $('pzList').replaceChildren(...PRIZES.map(p => { const has = p.need <= t, look = p.kind === 'bg' ? null : { ...char, model: undefined, extra: 'nada', ...(p.kind === 'hair' ? {} : { hair: 'corto' }), [p.kind]: p.id }, pic = p.kind === 'bg' ? stage.thumb(p.id, 168, 168) : portrait(look); return el('li', { className: has ? 'has' : '' }, pic, el('b', { textContent: p.name }), el('span', { textContent: has ? `${KIND[p.kind]} conseguido` : `${p.need} ★` })); }));
 }
 
 // ---------- ajustes, mano, calibración y copia
@@ -500,5 +508,10 @@ function loop(now) {
 // si la página se recargó al conceder la cámara, se vuelve donde estaba
 const back = ls.get('resume', null); ls.set('resume', null); show('home'); eHandUI();
 if (back && Date.now() - back.at < 60000) { if (back.to === 'setup') { setupUI(); show('setup'); } else if (back.to === 'cfg') $('goCfg').click(); else if (back.to === 'dance') show('dance'); else if (MODES[back.id]) startPlay(MODES[back.id].what); else renderList().then(() => { const c = choreos.find(q => q.id === back.id); if (c) startPlay(c); }); }
-requestAnimationFrame(loop);
+// portada: espera al personaje y a las letras, y deja ver el juego cuando ya se ha dibujado una vez
+(async () => {
+  const wait = (p, ms) => Promise.race([p, new Promise(ok => setTimeout(ok, ms))]); boot.step(.8, `Llamando a ${char.name || 'tu personaje'}`);
+  await wait(Promise.all(stage.cast.map(a => a.ready)), 20000); boot.step(.93, 'Encendiendo los focos'); await wait(document.fonts?.ready, 4000);
+  stage.render(0, 0); requestAnimationFrame(loop); await new Promise(ok => setTimeout(ok, 60)); boot.done(!!back, unlock);
+})();
 export const _test = { get G() { return G; }, get K() { return K; }, get draft() { return draft; }, get screen() { return screen; }, see: f => { live = f; onFrame?.(f); }, begin, party: ids => MODES.party.start(ids), calib, finishTake, results, demo, dances, stage, solve, hand, show, startPlay, cfg };

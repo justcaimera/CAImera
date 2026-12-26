@@ -9,8 +9,35 @@
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/icon.png">
 <link rel="stylesheet" href="css/style.css">
+<link rel="preload" as="image" href="img/cover.webp" media="(min-aspect-ratio: 1/1)" fetchpriority="high">
+<link rel="preload" as="image" href="img/cover-m.webp" media="(max-aspect-ratio: 1/1)" fetchpriority="high">
 </head>
 <body>
+<div id="cover">
+  <picture><source srcset="img/cover-m.webp" media="(max-aspect-ratio: 1/1)"><img src="img/cover.webp" alt=""></picture>
+  <img class="lg" src="img/logo.svg" alt="Just cAImera" width="1318" height="486">
+  <div class="ban" id="cvBan" role="progressbar" aria-label="Cargando el juego" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="cvFill"></i><b>Cargando</b><strong id="cvPct">0 %</strong></div>
+  <button class="ban go" id="cvGo" hidden>¡A jugar!</button>
+  <p id="cvMsg" role="status">Abriendo las puertas</p>
+</div>
+<script>
+// Portada de carga. Va aquí, sin módulos, para que se vea antes de que llegue el resto del juego.
+(() => {
+  const $ = i => document.getElementById(i), C = $('cover'); let goal = .04, at = 0, over = false, raf = 0;
+  const bad = () => { if (over) return; over = true; $('cvMsg').textContent = 'No se ha podido cargar el juego. Comprueba tu conexión y recarga la página.'; const b = $('cvGo'); b.textContent = 'Recargar'; b.hidden = false; $('cvBan').hidden = true; b.onclick = () => location.reload(); };
+  const draw = () => { at += (goal - at) * .14; if (goal - at < .004) at = goal; const n = Math.round(at * 100); $('cvFill').style.transform = `scaleX(${at})`; $('cvPct').textContent = n + ' %'; $('cvBan').setAttribute('aria-valuenow', n); raf = at < goal ? requestAnimationFrame(draw) : 0; };
+  const step = (v, t) => { if (over) return; goal = Math.max(goal, v); if (t) $('cvMsg').textContent = t; raf ||= requestAnimationFrame(draw); };
+  window.cover = { step, bad, done(skip, start) {
+    if (over) return; step(1, ''); const out = () => { C.classList.add('out'); setTimeout(() => C.remove(), 450); };
+    if (skip) { over = true; return C.remove(); }
+    const end = () => { if (at < 1 && !document.hidden) return setTimeout(end, 40); over = true; const b = $('cvGo'); $('cvBan').hidden = true; $('cvMsg').textContent = 'Todo listo'; b.hidden = false; b.focus({ preventScroll: true }); b.onclick = () => { start?.(); out(); }; }; end();
+  } };
+  // los archivos del juego se piden a la vez y cada uno que llega hace avanzar la barra
+  const F = { '../vendor/three.core.js': 30, '../vendor/three.module.js': 14, main: 3, scenes: 3, gfx: 2, avatar: 2, stage: 2, race: 1, party: 1, rig: 1, choreo: 1, music: 1, body: 1, dances: 1 }, all = Object.values(F).reduce((a, b) => a + b); let got = 0;
+  for (const [k, w] of Object.entries(F)) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = k[0] === '.' ? k.slice(3) : `js/${k}.js`; l.onload = () => { got += w; step(.04 + .64 * got / all, got > all * .5 ? 'Afinando la música' : ''); }; document.head.append(l); }
+  addEventListener('error', e => { if (!e.target || e.target === window || e.target.type === 'module') bad(); }, true);
+})();
+</script>
 <canvas id="stage" aria-label="Escenario con tu personaje"></canvas>
 
 <section id="home" class="scr side">
@@ -27,6 +54,7 @@
 
 <section id="char" class="scr side panel">
   <header><h2>Personajes</h2><button class="btn ghost" id="newChar">Crear nuevo</button></header>
+  <div class="chips kind" id="charKind" role="group" aria-label="Estilo de personaje"></div>
   <div class="picks strip" id="charPick"></div>
   <div id="charForm" class="body"></div>
   <footer><button class="btn main" data-go="home">Listo</button><button class="btn ghost" id="random">Sorpresa</button><button class="btn ghost" id="delChar">Borrar</button></footer>
@@ -40,7 +68,7 @@
 
 <section id="prizes" class="scr side panel">
   <header><button class="btn ghost" data-go="home">Volver</button><h2>Premios</h2><strong id="pzTotal"></strong></header>
-  <div class="body"><p><b id="pzNext"></b> Las estrellas se ganan en los bailes incluidos, en Carrera y en Fiesta. Cuenta tu mejor resultado en cada uno.</p><ul id="pzList"></ul></div>
+  <div class="body"><p><b id="pzNext"></b> Las estrellas se ganan en los bailes incluidos, en Carrera y en Fiesta. Cuenta tu mejor resultado en cada uno. Los peinados, la ropa y los complementos son para los personajes infantiles.</p><ul id="pzList"></ul></div>
 </section>
 
 <section id="cfg" class="scr side panel">

@@ -33,6 +33,7 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 | `js/ytsearch.js`, `js/config.js` | Buscador de YouTube y su clave |
 | `js/picto.js` | Figuras del siguiente paso |
 | `js/avatar.js` | Personajes 3D |
+| `js/rig.js`, `models/` | Personas realistas: esqueleto y modelos |
 | `js/stage.js`, `js/scenes.js` | Escenario, luces y fondos |
 | `js/music.js` | Ritmos sintetizados y reloj de audio |
 | `js/youtube.js` | Música con el reproductor de YouTube |
@@ -49,5 +50,7 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 Las imágenes de la cámara no se guardan ni se envían: se analizan al momento en el propio equipo. De cada coreografía solo se guardan los movimientos, los pasos y la música, en el navegador de cada persona. Si se crea a partir de un vídeo, se conservan los movimientos y el sonido, nunca las imágenes. Si eliges música de YouTube, se carga su reproductor y YouTube sabe qué vídeo se pone, pero no recibe nada de la cámara.
 
 ## Software de terceros
+
+En `models/`: personas de [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT), convertidas a un formato más ligero.
 
 En `vendor/`: [Three.js](https://threejs.org) (MIT) y [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) con su modelo Pose Landmarker (Apache 2.0).

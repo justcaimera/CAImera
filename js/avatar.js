@@ -3,6 +3,7 @@ import * as T from '../vendor/three.module.js';
 import { solve } from './body.js';
 import { locked } from './prizes.js';
 import { GFX, fx } from './gfx.js';
+import { PEOPLE, Rig, loadPerson } from './rig.js';
 
 export const OPTIONS = {
   skin: ['#ffe0c7', '#f3c19c', '#dea077', '#c17f55', '#99603c', '#704127', '#4b2a1a', '#7ad1ff'],
@@ -17,6 +18,7 @@ export const DEFAULT_CHAR = { name: '', kid: false, skin: '#dea077', hair: 'afro
 const P = (id, name, kind, o) => ({ ...DEFAULT_CHAR, id, name, kind, preset: true, ...o });
 /** Personajes ya creados. */
 export const PRESETS = [
+  ...Object.entries(PEOPLE).map(([id, q]) => P('r-' + id, q.name, q.kind, { model: id, kid: q.kid, height: .5 })),
   P('leo', 'Leo', 'Niño', { kid: true, height: .5, build: .3, shoulders: .45, hips: .2, skin: '#f3c19c', hair: 'corto', hairColor: '#8a4b22', top: 'camiseta', topColor: '#19c2b5', bottom: 'corto', bottomColor: '#2f6bff', shoes: '#ff5a4f', glove: '#ffd23f', extra: 'gorra' }),
   P('luna', 'Luna', 'Niña', { kid: true, height: .4, build: .3, shoulders: .3, hips: .4, skin: '#99603c', hair: 'monos', hairColor: '#1d1417', top: 'camiseta', topColor: '#ffd23f', bottom: 'falda', bottomColor: '#ff5fa2', shoes: '#ffffff', glove: '#19c2b5' }),
   P('marco', 'Marco', 'Adulto', { height: .8, build: .55, shoulders: .95, hips: .25, skin: '#dea077', hair: 'corto', hairColor: '#1d1417', top: 'camiseta', topColor: '#ff5a4f', bottom: 'pantalon', bottomColor: '#2b0b1e', shoes: '#ffffff', glove: '#ffd23f' }),
@@ -24,6 +26,13 @@ export const PRESETS = [
   P('hugo', 'Hugo', 'Niño', { kid: true, height: .8, build: .5, shoulders: .5, hips: .3, skin: '#704127', hair: 'afro', hairColor: '#1d1417', top: 'sudadera', topColor: '#2f6bff', bottom: 'pantalon', bottomColor: '#ffd23f', shoes: '#ff5a4f', glove: '#ff5fa2', extra: 'gafas' }),
   P('ines', 'Inés', 'Adulta', { height: .7, build: .75, shoulders: .4, hips: .9, skin: '#704127', hair: 'coleta', hairColor: '#1d1417', top: 'sudadera', topColor: '#ff5fa2', bottom: 'corto', bottomColor: '#2b0b1e', shoes: '#ffd23f', glove: '#19c2b5', extra: 'cascos' }),
 ];
+/** Aspecto de cada persona realista cuando se dibuja como muñeco (modo ligero). */
+const L = (skin, hair, hairColor, top, topColor, bottom, bottomColor, shoes, more) => ({ skin, glove: skin, hair, hairColor, top, topColor, bottom, bottomColor, shoes, extra: 'nada', ...more });
+const LOOKS = {
+  emma: L('#f3c19c', 'coleta', '#d99a3d', 'camiseta', '#ff5fa2', 'pantalon', '#8fb4e0', '#c86bd0'), nico: L('#f3c19c', 'corto', '#4a2a1a', 'sudadera', '#2f6bff', 'pantalon', '#6f8fb0', '#8a8f98'), samu: L('#4b2a1a', 'rapado', '#1d1417', 'camiseta', '#e8743a', 'corto', '#6b6258', '#3a2f28'),
+  laura: L('#f3c19c', 'coleta', '#f4dc8e', 'camiseta', '#f07a9c', 'pantalon', '#3a5f86', '#2b2226'), mei: L('#f3c19c', 'largo', '#1d1417', 'tirantes', '#8a3cb8', 'pantalon', '#2b2b2e', '#1d1d20'), clara: L('#f3c19c', 'largo', '#4a2a1a', 'camiseta', '#a3a3a3', 'pantalon', '#3a5f86', '#7a4a2a'), ana: L('#dea077', 'coleta', '#1d1417', 'tirantes', '#b8bcc4', 'pantalon', '#23262e', '#d8dade'),
+  pablo: L('#f3c19c', 'corto', '#4a2a1a', 'camiseta', '#f2e6dc', 'corto', '#c8b07a', '#6b6f76'), ivan: L('#f3c19c', 'corto', '#4a2a1a', 'camiseta', '#8fc0f0', 'pantalon', '#2f3a50', '#1d1d20'), ramon: L('#f3c19c', 'rapado', '#8a7a6a', 'sudadera', '#74806f', 'pantalon', '#c8b88a', '#5a3522'), dani: L('#99603c', 'afro', '#1d1417', 'camiseta', '#f2f2f2', 'corto', '#1d1d20', '#1d1d20'),
+};
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const open = (kind, o) => Object.keys(o).filter(id => !locked(kind, id));
 export const randomChar = name => ({ name, kid: Math.random() < .35, skin: pick(OPTIONS.skin), hair: pick(open('hair', OPTIONS.hair)), hairColor: pick(OPTIONS.hairColor), height: Math.random(), build: Math.random(), shoulders: Math.random(), hips: Math.random(), top: pick(open('top', OPTIONS.top)), topColor: pick(OPTIONS.cloth), bottom: pick(Object.keys(OPTIONS.bottom)), bottomColor: pick(OPTIONS.cloth), shoes: pick(OPTIONS.cloth), glove: pick(OPTIONS.cloth.slice(1, 7)), extra: pick(open('extra', OPTIONS.extra)) });
@@ -38,9 +47,14 @@ outline.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#inclu
 const Y = new T.Vector3(0, 1, 0), v1 = new T.Vector3(), v2 = new T.Vector3(), m4 = new T.Matrix4(), V = a => new T.Vector3(...a);
 
 export class Avatar {
-  constructor() { this.root = new T.Group(); }
-
+  constructor() { this.root = new T.Group(); this.turn = 0; }
+  /** Las personas realistas se descargan aparte: hasta que llegan, no se dibuja nada. En modo ligero se usa el muñeco. */
   build(c) {
+    const me = ++this.turn; this.rig?.dispose(); this.rig = null; this.toy({ ...c, ...(c.model ? LOOKS[c.model] : {}) }); this.char = c; this.waiting = false; if (!c.model || !GFX.real) return; this.root.clear(); this.waiting = true;
+    this.ready = loadPerson(c.model).then(d => { if (me !== this.turn) return; this.waiting = false; this.rig = new Rig(d); this.d = this.rig.size((.93 + c.height * .14)); this.parts = {}; this.root.add(this.rig.root); if (this.args) this.pose(...this.args); }).catch(() => { if (me === this.turn) { this.waiting = false; this.toy({ ...c, ...LOOKS[c.model] }); this.char = c; if (this.args) this.pose(...this.args); } });
+  }
+
+  toy(c) {
     this.root.traverse(o => { o.geometry?.dispose(); if (o.material && o.material !== outline && o.material !== fires) o.material.dispose(); });
     this.root.clear(); this.char = c;
     const kid = c.kid, h = (.9 + c.height * .2) * (kid ? .66 : 1), fat = (.84 + c.build * .5) * (kid ? .84 : 1), wide = kid ? .76 : 1, mats = {};
@@ -117,8 +131,8 @@ export class Avatar {
 
   /** away: de espaldas, conservando la derecha en su sitio (para correr hacia el fondo). */
   pose(p, x = 0, y = 0, away = false) {
-    const o = solve(p, this.d); if (away) { const seen = new Set(); for (const k in o) { const v = o[k]; if (Array.isArray(v) && !seen.has(v)) { seen.add(v); v[2] *= -1; } } for (const k of ['shDir', 'hipDir', 'headX']) o[k] = o[k].map(q => -q); }
-    const g = this.root; this.joints = o;
+    this.args = [p, x, y, away]; const o = solve(p, this.d); if (away) { const seen = new Set(); for (const k in o) { const v = o[k]; if (Array.isArray(v) && !seen.has(v)) { seen.add(v); v[2] *= -1; } } for (const k of ['shDir', 'hipDir', 'headX']) o[k] = o[k].map(q => -q); }
+    const g = this.root; this.joints = o; if (this.rig) { o.low = this.rig.pose(o, away); g.position.set(x, y - o.low, 0); return; }
     g.position.set(x, y - o.low, 0);
     for (const k in this.parts) { const s = this.parts[k], a = v1.set(...o[s.a]), b = v2.set(...o[s.b]); s.m.position.copy(a); s.m.quaternion.setFromUnitVectors(Y, b.sub(a).normalize()); }
     const basis = (obj, X, U) => { const u = V(U).normalize(), z = V(X).cross(u).normalize(), xx = u.clone().cross(z); obj.quaternion.setFromRotationMatrix(m4.makeBasis(xx, u, z)); };

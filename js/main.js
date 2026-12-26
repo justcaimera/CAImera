@@ -5,6 +5,7 @@ import { TRACKS, Player, renderTrack, decode, toWav, unlock, audio, bass, beep }
 import { ls, saveChoreo, deleteChoreo, allChoreos } from './store.js';
 import * as trk from './tracker.js';
 import { Stage, THEMES } from './stage.js';
+import { SCENES } from './scenes.js';
 import { OPTIONS, DEFAULT_CHAR, randomChar } from './avatar.js';
 
 const $ = id => document.getElementById(id), el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
@@ -15,12 +16,12 @@ const demo = demoChoreo(); demo.best = ls.get('demoBest', 0);
 stage.avatar.build(char);
 
 // ---------- pantallas
-const LAYOUT = { home: [.24, .02, 1], char: [.24, .02, 1.1], dance: [.24, .02, 1], setup: [.24, .02, 1], end: [.24, .02, 1], review: [.14, -.17, .68], game: [-.05, -.05, .9], prep: [0, 0, 1], rec: [0, 0, 1], busy: [0, 0, 1] };
+const LAYOUT = { home: [.24, .02, 1], char: [.24, .02, 1.1], dance: [.24, .02, 1], bgs: [.24, .02, 1], setup: [.24, .02, 1], end: [.24, .02, 1], review: [.14, -.17, .68], game: [-.05, -.05, .9], prep: [0, 0, 1], rec: [0, 0, 1], busy: [0, 0, 1] };
 function show(n) {
   screen = n; document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === n)); layout();
   const where = { prep: 'prep', rec: 'rec', game: 'game' }[n]; pip.className = where || ''; pip.hidden = !where;
   if (n === 'prep') $('slotPrep').append(pip); else if (pip.parentNode !== document.body) document.body.append(pip);
-  if (['home', 'dance', 'char', 'end'].includes(n)) { onFrame = null; trk.stopCam(); live = null; }
+  if (['home', 'dance', 'char', 'end', 'bgs'].includes(n)) { onFrame = null; trk.stopCam(); live = null; }
   if (n === 'dance') { renderList(); }
   if (n === 'home' || n === 'char' || n === 'dance' || n === 'setup') stage.theme('coral');
 }
@@ -29,6 +30,15 @@ addEventListener('resize', layout);
 document.addEventListener('click', e => { const g = e.target.closest?.('[data-go]'); if (g) show(g.dataset.go); });
 $('goDance').onclick = () => { unlock(); show('dance'); };
 $('goChar').onclick = () => show('char');
+// ---------- fondos
+stage.background(ls.get('bg', 'rayos'));
+let bgsFrom = 'home', thumbs = false;
+function openBgs(from) {
+  bgsFrom = from; show('bgs'); if (thumbs) return; thumbs = true; const ids = Object.keys(SCENES);
+  $('bgList').replaceChildren(...ids.map(id => { const b = el('button', { type: 'button' }, el('i'), el('b', { textContent: SCENES[id][0] })); b.dataset.id = id; b.setAttribute('aria-pressed', id === stage.bgId); b.onclick = () => { stage.background(id); ls.set('bg', id); for (const x of $('bgList').children) x.setAttribute('aria-pressed', x === b); }; return b; }));
+  const next = i => { if (i >= ids.length) return; requestAnimationFrame(() => { const c = stage.thumb(ids[i]); $('bgList').children[i].firstChild.replaceWith(c); setTimeout(next, 30, i + 1); }); }; next(0);
+}
+$('goBg').onclick = () => openBgs('home'); $('goBg2').onclick = () => openBgs('dance'); $('bgOk').onclick = () => show(bgsFrom);
 $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => { $('full').hidden = true; });
 
 // ---------- controles reutilizables
@@ -223,7 +233,7 @@ function drawStrip(t) {
   const d = Math.min(2, devicePixelRatio), W = strip.clientWidth, H = strip.clientHeight; if (strip.width !== Math.round(W * d) || strip.height !== Math.round(H * d)) { strip.width = Math.round(W * d); strip.height = Math.round(H * d); }
   sg.setTransform(d, 0, 0, d, 0, 0); sg.clearRect(0, 0, W, H);
   // el siguiente paso avanza hasta la marca amarilla: al llegar, hay que hacerlo
-  const s = H * .8, x0 = H * .52, v = H * .95, y = H * .5; sg.fillStyle = '#2b0b1e55'; sg.beginPath(); sg.roundRect(0, H * .06, W + 60, H * .88, H * .2); sg.fill();
+  const s = H * .8, x0 = H * .52, v = H * .95, y = H * .5; sg.fillStyle = '#2b0b1e99'; sg.beginPath(); sg.roundRect(0, H * .06, W + 60, H * .88, H * .2); sg.fill();
   sg.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--tema2'); sg.strokeStyle = '#ffd23f'; sg.lineWidth = 5; sg.beginPath(); sg.roundRect(x0 - H * .43, H * .07, H * .86, H * .86, H * .17); sg.fill(); sg.stroke();
   const next = G.c.moves.findIndex(m => m.t > t - .05);
   for (let i = G.c.moves.length - 1; i >= 0; i--) {
@@ -244,7 +254,7 @@ const pause = on => { if (!G || screen !== 'game') return; $('paused').hidden = 
 $('gPause').onclick = () => pause(true); $('gOn').onclick = () => pause(false);
 $('gAgain').onclick = () => { audio().resume(); begin(G.c, G.buffer); }; $('gOut').onclick = () => { G.player.stop(); audio().resume(); show('dance'); };
 $('eAgain').onclick = () => startPlay(G.c);
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (screen === 'game') pause($('paused').hidden); else if (screen === 'prep') prepEnd?.(false); else if (['char', 'dance'].includes(screen)) show('home'); else if (screen === 'setup' || screen === 'end') show('dance'); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (screen === 'game') pause($('paused').hidden); else if (screen === 'prep') prepEnd?.(false); else if (screen === 'bgs') show(bgsFrom); else if (['char', 'dance'].includes(screen)) show('home'); else if (screen === 'setup' || screen === 'end') show('dance'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 
 // ---------- bucle principal

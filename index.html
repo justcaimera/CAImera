@@ -22,7 +22,7 @@
     <button class="mode off" disabled><b>Carrera</b><span>Próximamente</span></button>
     <button class="mode off" disabled><b>Fiesta</b><span>Próximamente</span></button>
   </div>
-  <div class="row"><button class="btn" id="goChar">Personalizar personaje</button><button class="btn ghost" id="full">Pantalla completa</button><claude-share></claude-share></div>
+  <div class="row"><button class="btn" id="goChar">Personaje</button><button class="btn" id="goBg">Fondo</button><button class="btn ghost" id="full">Pantalla completa</button><claude-share></claude-share></div>
 </section>
 
 <section id="char" class="scr side panel">
@@ -31,8 +31,14 @@
   <footer><button class="btn main" data-go="home">Listo</button></footer>
 </section>
 
+<section id="bgs" class="scr side panel">
+  <header><h2>Elige el fondo</h2></header>
+  <div class="body"><div id="bgList"></div></div>
+  <footer><button class="btn main" id="bgOk">Listo</button></footer>
+</section>
+
 <section id="dance" class="scr side panel">
-  <header><button class="btn ghost" data-go="home">Volver</button><h2>Coreografías</h2></header>
+  <header><button class="btn ghost" data-go="home">Volver</button><h2>Coreografías</h2><button class="btn ghost" id="goBg2">Fondo</button></header>
   <div class="body"><button class="newc" id="goRec"><i aria-hidden="true"></i><span><b>Grabar coreografía</b>Baila delante de la cámara y tu personaje lo aprenderá</span></button><ul id="list"></ul><p id="memo" class="note" hidden>Este navegador no permite guardar: las coreografías se perderán al cerrar la página.</p></div>
 </section>
 

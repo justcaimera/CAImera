@@ -30,7 +30,7 @@ export class Avatar {
     const h = .9 + c.height * .2, fat = .84 + c.build * .5, mats = {};
     const mat = col => mats[col] ||= new T.MeshToonMaterial({ color: col, gradientMap: ramp });
     const d = this.d = { torso: .47 * h, shoulder: .15 + c.shoulders * .06 + c.build * .015, hip: .075 + c.hips * .035 + c.build * .01, upArm: .26 * h, foreArm: .24 * h, hand: .05, thigh: .42 * h, shin: .42 * h, foot: .13, ankle: .075, neck: .075, head: .13 };
-    const mesh = (geo, col, parent = this.root, line = true) => { const m = new T.Mesh(geo, mat(col)); if (line) m.add(new T.Mesh(geo, outline)); parent.add(m); return m; };
+    const mesh = (geo, col, parent = this.root, line = true) => { const m = new T.Mesh(geo, mat(col)); m.castShadow = true; m.receiveShadow = line; if (line) m.add(new T.Mesh(geo, outline)); parent.add(m); return m; };
     const lathe = pts => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), 22);
     // cápsula cónica de longitud L (origen en el extremo A, +Y hacia B)
     const limb = (L, r0, r1) => {

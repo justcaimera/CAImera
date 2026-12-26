@@ -52,7 +52,12 @@ stage.setCast([char]);
 // ---------- pantallas
 // música de los menús: calla al grabar, jugar o ver vídeos
 const MENU = ['home', 'cat', 'dance', 'char', 'who', 'bgs', 'prizes', 'cfg', 'about', 'retos', 'end']; let heard = false;
-function music() { const at = MENU.includes(screen), on = cfg.music !== false; $('goSnd').hidden = !at; $('goSnd').setAttribute('aria-pressed', on); $('goSnd').setAttribute('aria-label', on ? 'Quitar la música' : 'Poner la música'); $('goSnd').title = on ? 'Quitar la música' : 'Poner la música'; if (heard) menuMusic(at && on && !document.hidden); }
+function music() { const at = MENU.includes(screen), on = cfg.music !== false; $('goSnd').hidden = !at; $('goFull').hidden = !at || !canFull; $('goSnd').setAttribute('aria-pressed', on); $('goSnd').setAttribute('aria-label', on ? 'Quitar la música' : 'Poner la música'); $('goSnd').title = on ? 'Quitar la música' : 'Poner la música'; if (heard) menuMusic(at && on && !document.hidden); }
+// pantalla completa: el botón solo sale donde el navegador la permite (en iPhone no)
+const D = document, fullEl = () => D.fullscreenElement || D.webkitFullscreenElement, canFull = !!(D.fullscreenEnabled || D.webkitFullscreenEnabled);
+function fullUI() { const on = !!fullEl(), b = $('goFull'), t = on ? 'Salir de pantalla completa' : 'Pantalla completa'; b.classList.toggle('on', on); b.setAttribute('aria-label', t); b.title = t; }
+$('goFull').onclick = async () => { try { if (fullEl()) await (D.exitFullscreen || D.webkitExitFullscreen).call(D); else { const e = D.documentElement; await (e.requestFullscreen || e.webkitRequestFullscreen).call(e); } } catch { toast('El navegador no ha dejado abrir la pantalla completa. Prueba con la tecla F11.'); } };
+for (const e of ['fullscreenchange', 'webkitfullscreenchange']) D.addEventListener(e, fullUI);
 $('goSnd').onclick = () => { heard = true; unlock(); cfg.music = cfg.music === false; saveCfg(); music(); };
 addEventListener('pointerdown', () => { if (!heard) { heard = true; music(); } }, { capture: true }); addEventListener('keydown', () => { if (!heard) { heard = true; music(); } });
 let G = null; // partida en curso
@@ -329,7 +334,7 @@ const catOf = c => c?.mode ? GAMES.find(g => g.id === c.mode).cat : 'bailar', ho
 const starsFor = id => ls.get('stars', {})[id] || 0, tabs = (box, cur) => box.replaceChildren(...Object.entries(CATS).map(([k, [t]]) => { const b = el('button', { type: 'button', textContent: t }); b.setAttribute('aria-pressed', k === cur); b.onclick = () => openCat(k); return b; }));
 function openGame(id) { unlock(); if (id === 'reto') { MODES.reto.openList(); return show('retos'); } openWho(MODES[id].what); }
 function catUI(k) {
-  $('catT').textContent = CATS[k][0]; tabs($('catTabs'), k);
+  $('catT').textContent = CATS[k][0]; tabs($('catTabs'), k); $('cat').dataset.k = k;
   $('catList').replaceChildren(...GAMES.filter(g => g.cat === k).map(g => { const st = el('div', { className: 'stars' }), n = starsFor(g.id); starRow(st, n); st.setAttribute('role', 'img'); st.setAttribute('aria-label', `${n} de ${STARS} estrellas`); const b = el('button', { type: 'button', className: 'card' }, el('img', { src: IMG(g.id), alt: '', width: 640, height: 400, loading: 'lazy' }), el('b', { textContent: g.name }), el('span', { textContent: g.line }), el('div', { className: 'ft' }, el('i', { className: 'pace p' + g.pace, textContent: PACE[g.pace] }), g.id === 'reto' ? '' : st)); b.dataset.id = g.id; b.onclick = () => openGame(g.id); return b; }));
 }
 function openCat(k) { if (k === 'bailar') return show('dance'); catUI(k); show('cat'); $('catList').parentNode.scrollTop = 0; }
@@ -523,12 +528,14 @@ const calEnd = () => { K?.player.stop(); K = null; show('cfg'); cfgUI(); };
 $('calOk').onclick = $('calStop').onclick = calEnd; $('calAgain').onclick = calib;
 
 // ---------- bucle principal
-let prev = performance.now(), idle = 0;
+let prev = performance.now(), idle = 0, drawn = 0; const front = document.getElementById('cover');
 function loop(now) {
-  requestAnimationFrame(loop); const real = (now - prev) / 1000, dt = Math.min(.1, real); prev = now; idle += dt;
+  requestAnimationFrame(loop); if (front?.isConnected && !front.classList.contains('out')) { prev = now; return; } // detrás de la portada no se dibuja nada
+  const real = (now - prev) / 1000, dt = Math.min(.1, real); prev = now; idle += dt;
   const paused = screen === 'game' && !$('paused').hidden, menu = hand.on && (paused || !['game', 'rec', 'prep', 'busy', 'calib'].includes(screen));
   if (trk.camOn() && (onFrame || menu)) { const at = performance.now(), f = trk.detect(); if (f !== undefined) { lagS = .08 + (performance.now() - at) / 1000; if (f.length || now - liveAt > 400) live = f; if (f.length) liveAt = now; if (menu) hand.see(f, trk.cam.videoWidth / trk.cam.videoHeight); else onFrame?.(f); } }
   hand.step(dt, menu); if (!pip.hidden) drawPip();
+  const calm = MENU.includes(screen); if (calm && now - drawn < 30) return; const sdt = Math.min(.1, (now - drawn) / 1000); drawn = now; stage.rhythm(calm); // en los menús bastan 30 imágenes por segundo
   let c = demo, t = idle % demo.duration;
   if (screen === 'rec') recTick?.(); if (screen === 'retoEd') MODES.reto.tick();
   if (screen === 'review' && draft) { c = draft; t = rv.time(); if (t > draft.duration + .3 || rv.ended) { rvPlay(); t = 0; } let k = -1; draft.moves.forEach((m, i) => { if (m.t <= t + .1) k = i; }); [...$('rvMoves').children].forEach((l, i) => l.classList.toggle('now', i === k)); }
@@ -537,7 +544,7 @@ function loop(now) {
     if (!paused) { if (real < .5) G.slow += (real - G.slow) * .02; G.tick(G.player.time(), dt); }
     if (screen === 'game' && G.tracks) { t = G.player.time(); G.ps.forEach((p, i) => { const [x, y] = rootAt(p.tr.k, t); stage.poseOne(i, poseAt(p.tr.k, t), x, y); }); }
   } else { const [x, y] = rootAt(c, t); stage.pose(screen === 'char' || screen === 'prizes' ? REST : poseAt(c, t), screen === 'char' ? 0 : x, screen === 'char' ? 0 : y); }
-  if (screen !== 'rec') { const own = screen === 'review' ? draft : screen === 'game' ? G?.c : null; stage.render(paused ? 0 : dt, own && own.audio.kind !== 'yt' ? bass() : .5 + .5 * Math.cos(idle * 12.36)); }
+  if (screen !== 'rec') { const own = screen === 'review' ? draft : screen === 'game' ? G?.c : null; stage.render(paused ? 0 : sdt, own && own.audio.kind !== 'yt' ? bass() : .5 + .5 * Math.cos(idle * 12.36)); }
 }
 // si la página se recargó al conceder la cámara, se vuelve donde estaba
 const back = ls.get('resume', null); ls.set('resume', null); show('home'); eHandUI();

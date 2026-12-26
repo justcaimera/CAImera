@@ -61,10 +61,11 @@ export class Stage {
     if (was !== GFX.real) { this.bg.g.visible = false; this.bg = null; resetScenes(); this.ps?.removeFromParent(); this.ps = null; for (const a of this.cast) if (a.key) { a.build(a.char); } this.background(this.bgId); } this.size();
   }
   level(n) { this.gfx.setLevel(n); this.r.setPixelRatio(this.lite ? 1 : Math.min(devicePixelRatio, [1, .85, 1, 1.5][n])); this.fps = { t: 0, n: 0, s: 0 }; }
+  rhythm(calm) { if (this.calm !== calm) { this.calm = calm; this.fps = { t: 0, n: 0, s: 0 }; } }
   /** Mide el ritmo cada tres segundos. Baja hasta llegar a 50 imágenes por segundo; si ni el último nivel mejora, el freno no son los gráficos y los recupera. */
   pace() {
     const now = performance.now(), f = this.fps, d = now - (f.t || now); f.t = now; if (!this.auto || this.lite || d > 2500 || document.hidden) return; if (f.n++ < 6) return; f.s += d; if (f.s < 3000) return; const ms = f.s / (f.n - 6), L = this.gfx.level; f.n = 6; f.s = 0;
-    if (ms <= 20) { this.tried = 0; return; } if (L > 1) { this.tried ||= ms; this.level(L - 1); this.size(); return; }
+    if (ms <= (this.calm ? 40 : 20)) { this.tried = 0; return; } if (L > 1) { this.tried ||= ms; this.level(L - 1); this.size(); return; }
     if (this.tried) { this.auto = false; if (ms > this.tried * .88) { this.level(3); this.size(); } this.tried = 0; }
   }
   /** Retrato de un personaje, dibujado con el mismo renderizador. */

@@ -11,7 +11,8 @@ import { OPTIONS, DEFAULT_CHAR, PRESETS, randomChar } from './avatar.js';
 
 const $ = id => document.getElementById(id), el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
 const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-const stage = new Stage($('stage')), pip = $('pip'), pg = pip.getContext('2d');
+let stage; try { stage = new Stage($('stage')); } catch (e) { $('no3d').hidden = false; throw e; }
+const pip = $('pip'), pg = pip.getContext('2d');
 const PCOL = ['#ffd23f', '#5ff0e0', '#ff8fc4', '#9dff6a']; // un color por jugador
 // personajes: los creados, los retocados y los propios (el de versiones anteriores se conserva)
 const old = ls.get('char', null), saved = ls.get('chars', null) || (old ? [{ ...DEFAULT_CHAR, ...old, id: 'mio', name: old.name || 'Mi personaje', kind: 'Propio' }] : []);

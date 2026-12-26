@@ -37,11 +37,11 @@ export function club(x) {
   }
 
   // ---------- torneo
-  const what = { id: 'torneo', mode: 'torneo', name: 'Torneo', how: 'Varias pruebas seguidas y un podio al final. En cada una se reparten puntos según el puesto; si juegas solo, puntúas de 0 a 100.', opt: { key: 'cupN', title: 'Duración', items: [['3', '3 pruebas'], ['5', '5 pruebas'], ['7', '7 pruebas']] }, opt2: { key: 'cupK', title: 'Pruebas', items: [['mix', 'De todo'], ['deportes', 'Deportes'], ['bailar', 'Bailes'], ['accion', 'Acción']] } };
+  const what = { id: 'torneo', mode: 'torneo', name: 'Torneo', how: 'Varias pruebas seguidas y un podio al final. En cada una se reparten puntos según el puesto; si juegas solo, puntúas de 0 a 100.', opt: { key: 'cupN', title: 'Duración', items: [['3', '3 pruebas'], ['5', '5 pruebas'], ['7', '7 pruebas']] }, opt2: { key: 'cupK', title: 'Pruebas', items: [['mix', 'De todo'], ['deportes', 'Deportes'], ['bailar', 'Bailes'], ['accion', 'Acción'], ['reflejos', 'Reflejos']] } };
   const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   function start() {
-    const n = +x.option(what), kind = x.option(what, 2), of = c => mix(c === 'bailar' ? x.dances().filter(d => !d.parts?.length) : GAMES.filter(g => g.cat === c && g.id !== 'reto').map(g => x.modes()[g.id].what)), decks = { bailar: of('bailar'), deportes: of('deportes'), accion: of('accion') };
-    const order = kind === 'mix' ? mix(['bailar', 'deportes', 'accion']) : [kind], list = []; for (let i = 0; list.length < n; i++) { const k = order[i % order.length]; if (!decks[k].length) decks[k] = of(k).filter(c => c.id !== list.at(-1)?.id); list.push(decks[k].pop()); }
+    const n = +x.option(what), kind = x.option(what, 2), of = c => mix(c === 'bailar' ? x.dances().filter(d => !d.parts?.length) : GAMES.filter(g => g.cat === c && g.id !== 'reto' && x.players().length <= (x.modes()[g.id].what.max || 4)).map(g => x.modes()[g.id].what)), decks = { bailar: of('bailar'), deportes: of('deportes'), accion: of('accion'), reflejos: of('reflejos') };
+    const order = kind === 'mix' ? mix(['bailar', 'deportes', 'accion', 'reflejos']) : [kind], list = []; for (let i = 0; list.length < n; i++) { const k = order[i % order.length]; if (!decks[k].length) decks[k] = of(k).filter(c => c.id !== list.at(-1)?.id); list.push(decks[k].pop()); }
     cup = { list, i: 0, pts: x.players().map(() => 0), marks: [], cast: x.players() }; x.show('cup'); cupUI();
   }
   const top = () => Math.max(...cup.pts), rank = i => cup.pts.filter(v => v > cup.pts[i]).length + 1;

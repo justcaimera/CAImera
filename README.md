@@ -2,7 +2,7 @@
 
 **[Jugar ahora](https://justcaimera.github.io/CAImera/)**
 
-Videojuego para el navegador, de 1 a 4 jugadores, que usa la cámara web como mando: baile, siete deportes, aventuras, retos con vídeo, entrenamiento y estiramientos. En Baile grabas una coreografía, tu personaje 3D la aprende y quien juega la imita para ganar puntos y estrellas.
+Videojuego para el navegador, de 1 a 4 jugadores, que usa la cámara web como mando: baile, siete deportes, aventuras, juegos de reflejos, retos con vídeo, entrenamiento y estiramientos. En Baile grabas una coreografía, tu personaje 3D la aprende y quien juega la imita para ganar puntos y estrellas.
 
 ## Jugar en local
 
@@ -36,6 +36,8 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 | `js/sports.js` | Boxeo, Portero, Béisbol y Baloncesto |
 | `js/turns.js` | Bolos y Golf, por turnos |
 | `js/adventure.js` | Aventura: persecución por cuatro mundos |
+| `js/glide.js` | Esquí, surf y Vuela |
+| `js/reflex.js`, `js/drums.js` | Corta la fruta, Simón dice y Batería |
 | `js/wellness.js` | Entrenamiento funcional y Estiramientos |
 | `js/challenge.js` | Retos con vídeo de YouTube y su editor |
 | `js/motion.js`, `js/moves.js` | Zancadas, saltos, agacharse, pasos a los lados, golpes y lanzamientos |
@@ -64,6 +66,8 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 - [x] Fiesta, de 1 a 4 jugadores: Globos, Estatuas, Posturas, Comba y Esquiva
 - [x] Deportes: Tenis, Boxeo, Bolos, Portero, Béisbol, Baloncesto y Golf
 - [x] Aventura, Muros y Retos con vídeo
+- [x] Esquí y surf, y Vuela, para 1 o 2 jugadores
+- [x] Corta la fruta, Batería (también con YouTube) y Simón dice, de 1 a 4 jugadores
 - [x] Entrenamiento funcional y Estiramientos, de pie o en silla
 - [x] Torneo, reto del día y progreso de cada jugador
 - [x] Envío de coreografías en un archivo, sin vídeo ni imágenes

@@ -17,6 +17,9 @@ import { fitMode, stretchMode } from './wellness.js';
 import { challengeMode, list as retos } from './challenge.js';
 import { CATS, GAMES, PACE, IMG } from './games.js';
 import { PRIZES, KIND, STARS, starsOf, total, locked, earn } from './prizes.js';
+import { fruitMode, simonMode } from './reflex.js';
+import { drumMode } from './drums.js';
+import { rideMode, flyMode } from './glide.js';
 import { drawPicto } from './picto.js';
 import { TRACKS, Player, renderTrack, decode, toWav, unlock, audio, bass, beep, sfx, menuMusic } from './music.js';
 import { ls, saveChoreo, deleteChoreo, allChoreos } from './store.js';
@@ -170,19 +173,19 @@ $('dFile').onchange = async () => { const f = $('dFile').files[0]; $('dFile').va
 function sure(b, fn) { const t = b.textContent; b.onclick = () => { if (b.textContent !== '¿Seguro?') { b.textContent = '¿Seguro?'; setTimeout(() => { b.textContent = t; }, 2500); return; } b.textContent = t; fn(); }; }
 
 // ---------- quién baila
-let whoFor = null, slot = 0; const optionOf = (c, i = 1) => { const o = i === 2 ? c.opt2 : c.opt, v = ls.get('op.' + o.key, ''); return o.items.some(q => q[0] === v) ? v : o.items[0][0]; };
-function openWho(c, msg = '') { $('whoMsg').textContent = msg; $('whoT').textContent = c.name; $('whoHow').textContent = c.how || GAMES.find(g => g.id === c.mode)?.how || ''; $('whoOpt').replaceChildren(...[c.opt, c.opt2].filter(Boolean).map((o, i) => { const b = el('div', { className: 'chips' }); chips(b, o.items, optionOf(c, i + 1), v => ls.set('op.' + o.key, v)); return el('fieldset', {}, el('legend', { textContent: o.title }), b); })); whoFor = c; slot = 0; show('who'); whoUI(); }
+let whoFor = null, slot = 0, spare = null; const optionOf = (c, i = 1) => { const o = i === 2 ? c.opt2 : c.opt, v = ls.get('op.' + o.key, ''); return o.items.some(q => q[0] === v) ? v : o.items[0][0]; };
+function openWho(c, msg = '') { $('whoMsg').textContent = msg; $('whoT').textContent = c.name; $('whoHow').textContent = c.how || GAMES.find(g => g.id === c.mode)?.how || ''; const more = c.extra?.(); $('whoOpt').replaceChildren(...[c.opt, c.opt2].filter(Boolean).map((o, i) => { const b = el('div', { className: 'chips' }); chips(b, o.items, optionOf(c, i + 1), v => { ls.set('op.' + o.key, v); more?.sync(); }); return el('fieldset', {}, el('legend', { textContent: o.title }), b); }), more || ''); if (spare) { players.push(...spare); spare = null; } if (c.max && players.length > c.max) spare = players.splice(c.max); whoFor = c; slot = 0; show('who'); whoUI(); }
 function whoUI() {
   const n = players.length, voices = 1 + (whoFor.parts?.length || 0);
-  chips($('whoN'), [1, 2, 3, 4].map(q => [q, q === 1 ? '1 jugador' : `${q}`]), n, q => { while (players.length < q) players.push((chars.find(c => !players.includes(c.id)) || chars[0]).id); players.length = q; slot = Math.min(slot, q - 1); whoUI(); });
-  ls.set('players', players); char = byId(players[0]); stage.setCast(players.map(byId)); stage.frame(...(innerWidth <= 760 ? [0, -.27, .62] : [.24, .02, [1, 1, .72, .52][n - 1]]));
+  $('whoN').parentNode.dataset.max = whoFor.max || 4; chips($('whoN'), [1, 2, 3, 4].slice(0, whoFor.max || 4).map(q => [q, q === 1 ? '1 jugador' : `${q}`]), n, q => { while (players.length < q) players.push((chars.find(c => !players.includes(c.id)) || chars[0]).id); players.length = q; spare = null; slot = Math.min(slot, q - 1); whoUI(); });
+  ls.set('players', [...players, ...(spare || [])]); char = byId(players[0]); stage.setCast(players.map(byId)); stage.frame(...(innerWidth <= 760 ? [0, -.27, .62] : [.24, .02, [1, 1, .72, .52][n - 1]]));
   $('whoRule').hidden = n < 2 || (!!whoFor.mode && !(whoFor.sides && n === 2)); $('whoRuleT').textContent = whoFor.sides ? 'Equipos' : 'Puntuación'; chips($('whoRuleC'), whoFor.sides ? [['duelo', 'Uno contra otro'], ['equipo', 'Juntos contra la máquina']] : [['duelo', 'Cada uno por su cuenta'], ['equipo', 'En equipo']], rule, v => { rule = v; ls.set('rule', v); });
   $('whoLvT').textContent = n < 2 ? 'Dificultad' : `Dificultad del jugador ${slot + 1}`; chips($('whoLv'), Object.entries(LEVELS).map(([k, l]) => [k, l.name]), levels[slot], v => { levels[slot] = v; ls.set('levels', levels); whoUI(); });
   $('whoSlots').hidden = n < 2; $('whoHint').textContent = (n < 2 ? 'Elige tu personaje.' : `Poneos en este orden, de izquierda a derecha de la pantalla. Elige el personaje del jugador ${slot + 1}.`) + (voices > 1 && n > 1 ? ' Cada uno tiene sus propios pasos: sigue la fila de tu color.' : '') + (whoFor.sides && n > 2 ? ` Los jugadores 1 y 2 van juntos contra ${n === 3 ? 'el 3 y la máquina' : 'el 3 y el 4'}.` : '');
   $('whoSlots').replaceChildren(...players.map((id, i) => { const c = byId(id), b = el('button', { type: 'button' }, portrait(c), el('b', { textContent: 'J' + (i + 1) }), el('span', { textContent: c.name }), el('span', { textContent: LEVELS[levels[i]].name })); b.style.setProperty('--j', PCOL[i]); b.setAttribute('aria-pressed', i === slot); b.onclick = () => { slot = i; whoUI(); }; return b; }));
   gallery($('whoPick'), players[slot], c => { players[slot] = c.id; if (slot < players.length - 1) slot++; whoUI(); });
 }
-$('whoGo').onclick = () => startPlay(whoFor); $('whoBack').onclick = () => show(homeOf(whoFor));
+$('whoGo').onclick = () => { const no = whoFor.blocked?.(); if (no) { $('whoMsg').textContent = no; return; } startPlay(whoFor); }; $('whoBack').onclick = () => show(homeOf(whoFor));
 
 // ---------- cámara y vista previa
 const BONES = [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28]];
@@ -372,7 +375,7 @@ $('rvSave').onclick = async () => {
 // ---------- jugar
 const topOf = (id, v) => { if (v !== undefined) { (bests[id] ||= {}).top = v; ls.set('bests', bests); } return bests[id]?.top || 0; };
 const toolbox = { option: optionOf, who: (c, m) => openWho(c, m), show: n => show(n), sure, $, el, stage, players: () => players.map(byId), chars: () => chars, levels: () => levels, rule: () => cl.cup ? 'duelo' : rule, lag: () => lag(), match: (...a) => newMatch(...a), results: q => results(q), feed: (...a) => feed(...a), setScore: (...a) => setScore(...a), nameOf: p => nameOf(p), record: topOf };
-const MODES = { race: raceMode(toolbox), party: partyMode(toolbox), tenis: tennisMode(toolbox), muros: wallMode(toolbox), boxeo: boxMode(toolbox), bolos: bowlMode(toolbox), portero: keeperMode(toolbox), beisbol: baseballMode(toolbox), basket: basketMode(toolbox), golf: golfMode(toolbox), aventura: adventureMode(toolbox), funcional: fitMode(toolbox), estirar: stretchMode(toolbox), reto: challengeMode(toolbox) };
+const MODES = { race: raceMode(toolbox), party: partyMode(toolbox), tenis: tennisMode(toolbox), muros: wallMode(toolbox), boxeo: boxMode(toolbox), bolos: bowlMode(toolbox), portero: keeperMode(toolbox), beisbol: baseballMode(toolbox), basket: basketMode(toolbox), golf: golfMode(toolbox), aventura: adventureMode(toolbox), funcional: fitMode(toolbox), estirar: stretchMode(toolbox), reto: challengeMode(toolbox), fruta: fruitMode(toolbox), simon: simonMode(toolbox), bateria: drumMode(toolbox), esqui: rideMode(toolbox), vuela: flyMode(toolbox) };
 const cl = club({ ...toolbox, unlock: () => unlock(), dances: () => dances, modes: () => MODES, portrait: c => portrait(c), starRow: (...a) => starRow(...a), color: i => PCOL[i], newPrizes: () => { thumbs = false; }, go: id => id === 'torneo' ? openWho(cl.what) : MODES[id] ? openGame(id) : openWho(dances.find(d => d.id === id)), play: c => startPlay(c) });
 $('goCup').onclick = () => { unlock(); openWho(cl.what); };
 const catOf = c => c?.mode ? GAMES.find(g => g.id === c.mode).cat : 'bailar', homeOf = c => { if (c?.mode === 'torneo') return 'home'; if (!c?.mode) return 'dance'; if (c.mode === 'reto') { MODES.reto.openList(); return 'retos'; } catUI(catOf(c)); return 'cat'; };

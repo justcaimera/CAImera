@@ -38,6 +38,9 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 | `js/adventure.js` | Aventura: persecución por cuatro mundos |
 | `js/glide.js` | Esquí, surf y Vuela |
 | `js/reflex.js`, `js/drums.js` | Corta la fruta, Simón dice y Batería |
+| `js/boss.js` | Jefe final, en equipo |
+| `js/adapt.js`, `js/watch.js`, `js/report.js` | Dificultad automática, avisos de cámara e informe de partida |
+| `js/howto.js`, `js/plan.js`, `js/photo.js`, `js/cheer.js` | Demostración, plan semanal, foto del podio y celebraciones |
 | `js/wellness.js` | Entrenamiento funcional y Estiramientos |
 | `js/challenge.js` | Retos con vídeo de YouTube y su editor |
 | `js/motion.js`, `js/moves.js` | Zancadas, saltos, agacharse, pasos a los lados, golpes y lanzamientos |
@@ -68,6 +71,10 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 - [x] Aventura, Muros y Retos con vídeo
 - [x] Esquí y surf, y Vuela, para 1 o 2 jugadores
 - [x] Corta la fruta, Batería (también con YouTube) y Simón dice, de 1 a 4 jugadores
+- [x] Jefe final, de 1 a 4 jugadores en equipo
+- [x] Dificultad automática, avisos de cámara e informe de partida sin imágenes
+- [x] Demostración de cada juego, favoritos, listas recomendadas y plan semanal
+- [x] Retos por enlace, foto del podio, celebraciones y música propia para cada juego
 - [x] Entrenamiento funcional y Estiramientos, de pie o en silla
 - [x] Torneo, reto del día y progreso de cada jugador
 - [x] Envío de coreografías en un archivo, sin vídeo ni imágenes

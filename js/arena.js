@@ -25,9 +25,9 @@ export function open(x, what, again, o) {
     /** Empuñadura: entre las dos manos si están juntas; si no, en la derecha. */
     grip(p) { const a = this.hand(p, 'R'), b = this.hand(p, 'L'), k = clamp((.5 - Math.hypot(a[0] - b[0], a[1] - b[1])) / .25, 0, 1) * .5; return a.map((v, i) => v + (b[i] - v) * k); },
     /** Cierra la partida: cada jugador trae p.score sobre 10 000. */
-    end({ name, best, rec, unit, tip, title, rows, noPrize }) {
+    end({ name, best, rec, unit, tip, title, rows, noPrize, team }) {
       closed = true; const top = [...G.ps].sort((a, b) => b.score - a.score)[0], old = x.record(what.id) || 0, val = rec ? rec(top) : 0, better = rec && val > old; if (better) x.record(what.id, val);
-      x.results({ name: name || what.name, s: Math.round(top.score), title, best: best ? (better && old ? '¡Nuevo récord! ' : 'Récord: ') + best(better ? val : old) : '', tip: tip || '', rows, prizes: noPrize ? [] : earn(what.id, starsOf(top.score)), unit: unit ? (v, p) => unit(p || top) : v => v });
+      x.results({ name: name || what.name, s: Math.round(top.score), title, team: team && G.ps.length > 1, best: best ? (better && old ? '¡Nuevo récord! ' : 'Récord: ') + best(better ? val : old) : '', tip: tip || '', rows, prizes: noPrize ? [] : earn(what.id, starsOf(top.score)), unit: unit ? (v, p) => unit(p || top) : v => v });
     },
   });
 }

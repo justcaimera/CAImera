@@ -74,6 +74,6 @@ export function club(x) {
     cup.pts = cup.pts.map((q, i) => q + (pts[i] || 0)); cup.marks.push(pts); cup.i++; $('eCupT').textContent = `Clasificación del torneo tras ${cup.i} de ${cup.list.length} pruebas`; if (n > 1) $('eCup').lastChild.replaceChildren(); table($('eCup').lastChild);
     $('eNext').hidden = false; $('eNext').textContent = cup.i < cup.list.length ? `Siguiente: ${cup.list[cup.i].name}` : 'Ver el podio'; for (const b of ['eAgain', 'eHome', 'eMore']) $(b).hidden = true; return out;
   }
-  $('eNext').onclick = () => { x.show('cup'); cupUI(); };
+  
   return { what, start, after, tick, dailyUI, profileUI, leave, today, daily, resume: () => { x.show('cup'); cupUI(); }, get cup() { return cup; } };
 }

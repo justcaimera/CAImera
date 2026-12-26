@@ -56,7 +56,7 @@ function world(n) {
 export function wallMode(x) {
   const what = { id: 'muros', mode: 'muros', name: 'Muros' };
   async function start() {
-    const buffer = await renderLoop('electro'), cast = x.players(), n = cast.length, lv = x.levels()[0], [p0, p1] = PACE[lv], refs = course(), at = []; let sum = 5.5; for (let i = 0; i < TOTAL; i++) { at.push(sum); sum += p0 + (p1 - p0) * Math.min(1, i / 13); }
+    const buffer = await renderLoop('muros'), cast = x.players(), n = cast.length, lv = x.levels()[0], [p0, p1] = PACE[lv], refs = course(), at = []; let sum = 5.5; for (let i = 0; i < TOTAL; i++) { at.push(sum); sum += p0 + (p1 - p0) * Math.min(1, i / 13); }
     const w = world(n), FAR = 17, G = x.match(cast, { kind: 'muros', what, again: start, player: new Player(buffer, { lead: 3.5, ticks: true, loop: true }), person(p, f) { p.vis = f.v; }, tick }); G.at = at; G.refs = refs;
     x.stage.world(w, { pos: [0, 2.75, n > 2 ? 7.2 : n > 1 ? 5.6 : 4.7], look: [0, 1.05, -2.6] }); const card = (pic, k = 0) => { const b = x.$('ptCard'); b.hidden = !pic; if (pic) { if (b.firstChild !== pic) b.replaceChildren(pic, x.el('i')); b.lastChild.style.transform = `scaleX(${k})`; } }, stop = G.player.stop.bind(G.player); G.player.stop = () => { stop(); card(null); };
     x.$('multi').hidden = false; x.$('gScore').hidden = x.$('gStars').hidden = true; x.$('gName').textContent = 'Muros'; x.$('game').dataset.n = n; x.$('gWait').textContent = 'Copia la forma del hueco con todo el cuerpo';
@@ -97,5 +97,5 @@ export function wallMode(x) {
       x.results({ name: `Muros: ${top.pass} de ${TOTAL}`, s: top.score, title: solo && top.lives > 0 ? (top.pass === TOTAL ? '¡Los has pasado todos!' : '¡Has llegado al final!') : undefined, best: rec ? `¡Nuevo récord! ${top.pass} muros` : `Récord: ${old} muros`, tip: solo ? `${top.best} ${top.best === 1 ? 'postura perfecta' : 'posturas perfectas'}. ${top.lives ? `Te han sobrado ${top.lives} ${top.lives === 1 ? 'vida' : 'vidas'}.` : 'Te has quedado sin vidas.'}` : ps.map(p => `${x.nameOf(p)}: ${p.best} perfectas`).join('. ') + '.', prizes: earn('muros', starsOf(top.score)), unit: (v, p) => solo ? v : `${p.pass} muros` });
     }
   }
-  return { what, start, warm: () => renderLoop('electro') };
+  return { what, start, warm: () => renderLoop('muros') };
 }

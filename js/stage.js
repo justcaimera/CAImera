@@ -89,6 +89,12 @@ export class Stage {
     for (const m of this.burstBits) m.visible = !!b.rays; this.light(b); b.theme?.(...this.cols);
   }
   /** Miniatura de un fondo; se dibuja y se restaura en el mismo fotograma. */
+  /** Personaje de cuerpo entero con el fondo transparente: se dibuja sobre negro y sobre blanco, y la diferencia da la transparencia. */
+  async figure(ch, pose) {
+    if (!this.ps) this.portrait(ch, pose, 8); const a = this.pa; a.build(ch); await a.ready; a.pose(pose, 0, 0); this.pc.aspect = this.w / this.h; this.pc.position.set(0, 1.12, 7.4); this.pc.lookAt(0, 1.12, 0); this.pc.updateProjectionMatrix(); this.ps.environment = this.scene.environment; this.ps.environmentIntensity = .4;
+    const s = this.r.domElement, shot = col => { this.ps.background.set(col); this.r.setRenderTarget(null); this.r.render(this.ps, this.pc); const h = s.height, w = Math.min(s.width, Math.round(h * .8)), c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d', { willReadFrequently: true }); q.drawImage(s, (s.width - w) / 2, 0, w, h, 0, 0, w, h); return [c, q, q.getImageData(0, 0, w, h)]; };
+    const [, , B] = shot('#000000'), [c, q, U] = shot('#ffffff'), b = B.data, u = U.data; for (let i = 0; i < b.length; i += 4) { const k = 255 - Math.max(u[i] - b[i], u[i + 1] - b[i + 1], u[i + 2] - b[i + 2]), o = k / 255 || 1; for (let j = 0; j < 3; j++) b[i + j] = Math.min(255, b[i + j] / o); b[i + 3] = Math.max(0, k); } q.putImageData(B, 0, 0); this.render(0); return c;
+  }
   thumb(id, w = 320, h = 180) {
     const was = this.bgId, sh = this.shift, wt = this.want; this.background(id); this.shift = this.want = [0, 0, .8]; this.render(0); const c = document.createElement('canvas'); c.width = w; c.height = h;
     const s = this.r.domElement, k = Math.min(s.width / w, s.height / h); c.getContext('2d').drawImage(s, (s.width - w * k) / 2, (s.height - h * k) / 2, w * k, h * k, 0, 0, w, h); this.background(was); this.shift = sh; this.want = wt; this.render(0); return c;

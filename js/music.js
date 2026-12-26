@@ -53,8 +53,52 @@ export async function renderTrack(id, secs) {
   }
   return cache[key] = await c.startRendering();
 }
+/** Una sintonía para cada juego. Patrones de 16 semicorcheas (x suena); mel: grados de la escala, dos compases. */
+const B = (bpm, root, prog, kick, snare, hat, bass, chord, lead, mel, o = {}) => ({ bpm, root, prog, kick, snare, hat, bass, chord, lead, mel, ...o }), F4 = 'x...x...x...x...', S2 = '....x.......x...', H8 = 'x.x.x.x.x.x.x.x.', OFF = '..x...x...x...x.', N = '................';
+export const TUNES = {
+  tenis: B(122, 60, [0, 5, -3, 7], F4, S2, H8, 'x..x..x...x.x...', '....x.....x.....', 'marimba', '4.2.4.5...4.2...1.2.4...2.1.0...'),
+  boxeo: B(142, 52, [0, 0, 3, -2], 'x..x..x.x..x..x.', S2, 'x.x.x.x.x.x.x.x.', 'x.xxx.xxx.xxx.x.', 'x.......x.......', 'saw', '0...3.0...4.3...0...3.0.5.4.3...', { minor: 1 }),
+  bolos: B(126, 57, [0, 0, 5, 7], 'x.......x.......', S2, 'x..xx..xx..xx..x', 'x...x...x...x...', '......x.......x.', 'organ', '0..2.4..5..4.2..0..2.4..7..5.4..', { swing: .3 }),
+  portero: B(108, 55, [0, 5, 0, 7], 'x..xx..xx..xx..x', '..x..x..x..x.x..', 'xxxxxxxxxxxxxxxx', 'x..x....x..x....', '..x..x....x..x..', 'flute', '4...5.4.2...0...2...4.2.1.......'),
+  beisbol: B(114, 60, [0, 5, 7, 0], 'x.......x.......', S2, N, 'x...x...x...x...', '..x...x...x...x.', 'organ', '0.2.4.7.7...5...4.5.4.2.0.......'),
+  basket: B(92, 50, [0, 0, -4, -2], 'x.....x..x......', S2, 'x.xxx.x.x.xxx.x.', 'x.....x..x....x.', '....x...........', 'pluck', '0..3..4.....3.0.0..3..5.4.3.....', { minor: 1, swing: .2 }),
+  golf: B(82, 62, [0, -3, 5, 7], 'x...............', N, '....x.......x...', 'x.......x.......', 'x...............', 'bell', '4.....2.....5...4.....1.....2...', { vol: .75 }),
+  granja: B(128, 55, [0, 0, 5, 7], 'x...x...x...x...', '..x...x...x...x.', H8, 'x.......x.......', '....x.......x...', 'pluck', '0.2.4.5.4.2.0.2.4.4.5.4.2.1.0...'),
+  juguetes: B(134, 65, [0, 5, 7, 0], F4, S2, N, 'x...x...x...x...', '..x...x...x...x.', 'bell', '7.4.5.4.2.4.0...2.4.5.7.5.4.2...'),
+  nieve: B(102, 60, [0, -3, 5, 7], 'x.......x.......', '....x.......x...', 'x.x.x.x.x.x.x.x.', 'x.......x...x...', 'x...............', 'bell', '4...2.4.5...4...2...4.2.1...0...'),
+  dulces: B(138, 64, [0, -3, 5, 7], F4, S2, OFF, '..x...x...x...x.', 'x.....x.....x...', 'square', '0.4.7.4.5.4.2.4.0.4.7.9.7.5.4.2.'),
+  muros: B(112, 50, [0, 0, 1, 0], F4, '............x...', 'x.xxx.xxx.xxx.xx', 'xx.xxx.xxx.xxx.x', N, 'pluck', '0...0...3...2...0...0...5...4...', { minor: 1 }),
+  race: B(152, 57, [0, -4, 3, -2], F4, S2, OFF, '.xxx.xxx.xxx.xxx', 'x.....x.....x...', 'saw', '0.4.7.4.5.4.3.4.0.4.7.9.7.5.4.3.', { minor: 1 }),
+  party: B(118, 60, [0, 5, 0, 7], F4, S2, 'x.x.xxx.x.x.xxx.', 'x..x..x.x..x..x.', '..x...x...x...x.', 'marimba', '0.4.2.4.5...4...2.5.4.2.1...0...'),
+  fruta: B(116, 57, [0, 5, -2, 0], 'x...x...x...x...', '...x..x....x..x.', 'x.xxx.xxx.xxx.xx', 'x..x..x.x..x..x.', '..x..x..x..x..x.', 'marimba', '4.4.5.4.2...0.2.4.4.7.5.4.......'),
+  simon: B(88, 60, [0, 0, 5, 0], 'x...............', N, '....x.......x...', 'x.......x.......', N, 'bell', '0.......2.......4.......2.......', { vol: .4 }),
+  pista: B(130, 57, [0, 3, -4, -2], F4, S2, OFF, 'x.x.x.x.x.x.x.x.', 'x...............', 'square', '7...5.4...5.4.2.4...2.0...2.4...', { minor: 1 }),
+  ola: B(106, 57, [0, 5, 7, 5], '........x.......', '........x.......', H8, 'x..x..x.....x...', '....x.......x...', 'organ', '4...4.5.4...2...0...2.4.2.......'),
+  vuela: B(90, 60, [0, -3, -4, 5], 'x.......x.......', '............x...', 'x.x.x.x.x.x.x.x.', 'x...............', 'x...............', 'flute', '4.......7.......5.......2...4...'),
+  suave: B(96, 60, [0, -3, 5, 7], F4, S2, H8, 'x..x..x.x..x....', 'x.......x.......', 'marimba', '0.2.4...2...4...5...4.2.0.......'),
+  completo: B(112, 57, [0, 3, 5, 3], F4, S2, 'x.xxx.xxx.xxx.xx', 'x..x..x.x..x..x.', '..x...x...x...x.', 'square', '0.3.4...3.0...4.5.4.3...0.......', { minor: 1 }),
+  fuerte: B(128, 52, [0, 0, 3, -2], F4, S2, OFF, '..xx..xx..xx..xx', 'x.....x.....x...', 'saw', '0...4.5.4...3...0...4.7.5...4...', { minor: 1 }),
+  jefe: B(146, 50, [0, 1, 0, -2], 'x..xx...x..xx...', S2, 'xxxxxxxxxxxxxxxx', 'x.xxx.xxx.xxx.xx', 'x.......x.......', 'saw', '0...0.1.3...1...0...0.5.4.3.1...', { minor: 1 }),
+};
+export const bpmOf = id => (TUNES[id] || TRACKS[id]).bpm;
+async function renderTune(id) {
+  if (cache[id]) return cache[id]; const U = TUNES[id], S = 60 / U.bpm / 4, D = 128 * S, sr = 32000, c = new OfflineAudioContext(2, Math.ceil(D * sr), sr), master = c.createDynamicsCompressor(), vol = c.createGain(); vol.gain.value = (U.vol || 1) * .9; master.connect(vol); vol.connect(c.destination);
+  const nb = c.createBuffer(1, sr / 2, sr), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  const env = (t, v, d) => { const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(.0006, Math.min(D, t + d)); g.connect(master); return g; };
+  const osc = (t, type, m, v, d, cut) => { const o = c.createOscillator(); o.type = type; o.frequency.value = hz(m); let e = env(t, v, d); if (cut) { const q = c.createBiquadFilter(); q.type = 'lowpass'; q.frequency.value = cut; q.connect(e); e = q; } o.connect(e); o.start(t); o.stop(Math.min(D, t + d)); return o; };
+  const ns = (t, f, v, d, type = 'highpass') => { const s = c.createBufferSource(), q = c.createBiquadFilter(); s.buffer = nb; q.type = type; q.frequency.value = f; s.connect(q); q.connect(env(t, v, d)); s.start(t); s.stop(Math.min(D, t + d)); };
+  const LEAD = { marimba: (t, m) => { osc(t, 'sine', m, .2, .4); osc(t, 'sine', m + 24, .05, .1); }, bell: (t, m) => { osc(t, 'sine', m + 12, .14, .9); osc(t, 'sine', m + 31, .04, .5); }, organ: (t, m) => { for (const [k, v] of [[0, .1], [12, .06], [19, .035]]) osc(t, 'sine', m + k, v, S * 2.2); }, flute: (t, m) => osc(t, 'triangle', m + 12, .13, S * 7), pluck: (t, m) => osc(t, 'sawtooth', m, .13, .24, 1900), square: (t, m) => osc(t, 'square', m, .055, S * 1.9, 3000), saw: (t, m) => { osc(t, 'sawtooth', m, .07, S * 2.4, 2600); osc(t, 'sawtooth', m + .12, .05, S * 2.4, 2600); } }[U.lead];
+  const SC = U.minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11], note = n => SC[n % 7] + 12 * Math.floor(n / 7), has = (p, s) => p[s] === 'x', triad = [0, U.minor ? 3 : 4, 7];
+  for (let bar = 0; bar < 8; bar++) for (let s = 0; s < 16; s++) {
+    const t = (bar * 16 + s + (s % 2 ? U.swing || 0 : 0)) * S, n = U.root + U.prog[bar % 4], fill = bar === 7 && s > 11;
+    if (has(U.kick, s)) { const o = osc(t, 'sine', 38, .85, .26); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(44, t + .11); } if (has(U.snare, s) || fill && U.snare !== N) ns(t, 1700, fill ? .28 : .42, .14, 'bandpass'); if (has(U.hat, s)) ns(t, 8200, s % 4 === 2 ? .15 : .07, s % 4 === 2 ? .08 : .035);
+    if (has(U.bass, s)) osc(t, U.minor ? 'sawtooth' : 'triangle', n - (n > 58 ? 24 : 12), U.minor ? .24 : .42, S * 2.2, 650); if (has(U.chord, s)) for (const k of triad) osc(t, 'triangle', n + k + (n < 56 ? 12 : 0), .07, U.chord.indexOf('x', 1) < 0 ? S * 15 : .24);
+    const m = U.mel[(bar % 2) * 16 + s]; if (m !== '.' && (bar < 4 || bar > 5 || s % 8 < 4)) LEAD(t, U.root + 12 + note(+m) + (U.root > 61 ? -12 : 0));
+  }
+  return cache[id] = await c.startRendering();
+}
 /** Ocho compases que se pueden repetir sin corte: se preparan mucho antes que una canción entera. */
-export const renderLoop = id => renderTrack(id, 8 * 4 * 60 / TRACKS[id].bpm);
+export const renderLoop = id => TUNES[id] ? renderTune(id) : renderTrack(id, 8 * 4 * 60 / TRACKS[id].bpm);
 /** Solo el sonido, en WAV: así de un vídeo nunca se guardan las imágenes. */
 export function toWav(buf, secs = buf.duration) {
   const ch = Math.min(2, buf.numberOfChannels), n = Math.min(buf.length, Math.ceil(secs * buf.sampleRate)), v = new DataView(new ArrayBuffer(44 + n * ch * 2));

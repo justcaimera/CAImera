@@ -3,7 +3,7 @@ import * as T from '../vendor/three.module.js';
 import { lam } from './scenes.js';
 import { J, poseFromAngles } from './body.js';
 import { fitPose, LEVELS } from './choreo.js';
-import { TRACKS, renderLoop, beep, sfx } from './music.js';
+import { bpmOf, renderLoop, beep, sfx } from './music.js';
 import { open, clamp, BOX, clap } from './arena.js';
 import { icon } from './walls.js';
 
@@ -23,7 +23,7 @@ export const MOVES = {
   skate: { name: 'Pasos laterales', tip: 'Un paso a un lado y otro al contrario', steps: [{ g: P({ aR: [70, 60], aL: [40, -50, .5], lR: [26, 10], lL: [18, 24], lean: 9 }), ...by('right'), x: .32 }, { g: P({ aL: [70, 60], aR: [40, -50, .5], lL: [26, 10], lR: [18, 24], lean: -9 }), ...by('left'), x: -.32 }] },
   jump: { name: 'Saltos', tip: 'Flexiona y salta', steps: [{ g: two([150, 160], [10, 6]), ...by('jump'), up: .34 }, { g: P({ aR: [30, 25], aL: [30, 25], lR: sq, lL: sq }), rest: true }] },
 };
-export const PLANS = { suave: { name: 'Suave, sin saltos', track: 'urbano', every: 2, list: ['star', 'press', 'squat', 'bend', 'knees'] }, completo: { name: 'Completo', track: 'funk', every: 2, list: ['jacks', 'squat', 'punch', 'lunge', 'knees', 'press'] }, fuerte: { name: 'Intenso', track: 'electro', every: 2, list: ['jacks', 'squat', 'skate', 'punch', 'jump', 'knees', 'lunge'] } };
+export const PLANS = { suave: { name: 'Suave, sin saltos', track: 'suave', every: 2, list: ['star', 'press', 'squat', 'bend', 'knees'] }, completo: { name: 'Completo', track: 'completo', every: 2, list: ['jacks', 'squat', 'punch', 'lunge', 'knees', 'press'] }, fuerte: { name: 'Intenso', track: 'fuerte', every: 2, list: ['jacks', 'squat', 'skate', 'punch', 'jump', 'knees', 'lunge'] } };
 const STEPS = 24, OK = { facil: .55, normal: .62, dificil: .7 }, EASE = { facil: .8, normal: 1, dificil: 1.2 };
 const legsIn = h => [J.knL, J.knR, J.anL, J.anR].every(j => h.v[j] > .4);
 function cardOf(x) { return (pic, k = 0) => { const b = x.$('ptCard'); b.hidden = !pic; if (pic) { if (b.firstChild !== pic) b.replaceChildren(pic, x.el('i')); b.lastChild.style.transform = `scaleX(${k})`; } }; }
@@ -32,7 +32,7 @@ const layout = (x, n) => { if (n === 1) x.stage.frame(innerWidth > 760 ? -.02 : 
 export function fitMode(x) {
   const what = { id: 'funcional', mode: 'funcional', name: 'Entrenamiento funcional', cat: 'forma', how: 'Copia cada ejercicio a la vez que tu personaje. El ritmo lo marca la música.', opt: { key: 'plan', title: 'Sesión', items: Object.entries(PLANS).map(([k, p]) => [k, p.name]) } };
   async function start() {
-    const plan = PLANS[x.option(what)] || PLANS.suave, music = await renderLoop(plan.track), n = x.players().length, B = 60 / TRACKS[plan.track].bpm, S = B * plan.every, bar = B * 4, REST = Math.ceil(7 / bar) * bar, show = cardOf(x);
+    const plan = PLANS[x.option(what)] || PLANS.suave, music = await renderLoop(plan.track), n = x.players().length, B = 60 / bpmOf(plan.track), S = B * plan.every, bar = B * 4, REST = Math.ceil(7 / bar) * bar, show = cardOf(x);
     const parts = []; let at = REST; for (const id of plan.list) { parts.push({ m: MOVES[id], t: at }); at += STEPS * S; at = Math.ceil(at / bar - 1e-6) * bar + REST; } const pics = parts.map(q => icon(q.m.steps[0].g, '#19967a')), END = parts.at(-1).t + STEPS * S;
     const A = open(x, what, start, { world: null, view: null, music, lead: 3.5, name: 'Entrenamiento funcional', wait: '', tick, stop: () => show(null) }), { ps, say, card, G } = A; layout(x, n); let k = 0, i = 0, over = 0, called = -1; ps.forEach(p => { p.ok = p.run = p.top = 0; p.marks = []; p.sum = 0; }); G.info = () => ({ parts, k, i, S });
     /** ¿Ha hecho este paso a tiempo? Devuelve la nota de 0 a 1. */
@@ -53,7 +53,7 @@ export function fitMode(x) {
     }
     function finish() { const N = parts.length * STEPS; ps.forEach(p => { p.score = p.sum / N * 10000; }); A.end({ name: `Entrenamiento: ${plan.name}`, rec: p => Math.round(p.sum / N * 100), best: v => `${v} % a ritmo`, unit: p => `${Math.round(p.sum / N * 100)} %`, tip: `Racha más larga: ${ps[0].top}. Bebe agua y descansa un poco.`, rows: n > 1 ? null : parts.map((q, j) => [q.m.name, Math.round((ps[0].marks[j]?.[0] || 0) / STEPS * 100)]) }); }
   }
-  return { what, start, warm: () => renderLoop('urbano') };
+  return { what, start, warm: () => renderLoop((PLANS[x.option(what)] || PLANS.suave).track) };
 }
 
 const SIT = [9, 4, 2.6, .05], Z = { aire: ['Brazos al cielo', 'Crece hacia arriba al coger aire', { aR: [170, 177], aL: [170, 177] }], cruz: ['Abre los brazos', 'Hombros lejos de las orejas', { aR: [90, 90], aL: [90, 90] }], pecho: ['Abre el pecho', 'Codos atrás, como un cactus', { aR: [88, 178], aL: [88, 178] }], nuca: ['Manos juntas arriba', 'Junta las manos sobre la cabeza', { aR: [142, 208], aL: [142, 208] }], ladoR: ['Costado izquierdo', 'Inclínate a la derecha', { aL: [160, 196], aR: [18, 12], lean: 15 }], ladoL: ['Costado derecho', 'Inclínate a la izquierda', { aR: [160, 196], aL: [18, 12], lean: -15 }], uve: ['Uve amplia', 'Brazos en uve y respira', { aR: [140, 145], aL: [140, 145] }], abajo: ['Suelta los brazos', 'Deja caer los hombros', { aR: [22, 16], aL: [22, 16] }], diagR: ['Diagonal derecha', 'Un brazo arriba y otro abajo', { aR: [138, 140], aL: [42, 40] }], diagL: ['Diagonal izquierda', 'Cambia de lado', { aL: [138, 140], aR: [42, 40] }], jarra: ['Manos a la cintura', 'Espalda larga', { aR: [48, -48], aL: [48, -48] }] };

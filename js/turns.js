@@ -2,7 +2,7 @@
 import * as T from '../vendor/three.module.js';
 import { tex, lam, flat, fill, grain, ball as sphere } from './scenes.js';
 import { GFX, hot } from './gfx.js';
-import { beep, sfx } from './music.js';
+import { renderLoop, beep, sfx } from './music.js';
 import { open, clamp, rnd, pick, COLS, BOX, FLAT, clap, thud, knock, Orb, outdoor, indoor, IDLE, es } from './arena.js';
 import { wood } from './sports.js';
 
@@ -37,11 +37,11 @@ const seat = (i, cur) => { const j = i < cur ? i : i - 1, s = j % 2 ? 1 : -1; re
 export function bowlMode(x) {
   const what = { id: 'bolos', mode: 'bolos', name: 'Bolos', cat: 'deportes', how: 'Apunta moviéndote a los lados. Baja el brazo y lánzalo hacia delante, de abajo arriba.' };
   async function start() {
-    const n = x.players().length, FR = [6, 5, 4, 3][n - 1], w = indoor({ floor: lam({ color: '#3a2470', roughness: .3 }), wall: '#1d6f8a', depth: 11, seats: false }), { put, g } = w, L = new Lane();
+    const music = await renderLoop('bolos'), n = x.players().length, FR = [6, 5, 4, 3][n - 1], w = indoor({ floor: lam({ color: '#3a2470', roughness: .3 }), wall: '#1d6f8a', depth: 11, seats: false }), { put, g } = w, L = new Lane();
     const laneM = wood('#e2ad6c', 1, 5), gut = lam({ color: '#2a2540', roughness: .4 }); for (const q of [-3, -1.6, 0, 1.6, 3].filter(v => !v || n < 3 || Math.abs(v) > 2)) { put(new T.PlaneGeometry(1.1, 10.4), laneM, q, .01, -4.7, { rot: FLAT, cast: false }); for (const s of [-1, 1]) put(new T.PlaneGeometry(.2, 10.4), gut, q + s * .66, .008, -4.7, { rot: FLAT, cast: false }); }
     for (let i = -3; i <= 3; i++) put(new T.CircleGeometry(.035, 3), lam({ color: '#a2261c' }), i * .15, .014, -3.4 - (3 - Math.abs(i)) * .16, { rot: [-Math.PI / 2, 0, Math.PI / 2], cast: false }); const neon = ['#ff5fa2', '#19d3c5', '#ffd23f'].map(c => flat({ color: hot(c, 2.2) })); for (let i = 0; i < 6; i++) for (const s of [-1, 1]) put(BOX, neon[i % 3], s * (4.3 + (i % 2) * .4), 1.2 + i * .1, -1 - i * 1.7, { sc: [.07, 2.4, .07], cast: false });
     put(BOX, lam({ map: tex(1024, 256, (q, a, b) => { fill(q, a, b, '#ff4f45'); for (let i = 0; i < 12; i++) { q.fillStyle = i % 2 ? '#ffd23f' : '#ff8a3a'; q.beginPath(); q.moveTo(a / 2, b); q.lineTo(a / 2 + (i - 6) * 220, -40); q.lineTo(a / 2 + (i - 5) * 220, -40); q.fill(); } q.fillStyle = '#fff'; q.strokeStyle = '#2b0b1e'; q.lineWidth = 16; q.font = '400 120px "Bowlby One",Impact'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.strokeText('Just cAImera', a / 2, b / 2); q.fillText('Just cAImera', a / 2, b / 2); }) }), 0, 1.75, -9.9, { sc: [9, 1.7, .1] }); put(BOX, lam({ color: '#0d0a1e' }), 0, .5, -10.3, { sc: [9, 1, .1], cast: false });
-    const A = open(x, what, start, { world: w, view: { pos: [0, 1.95, 4.1], look: [0, .72, -4] }, name: `Bolos: ${FR} turnos`, wait: 'Muévete a los lados para apuntar y lanza de abajo arriba', hold: 1, tick }), { ps, say, card, G, big } = A;
+    const A = open(x, what, start, { music, world: w, view: { pos: [0, 1.95, 4.1], look: [0, .72, -4] }, name: `Bolos: ${FR} turnos`, wait: 'Muévete a los lados para apuntar y lanza de abajo arriba', hold: 1, tick }), { ps, say, card, G, big } = A;
     const pts = [[0, 0], [.035, 0], [.042, .03], [.062, .12], [.058, .19], [.026, .28], [.024, .31], [.034, .35], [.028, .385], [0, .4]].map(v => new T.Vector2(...v)), pg = new T.LatheGeometry(pts, 20), pm = lam({ map: tex(64, 256, (q, a, b) => { fill(q, a, b, '#fbfaf5'); q.fillStyle = '#e8232f'; q.fillRect(0, 62, a, 12); q.fillRect(0, 84, a, 12); }), roughness: .22 }), pins = PINS.map(() => { const q = new T.Mesh(pg, pm); q.castShadow = true; q.rotation.order = 'YXZ'; g.add(q); return q; });
     const orb = new Orb(g, .13, lam({ color: COLS[0], roughness: .12 }), 0), aim = new T.Mesh(new T.PlaneGeometry(.07, 5).translate(0, 2.5, 0), new T.MeshBasicMaterial({ color: '#7df5e6', transparent: true, opacity: .75, depthWrite: false })); aim.rotation.order = 'YXZ'; g.add(aim); ps.forEach(p => { p.b = new Bowl(FR); p.st10 = 0; });
     let cur = 0, ph = 'aim', at = 1, over = 0, res = 0, rolled = false; G.info = () => ({ cur, ph, L }); G.setAim = null; turn(0);
@@ -60,7 +60,7 @@ export function bowlMode(x) {
     function score(p) { res = L.fallen; const ev = p.b.add(res); text(); if (ev === 'pleno') { p.st10++; say(p, 'gold', '¡PLENO!'); sfx.gold(); clap(1.8); x.stage.burst(100); } else if (ev === 'semi') { say(p, 'perfect', '¡SEMIPLENO!'); sfx.gold(); clap(1); } else { say(p, res > 6 ? 'super' : res ? 'good' : 'miss', res ? `${res} ${res === 1 ? 'bolo' : 'bolos'}` : '¡Canal!', res ? '' : 'Colócate más al centro'); res ? sfx.hit(Math.min(6, res)) : sfx.miss(); } }
     function finish() { const max = 30 * FR; ps.forEach(p => { p.score = clamp(p.b.total / (max * .62), 0, 1) * 10000; }); A.end({ name: 'Bolos', rec: p => Math.round(p.b.total / max * 300), best: v => `${v} sobre 300`, unit: p => `${p.b.total} puntos`, tip: ps.map(p => `${n > 1 ? x.nameOf(p) + ': ' : ''}${p.st10} ${p.st10 === 1 ? 'pleno' : 'plenos'}.`).join(' ') }); }
   }
-  return { what, start, warm: async () => null };
+  return { what, start, warm: () => renderLoop('bolos') };
 }
 
 const CLUBS = [['Madera', 230, .2], ['Hierro', 140, .28], ['Cuña', 62, .42]], COURSE = [[3, [105, 145]], [4, [255, 310]], [3, [70, 125]]];
@@ -69,11 +69,11 @@ export function clubFor(d) { if (d < 24) return { name: 'Putter', max: d / .6, n
 export function golfMode(x) {
   const what = { id: 'golf', mode: 'golf', name: 'Golf', cat: 'deportes', how: 'Sube los brazos hasta la marca amarilla y bájalos de golpe. Muévete a los lados para apuntar.' }, IN = { facil: 2.4, normal: 1.6, dificil: 1 };
   async function start() {
-    const n = x.players().length, w = outdoor({ z: -60, wide: 120, stand: false, stripes: 9 }), { put, g } = w, trunk = lam({ color: '#8a5a33' }), leaf = ['#2f9e4f', '#48b85a', '#1f8a55'].map(c => lam({ color: c, flatShading: !GFX.real, fx: { sss: .5, rock: .8 } })), cone = new T.ConeGeometry(1, 1.8, 7), post = new T.CylinderGeometry(.14, .2, 1, 8);
+    const music = await renderLoop('golf'), n = x.players().length, w = outdoor({ z: -60, wide: 120, stand: false, stripes: 9 }), { put, g } = w, trunk = lam({ color: '#8a5a33' }), leaf = ['#2f9e4f', '#48b85a', '#1f8a55'].map(c => lam({ color: c, flatShading: !GFX.real, fx: { sss: .5, rock: .8 } })), cone = new T.ConeGeometry(1, 1.8, 7), post = new T.CylinderGeometry(.14, .2, 1, 8);
     for (let i = 0; i < 34; i++) { const s = i % 2 ? 1 : -1, k = 1.1 + (i * 7 % 5) * .3, X = s * (6.5 + (i * 13 % 9) * 1.3), Z = -3 - i * 1.75; put(post, trunk, X, .5, Z); put(cone, leaf[i % 3], X, 1.6 * k, Z, { sc: k * 1.1 }); put(cone, leaf[(i + 1) % 3], X, 2.5 * k, Z, { sc: k * .8 }); } for (const [X, s, c] of [[-34, 20, '#7fcf8c'], [8, 24, '#9bdcae'], [44, 18, '#7fcf8c']]) put(sphere, lam({ color: c }), X, -4, -66, { sc: [s, s * .6, s * .4], cast: false });
     const fair = put(new T.PlaneGeometry(7, 64), lam({ map: tex(128, 512, (q, a, b) => { fill(q, a, b, '#7ed957'); fill(q, a, b / 2, '#6ecb49'); grain(q, a, b, 3000, ['#3f9a2c', '#c6f5a0'], .2, 3); }, 2, 12) }), 0, .008, -30, { rot: FLAT, cast: false }), green = put(new T.CircleGeometry(1, 48), lam({ color: '#a4f07a' }), 0, .014, -10, { rot: FLAT, cast: false }), cup = put(new T.CircleGeometry(.09, 20), lam({ color: '#1a1020' }), 0, .02, -10, { rot: FLAT, cast: false }), sand = [-1, 1].map(s => put(new T.CircleGeometry(1, 30), lam({ color: '#f2d9a0', roughness: 1 }), s, .013, -9, { rot: FLAT, cast: false }));
     const flag = new T.Group(); put(new T.CylinderGeometry(.025, .025, 2.4, 8), lam({ color: '#ffffff' }), 0, 1.2, 0, { to: flag }); put(new T.PlaneGeometry(.8, .5, 10, 1), lam({ color: '#e8232f', side: T.DoubleSide, fx: { sss: 1, wave: 1 } }), .42, 2.1, 0, { to: flag }); g.add(flag);
-    const A = open(x, what, start, { world: w, view: { pos: [.5, 2.2, 4.3], look: [.1, 1.25, -6] }, name: 'Golf: 3 hoyos', wait: 'Sube los brazos hasta la marca y bájalos de golpe', hold: 1, tick }), { ps, say, card, G, big } = A;
+    const A = open(x, what, start, { music, world: w, view: { pos: [.5, 2.2, 4.3], look: [.1, 1.25, -6] }, name: 'Golf: 3 hoyos', wait: 'Sube los brazos hasta la marca y bájalos de golpe', hold: 1, tick }), { ps, say, card, G, big } = A;
     const orb = new Orb(g, .06, lam({ color: '#ffffff', roughness: .3 }), 6), club = new T.Group(), sh = new T.Mesh(new T.CylinderGeometry(.012, .012, .85, 8), lam({ color: '#c9d2de', metalness: .6, roughness: .3 })), hd = new T.Mesh(BOX, lam({ color: '#2b2f45', roughness: .3 })); sh.position.y = -.42; hd.position.set(0, -.85, -.03); hd.scale.set(.05, .07, .16); club.add(sh, hd); g.add(club);
     const aim = new T.Mesh(new T.PlaneGeometry(.06, 6).translate(0, 3, 0), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .7, depthWrite: false })); g.add(aim); const M = new T.Group(), dk = new T.MeshBasicMaterial({ color: '#2b0b1e', depthTest: false, transparent: true, opacity: .85 }), fm = new T.MeshBasicMaterial({ color: '#7df5e6', depthTest: false, transparent: true }), ym = new T.MeshBasicMaterial({ color: '#ffd23f', depthTest: false, transparent: true }), back = new T.Mesh(new T.PlaneGeometry(.26, 1.66), dk), fillM = new T.Mesh(new T.PlaneGeometry(.18, 1.6).translate(0, .8, 0), fm), mark = new T.Mesh(new T.PlaneGeometry(.36, .1), ym); back.position.y = .8; back.renderOrder = 5; fillM.renderOrder = 6; mark.renderOrder = 7; M.add(back, fillM, mark); M.position.set(1.15, .5, 0); g.add(M);
     let hole = 0, cur = 0, ph = 'aim', at = 1, shot = null, C = null, wind = 0, over = 0, tries = 0; const par = () => COURSE[hole][0]; ps.forEach(p => { p.tot = 0; p.rel = 0; p.best = 999; }); G.info = () => ({ ph, C, cur, need: C?.need });
@@ -92,5 +92,5 @@ export function golfMode(x) {
     }
     function finish() { ps.forEach(p => { p.score = clamp(1 - (p.rel + 2) / 11, .08, 1) * 10000; }); const f = v => v > 0 ? `+${v}` : `${v}`; A.end({ name: 'Golf', rec: p => 40 - p.rel, best: v => `${f(40 - v)} respecto al par`, unit: p => f(p.rel), tip: ps.map(p => `${n > 1 ? x.nameOf(p) + ': ' : ''}${p.tot} golpes en 3 hoyos de par 10.`).join(' ') }); }
   }
-  return { what, start, warm: async () => null };
+  return { what, start, warm: () => renderLoop('golf') };
 }

@@ -63,7 +63,7 @@ export const GAMES = {
 export function partyMode(x) {
   const what = { id: 'party', mode: 'party', name: 'Fiesta' }; let lastSet = [];
   async function start(only) {
-    const tune = await renderLoop('funk'), ids = Array.isArray(only) ? only : (() => { const a = Object.keys(GAMES).sort(() => Math.random() - .5); a.sort((p, q) => lastSet.includes(p) - lastSet.includes(q)); return a.slice(0, 3); })(); lastSet = ids;
+    const tune = await renderLoop('party'), ids = Array.isArray(only) ? only : (() => { const a = Object.keys(GAMES).sort(() => Math.random() - .5); a.sort((p, q) => lastSet.includes(p) - lastSet.includes(q)); return a.slice(0, 3); })(); lastSet = ids;
     const cast = x.players(), INTRO = 4.5, OUT = 2.6, g = new T.Group(); let r = -1, T0 = 0, c = null, music = null, phase = '';
     const clock = new Player(null, {}), G = x.match(cast, { kind: 'party', what, again: () => start(), person(p, f, t) { p.m.see(f, G.player.time() - x.lag(), EASE[p.lv]); p.seen = true; }, tick, player: { time: () => clock.time(), pause: () => clock.pause(), resume: () => clock.resume(), stop() { clock.stop(); music?.stop(); x.stage.extra(null); x.stage.gap = 1.15; card(null); } } });
     x.stage.gap = 1.6; x.stage.extra(g); if (cast.length < 2) x.stage.frame(0, -.02, .8);
@@ -94,5 +94,5 @@ export function partyMode(x) {
       x.results({ name: `Fiesta: ${ids.map(i => GAMES[i].name).join(', ')}`, s, best: rec && s ? '¡Nuevo récord!' : `Récord: ${old}`, tip: G.ps.length > 1 ? '' : 'Tu nota en cada ronda, sobre 100:', rows: G.ps.length > 1 ? null : ids.map((id, i) => [GAMES[id].name, G.ps[0].marks[i]]), prizes: earn('party', starsOf(s)) });
     }
   }
-  return { what, start, warm: () => renderLoop('funk') };
+  return { what, start, warm: () => renderLoop('party') };
 }

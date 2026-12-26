@@ -4,7 +4,7 @@ import { kit, tex, lam, flat, fill, grain, grad } from './scenes.js';
 import { GFX } from './gfx.js';
 import { poseFromAngles, norm, cross } from './body.js';
 import { Swing } from './swing.js';
-import { Player, beep, sfx } from './music.js';
+import { Player, renderLoop, beep, sfx } from './music.js';
 import { starsOf, earn } from './prizes.js';
 import { clap, crowdMat } from './arena.js';
 
@@ -70,7 +70,7 @@ export function tennisMode(x) {
     const ps = x.players(), n = ps.length, coop = n === 2 && x.rule() === 'equipo', pool = x.chars().filter(c => !ps.includes(c) && !!c.model === !!ps[0].model && c.style === ps[0].style).sort(() => Math.random() - .5), cpu = k => pool[k] || ps[0];
     // cast: primero el lado de cerca y luego el de lejos
     const near = n === 1 ? 1 : n === 2 && !coop ? 1 : 2, cast = n === 1 ? [ps[0], cpu(0)] : n === 2 ? (coop ? [...ps, cpu(0), cpu(1)] : ps) : n === 3 ? [...ps, cpu(0)] : ps, hum = ps.map((_, i) => i), dbl = near === 2, vsCpu = n === 1 || coop;
-    const lvs = x.levels(), sc = new Score(), clock = new Player(null, { lead: 3.5, ticks: true }), w = world();
+    const lvs = x.levels(), sc = new Score(), clock = new Player(await renderLoop('tenis'), { lead: 3.5, ticks: true, loop: true }), w = world();
     const pl = cast.map((ch, i) => { const side = i < near ? 0 : 1, k = side ? i - near : i, home = dbl ? (k ? 1.3 : -1.3) : 0; return { i, side, home, x: home, to: home, z: side ? ZF : ZN, human: i < n, lv: LV[lvs[i < n ? i : 0]], hand: 1, v: 0, ph: 0, hitAt: -9, kind: 'drive', sw: new Swing(), good: 0, great: 0, miss: 0, kid: ch.kid }; });
     const G = x.match(cast, { kind: 'tenis', what, hum, again: start, player: { time: () => clock.time(), pause: () => clock.pause(), resume: () => clock.resume(), stop() { clock.stop(); x.stage.extra(null); } }, tick,
       person(p, f, now) { const q = pl[G.ps.indexOf(p)], s = q.sw.see(f, now, q.lv.ease); q.seen = now; if (s) swing(q, clock.time() - x.lag() - (now - s.t), s); } });
@@ -128,5 +128,5 @@ export function tennisMode(x) {
       x.results({ name: `Tenis: ${sc.games[0]} a ${sc.games[1]}`, s, stars: vsCpu, title: vsCpu ? (won ? '¡A por la revancha!' : n > 1 ? '¡Habéis ganado!' : '¡Has ganado!') : `¡Gana${dbl ? 'n' : ''} ${names(won)}!`, best: vsCpu ? (long > old && old ? `¡Nuevo récord! Peloteo de ${long} golpes` : `Peloteo más largo: ${best} golpes`) : `Peloteo más largo: ${long} golpes`, tip: pl.filter(q => q.human).map(q => `${n > 1 ? x.nameOf(G.ps[q.i]) + ': ' : ''}${q.good} ${q.good === 1 ? 'golpe' : 'golpes'}, ${q.great} ${q.great === 1 ? 'perfecto' : 'perfectos'}`).join('. ') + '.', prizes: vsCpu ? earn('tenis', starsOf(s)) : [], unit: (_, p) => { const k = sc.games[pl[G.ps.indexOf(p)].side]; return k === 1 ? '1 juego' : `${k} juegos`; } });
     }
   }
-  return { what, start, warm: async () => null };
+  return { what, start, warm: () => renderLoop('tenis') };
 }

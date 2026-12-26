@@ -61,7 +61,7 @@ function world(n, obs) {
 export function raceMode(x) {
   const what = { id: 'race', mode: 'race', name: 'Carrera' };
   async function start() {
-    const buffer = await renderLoop('electro'), ps = x.players(), solo = ps.length === 1, pool = x.chars().filter(c => !ps.includes(c)).sort(() => Math.random() - .5), cast = solo ? [pool[0] || ps[0], ps[0], pool[1] || ps[0]] : ps, hum = solo ? [1] : ps.map((_, i) => i);
+    const buffer = await renderLoop('race'), ps = x.players(), solo = ps.length === 1, pool = x.chars().filter(c => !ps.includes(c)).sort(() => Math.random() - .5), cast = solo ? [pool[0] || ps[0], ps[0], pool[1] || ps[0]] : ps, hum = solo ? [1] : ps.map((_, i) => i);
     const obs = course(), rs = cast.map((_, i) => { const h = hum.indexOf(i); return h < 0 ? new Runner(x.levels()[0], i + 1) : new Runner(x.levels()[h]); }), w = world(cast.length, obs); let said = 0, done = 0, first = 0;
     const G = x.match(cast, { kind: 'race', what, hum, again: start, player: new Player(buffer, { lead: 4, ticks: true, loop: true }), person(p, f, t) { const r = rs[G.ps.indexOf(p)]; r.m.see(f, t, r.cfg.ease); }, tick });
     G.rs = rs; G.obs = obs; x.stage.world(w, { pos: [0, 2.9, cast.length > 2 ? 6.6 : 5.6], look: [0, .95, -4] }); x.$('gName').textContent = 'Corre en el sitio, salta y agáchate';
@@ -85,5 +85,5 @@ export function raceMode(x) {
       const place = [...rs].sort((a, b) => b.score - a.score).indexOf(rs[hum[0]]) + 1; x.results({ name: 'Carrera', s: Math.round(best.score), stars: solo, title: solo ? (place === 1 ? '¡Has ganado!' : place === 2 ? '¡Segundo puesto!' : '¡A por otra!') : undefined, best: rec ? `¡Nuevo récord! ${f(best.end)}` : old ? `Mejor tiempo: ${f(old)}` : '', tip: hum.map(i => `${solo ? '' : x.nameOf(G.ps[i]) + ': '}${rs[i].ok} de ${rs[i].ok + rs[i].bad} obstáculos superados`).join('. ') + '.', prizes: earn('race', starsOf(best.score)), unit: (_, p) => { const r = rs[G.ps.indexOf(p)]; return r.end ? f(r.end) : `${Math.floor(r.d)} m`; } });
     }
   }
-  return { what, start, warm: () => renderLoop('electro') };
+  return { what, start, warm: () => renderLoop('race') };
 }

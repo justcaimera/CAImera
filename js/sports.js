@@ -13,7 +13,7 @@ const wood = (c = '#d99a5b', rx = 6, ry = 8) => lam({ map: tex(512, 512, (q, w, 
 export function boxMode(x) {
   const what = { id: 'boxeo', mode: 'boxeo', name: 'Boxeo', cat: 'deportes', how: 'Da puñetazos a la diana. Cuando el robot ataque, inclínate al lado libre o agáchate.' }, SECS = 75, TELE = { facil: 1.35, normal: 1.1, dificil: .85 };
   async function start() {
-    const music = await renderLoop('rock'), n = x.players().length, L = 2.25, X = lanes(n, L), w = indoor({ floor: lam({ color: '#2f2a63', roughness: .6 }), wall: '#8a1430', depth: 9 }), { put } = w, half = n * L / 2 + .5;
+    const music = await renderLoop('boxeo'), n = x.players().length, L = 2.25, X = lanes(n, L), w = indoor({ floor: lam({ color: '#2f2a63', roughness: .6 }), wall: '#8a1430', depth: 9 }), { put } = w, half = n * L / 2 + .5;
     put(BOX, lam({ map: tex(512, 512, (q, W, H) => { fill(q, W, H, '#3f7de8'); grain(q, W, H, 7000, ['#1c3f8f', '#a8c8ff'], .15, 3); q.strokeStyle = '#fff'; q.lineWidth = 8; q.strokeRect(20, 20, W - 40, H - 40); }), roughness: .8 }), 0, -.24, -.7, { sc: [half * 2, .5, 4.4] });
     for (const s of [-1, 1]) { put(new T.CylinderGeometry(.07, .07, 1.6, 14), lam({ color: s < 0 ? '#e8232f' : '#2f6bff' }), s * half, .75, -2.8); [.5, .9, 1.3].forEach((y, i) => put(BOX, lam({ color: ['#ffffff', '#e8232f', '#2f6bff'][i] }), s * half, y, -.8, { sc: [.05, .05, 4] })); } [.5, .9, 1.3].forEach((y, i) => put(BOX, lam({ color: ['#ffffff', '#e8232f', '#2f6bff'][i] }), 0, y, -2.8, { sc: [half * 2, .05, .05] }));
     const A = open(x, what, start, { world: w, view: { pos: cam(n, [[.75, 2.35, 3.7], [0, 2.6, 4.6], [0, 2.7, 5.6], [0, 2.8, 6.7]]), look: [n === 1 ? .1 : 0, 1.35, -1.2] }, music, name: 'Boxeo: 75 segundos', wait: 'Golpea la diana amarilla. Si el robot se enciende en rojo, ¡esquiva!', hold: 1.4, tick }), { ps, say, card, G } = A; let over = 0;
@@ -46,17 +46,17 @@ export function boxMode(x) {
     }
     function finish() { ps.forEach(p => { p.score = clamp(p.pts / 900 * 10000, 0, 10000); }); A.end({ name: 'Boxeo', rec: p => p.pts, best: v => `${v} puntos`, unit: p => `${p.pts} puntos`, tip: ps.map(p => `${n > 1 ? x.nameOf(p) + ': ' : ''}${p.hits} golpes, ${p.dodged} esquivas y ${p.kos} K. O.`).join(' ') }); }
   }
-  return { what, start, warm: () => renderLoop('rock') };
+  return { what, start, warm: () => renderLoop('boxeo') };
 }
 
 /** Portero: lleva una mano al círculo antes de que llegue el balón. */
 export function keeperMode(x) {
   const what = { id: 'portero', mode: 'portero', name: 'Portero', cat: 'deportes', how: 'Lleva una mano al círculo antes de que llegue el balón. Da un paso si va lejos.' }, SHOTS = 15, LIM = { facil: .36, normal: .28, dificil: .22 }, FL = { facil: 1.5, normal: 1.2, dificil: .95 };
   async function start() {
-    const n = x.players().length, L = n === 1 ? 3.6 : 2.75, X = lanes(n, L), w = outdoor({ z: -17 }), { put } = w, white = lam({ color: '#ffffff', roughness: .35 }), gw = L - .3;
+    const music = await renderLoop('portero'), n = x.players().length, L = n === 1 ? 3.6 : 2.75, X = lanes(n, L), w = outdoor({ z: -17 }), { put } = w, white = lam({ color: '#ffffff', roughness: .35 }), gw = L - .3;
     const net = new T.MeshBasicMaterial({ transparent: true, opacity: .55, side: T.DoubleSide, depthWrite: false, map: tex(256, 256, (q, a, b) => { q.clearRect(0, 0, a, b); q.strokeStyle = '#fff'; q.lineWidth = 2; for (let i = 0; i <= a; i += 21) { q.beginPath(); q.moveTo(i, 0); q.lineTo(i, b); q.moveTo(0, i); q.lineTo(a, i); q.stroke(); } }) });
     put(new T.PlaneGeometry(n * L + 5, .1), white, 0, .012, -1.7, { rot: FLAT, cast: false });
-    const A = open(x, what, start, { world: w, view: { pos: cam(n, [[0, 1.75, 4.5], [0, 2, 5.6], [0, 2.2, 7.4], [0, 2.4, 9.2]]), look: [0, 1.15, -3] }, name: 'Portero: 15 lanzamientos', wait: 'Pon una mano en el círculo antes de que llegue el balón', hold: 1, tick }), { ps, say, card, G } = A;
+    const A = open(x, what, start, { music, world: w, view: { pos: cam(n, [[0, 1.75, 4.5], [0, 2, 5.6], [0, 2.2, 7.4], [0, 2.4, 9.2]]), look: [0, 1.15, -3] }, name: 'Portero: 15 lanzamientos', wait: 'Pon una mano en el círculo antes de que llegue el balón', hold: 1, tick }), { ps, say, card, G } = A;
     const bm = lam({ map: tex(256, 128, (q, a, b) => { fill(q, a, b, '#fff'); q.fillStyle = '#20222e'; for (let i = 0; i < 9; i++) { q.beginPath(); q.arc((i % 5) * 56 + (i > 4 ? 44 : 16), i > 4 ? 92 : 36, 13, 0, 7); q.fill(); } }), roughness: .4 });
     for (const p of ps) { const X0 = X(p.i); for (const s of [-1, 1]) put(new T.CylinderGeometry(.05, .05, 2.25, 14), white, X0 + s * gw / 2, 1.12, .55); put(BOX, white, X0, 2.25, .55, { sc: [gw + .1, .1, .1] }); for (const s of [-1, 1]) { const q = put(new T.PlaneGeometry(1.1, 2.2), net, X0 + s * gw / 2, 1.1, 1.05, { cast: false, recv: false }); q.rotation.y = Math.PI / 2; } p.r = new Robot(w.g, COLS[p.i], { k: 1.05, gloves: '#fff' }); p.r.g.position.set(X0 + .35, 0, -10.2); p.ball = new Orb(w.g, .12, bm, 5); p.cue = new Cue(w.g, .2); p.saves = 0; p.run = 0; }
     let k = 0, T0 = 0, tg = null, done = null, over = 0; next(1.6); G.info = () => ({ tg, T0, k });
@@ -78,16 +78,16 @@ export function keeperMode(x) {
     ps.forEach(p => card(p, 0, `${SHOTS} tiros`));
     function finish() { const max = SHOTS + 3; ps.forEach(p => { p.score = p.pts / max * 10000; }); A.end({ name: 'Portero', rec: p => p.pts, best: v => `${v} puntos`, unit: p => `${p.saves} ${p.saves === 1 ? 'parada' : 'paradas'}`, tip: n === 1 ? `Has parado ${ps[0].saves} de ${SHOTS}. Los balones dorados valen doble.` : 'Los balones dorados valen doble.' }); }
   }
-  return { what, start, warm: async () => null };
+  return { what, start, warm: () => renderLoop('portero') };
 }
 
 /** Béisbol: batea cuando el círculo se cierre sobre la pelota. */
 export function baseballMode(x) {
   const what = { id: 'beisbol', mode: 'beisbol', name: 'Béisbol', cat: 'deportes', how: 'Mueve los brazos como si batearas cuando el círculo se cierre sobre la pelota.' }, N = 12, WIN = { facil: .36, normal: .27, dificil: .2 }, FL = { facil: 1.7, normal: 1.4, dificil: 1.1 };
   async function start() {
-    const n = x.players().length, L = 2.5, X = lanes(n, L), w = outdoor({ z: -31, wide: 80 }), { put } = w, dirt = lam({ map: tex(256, 256, (q, a, b) => { fill(q, a, b, '#c98350'); grain(q, a, b, 6000, ['#8f5128', '#f0bd90'], .3, 4); }, 3, 3), roughness: .95 });
+    const music = await renderLoop('beisbol'), n = x.players().length, L = 2.5, X = lanes(n, L), w = outdoor({ z: -31, wide: 80 }), { put } = w, dirt = lam({ map: tex(256, 256, (q, a, b) => { fill(q, a, b, '#c98350'); grain(q, a, b, 6000, ['#8f5128', '#f0bd90'], .3, 4); }, 3, 3), roughness: .95 });
     put(new T.CircleGeometry(n * L / 2 + 2, 48), dirt, 0, .01, -.3, { rot: FLAT, cast: false }); put(BOX, lam({ color: '#ffd23f' }), 0, 1.55, -30.9, { sc: [80, .12, .1], cast: false });
-    const A = open(x, what, start, { world: w, view: { pos: cam(n, [[0, 2.3, 4.6], [0, 2.6, 5.6], [0, 2.9, 7.1], [0, 3.1, 8.8]]), look: [0, 1.5, -5] }, name: 'Béisbol: 12 lanzamientos', wait: 'Batea cuando el círculo se cierre sobre la pelota', hold: 1, tick }), { ps, say, card, G } = A;
+    const A = open(x, what, start, { music, world: w, view: { pos: cam(n, [[0, 2.3, 4.6], [0, 2.6, 5.6], [0, 2.9, 7.1], [0, 3.1, 8.8]]), look: [0, 1.5, -5] }, name: 'Béisbol: 12 lanzamientos', wait: 'Batea cuando el círculo se cierre sobre la pelota', hold: 1, tick }), { ps, say, card, G } = A;
     const bat = c => { const q = new T.Group(), pts = [[0, 0], [.03, 0], [.02, .03], [.016, .3], [.035, .55], [.045, .8], [.03, .9], [0, .91]].map(v => new T.Vector2(...v)), m = new T.Mesh(new T.LatheGeometry(pts, 18), lam({ color: c, roughness: .4 })); m.castShadow = true; q.add(m); w.g.add(q); return q; }, bm = lam({ color: '#ffffff', roughness: .5 });
     for (const p of ps) { put(new T.CircleGeometry(.7, 30), dirt, X(p.i) + .3, .012, -9, { rot: FLAT, cast: false }); put(BOX, lam({ color: '#ffffff' }), X(p.i) + .32, .02, -.2, { sc: [.4, .03, .4] }); p.r = new Robot(w.g, COLS[p.i], { gloves: '#7a3f1c' }); p.r.g.position.set(X(p.i) + .3, 0, -9.2); p.bat = bat(['#e0a45c', '#3fb8ff', '#ff6fae', '#8be04a'][p.i]); p.ball = new Orb(w.g, .085, bm, 7); p.cue = new Cue(w.g, .2); p.hr = p.hits = p.far = 0; p.m.on.punch = q => swing(p, q); }
     let k = 0, T0 = 0, kind = 0, over = 0; G.cueAt = i => ps[i].hit || t0() < T0 ? null : ps[i].T; const t0 = () => A.clock.time(); next(1.4);
@@ -112,14 +112,14 @@ export function baseballMode(x) {
     }
     function finish() { ps.forEach(p => { p.score = clamp(p.pts / (N * 4 * .72), 0, 1) * 10000; }); A.end({ name: 'Béisbol', rec: p => Math.round(p.far), best: v => `golpe de ${v} metros`, unit: p => `${p.pts} puntos`, tip: ps.map(p => `${n > 1 ? x.nameOf(p) + ': ' : ''}${p.hits} golpes, ${p.hr} ${p.hr === 1 ? 'jonrón' : 'jonrones'}, el más largo de ${Math.round(p.far)} m.`).join(' ') }); }
   }
-  return { what, start, warm: async () => null };
+  return { what, start, warm: () => renderLoop('beisbol') };
 }
 
 /** Baloncesto: tira con las manos por encima de la cabeza cuando el círculo se cierre sobre el aro. */
 export function basketMode(x) {
   const what = { id: 'basket', mode: 'basket', name: 'Baloncesto', cat: 'deportes', how: 'Baja las manos y súbelas por encima de la cabeza cuando el círculo se cierre sobre el aro.' }, SECS = 60, CY = { facil: 2.3, normal: 2, dificil: 1.7 }, WIN = { facil: .36, normal: .27, dificil: .2 };
   async function start() {
-    const music = await renderLoop('funk'), n = x.players().length, L = 2.5, X = lanes(n, L), w = indoor({ floor: wood(), wall: '#b3401f', depth: 8 }), { put } = w, red = lam({ color: '#ff5a1f', emissive: '#7a1c00' }), white = lam({ color: '#ffffff' }), pole = lam({ color: '#2a2f55', roughness: .4 });
+    const music = await renderLoop('basket'), n = x.players().length, L = 2.5, X = lanes(n, L), w = indoor({ floor: wood(), wall: '#b3401f', depth: 8 }), { put } = w, red = lam({ color: '#ff5a1f', emissive: '#7a1c00' }), white = lam({ color: '#ffffff' }), pole = lam({ color: '#2a2f55', roughness: .4 });
     const board = lam({ map: tex(256, 160, (q, a, b) => { fill(q, a, b, '#f7f9ff'); q.lineWidth = 9; q.strokeStyle = '#e8232f'; q.strokeRect(6, 6, a - 12, b - 12); q.strokeRect(86, 66, 84, 62); }), roughness: .3 }), netM = new T.MeshBasicMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false, map: tex(256, 128, (q, a, b) => { q.clearRect(0, 0, a, b); q.strokeStyle = '#fff'; q.lineWidth = 5; for (let i = -4; i < 16; i++) { q.beginPath(); q.moveTo(i * 21, 0); q.lineTo(i * 21 + 64, b); q.moveTo(i * 21, 0); q.lineTo(i * 21 - 64, b); q.stroke(); } }) });
     const A = open(x, what, start, { world: w, view: { pos: cam(n, [[0, 2.1, 4.7], [0, 2.4, 5.7], [0, 2.6, 7.2], [0, 2.8, 8.9]]), look: [0, 1.75, -3] }, music, name: 'Baloncesto: 60 segundos', wait: 'Tira cuando el círculo se cierre sobre el aro', hold: 1.4, tick }), { ps, say, card, G } = A, HY = 2.72, HZ = -3.7;
     const bm = lam({ map: tex(256, 128, (q, a, b) => { fill(q, a, b, '#e8762c'); grain(q, a, b, 2500, ['#8f3a0c', '#ffb27a'], .25, 2); q.strokeStyle = '#2b1206'; q.lineWidth = 4; for (const v of [0, 64, 128, 192]) { q.beginPath(); q.moveTo(v, 0); q.lineTo(v, b); q.stroke(); } q.beginPath(); q.moveTo(0, 64); q.lineTo(a, 64); q.stroke(); }), roughness: .7 });
@@ -142,6 +142,6 @@ export function basketMode(x) {
     const hold = (p, b, t) => { if (t < p.free - .3) return b.at(null); const h = A.hand(p, 'R'), g = A.hand(p, 'L'); b.at(h.map((v, i) => (v + g[i]) / 2 + (i === 2 ? -.08 : 0))); };
     function finish() { ps.forEach(p => { p.score = clamp(p.pts / 62, 0, 1) * 10000; }); A.end({ name: 'Baloncesto', rec: p => p.pts, best: v => `${v} puntos`, unit: p => `${p.pts} puntos`, tip: ps.map(p => `${n > 1 ? x.nameOf(p) + ': ' : ''}${p.in} canastas de ${p.tries} tiros, ${p.top} seguidas.`).join(' ') }); }
   }
-  return { what, start, warm: () => renderLoop('funk') };
+  return { what, start, warm: () => renderLoop('basket') };
 }
 export { wood, lanes, cam };

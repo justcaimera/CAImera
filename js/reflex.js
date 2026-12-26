@@ -58,7 +58,7 @@ class Blade {
 export function fruitMode(x) {
   const what = { id: 'fruta', mode: 'fruta', name: 'Corta la fruta', cat: 'reflejos' }, GRAV = { facil: 2.5, normal: 3.1, dificil: 4 }, TOL = { facil: .16, normal: .1, dificil: .06 };
   async function start() {
-    const music = await renderLoop('latino'), n = x.players().length, L = n === 1 ? 3 : 2.3, X = lanes(n, L), lv0 = x.levels()[0], list = waves(lv0), w = market(n, L), GR = GRAV[lv0], Z = -.45;
+    const music = await renderLoop('fruta'), n = x.players().length, L = n === 1 ? 3 : 2.3, X = lanes(n, L), lv0 = x.levels()[0], list = waves(lv0), w = market(n, L), GR = GRAV[lv0], Z = -.45;
     const A = open(x, what, start, { world: w, view: { pos: cam(n, [[0, 1.6, 3.9], [0, 1.9, 5.3], [0, 2.1, 7], [0, 2.3, 8.8]]), look: [0, 1.25, -2] }, music, name: 'Corta la fruta: 70 segundos', wait: 'Corta la fruta con las manos. ¡Cuidado con las bombas!', hold: 1, tick, person: (p, f, t) => cut(p, p.h.see(f, t, p.av.d), t) }), { ps, say, card, G } = A; let k = 0, over = 0;
     const M = Object.fromEntries(KINDS.map(q => [q, { skin: lam({ map: FRUIT[q].skin(), roughness: FRUIT[q].rough }), cut: lam({ map: FRUIT[q].cut(), roughness: .3 }) }])), gold = lam({ color: '#ffc21a', metalness: .8, roughness: .2 }), goldCut = lam({ color: '#fff0a0', roughness: .3 }), black = lam({ color: '#23202e', roughness: .3, metalness: .3 }), red = lam({ color: '#e8232f' }), fuse = flat({ color: hot('#ffb52e', 3) }), stem = lam({ color: '#5a3a18' }), leaf = lam({ color: '#4fae3a', side: T.DoubleSide });
     const drops = Array.from({ length: 56 }, () => { const m = new T.Mesh(BALL, new T.MeshBasicMaterial()); m.visible = false; w.g.add(m); return { m, t: -9 }; }); let di = 0; ps.forEach(p => { p.h = new Hands(); p.fr = []; p.run = p.top = p.cuts = p.bombs = 0; p.multi = { t: -9, n: 0 }; p.max = 0; p.bl = { L: new Blade(w.g, '#ffffff'), R: new Blade(w.g, '#ffffff') }; card(p, 0, ''); });
@@ -94,7 +94,7 @@ export function fruitMode(x) {
     }
     function finish() { ps.forEach(p => { p.score = clamp(p.pts / (p.max * .95 || 1), 0, 1) * 10000; }); A.end({ rec: p => p.pts, best: v => `${v} puntos`, unit: p => `${p.pts} puntos`, tip: ps.map(p => `${n > 1 ? x.nameOf(p) + ': ' : ''}${p.cuts} frutas cortadas, ${p.top} seguidas y ${p.bombs === 1 ? '1 bomba' : p.bombs + ' bombas'}.`).join(' ') }); }
   }
-  return { what, start, warm: () => renderLoop('latino') };
+  return { what, start, warm: () => renderLoop('fruta') };
 }
 
 // ---------- Simón dice
@@ -124,7 +124,7 @@ export function simonMode(x) {
     const BX = [-2.1, 0, .95, 0][n - 1] || 0, c = document.createElement('canvas'); c.width = 768; c.height = 512; const q2 = c.getContext('2d'), ct = new T.CanvasTexture(c); ct.colorSpace = T.SRGBColorSpace; put(BOX, lam({ color: '#20153f', roughness: .4 }), 0, 3.05, -5.6, { sc: [5.5, 3.75, .2] }); put(new T.PlaneGeometry(5.1, 3.4), flat({ map: ct }), 0, 3.05, -5.48, { cast: false, recv: false }); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) put(BALL, flat({ color: hot(['#ffd23f', '#ff5fa2', '#7df5e6'][i % 3], 2) }), s * 2.95, 1.6 + i * .72, -5.5, { sc: .11, cast: false, recv: false });
     put(new T.CylinderGeometry(1.15, 1.3, .32, 40), lam({ color: '#ffd23f', roughness: .35 }), BX, .16, -3.5); const bot = new Robot(w.g, '#2f7bff', { k: 1.05, gloves: '#ffffff' }); bot.g.position.set(BX, .32, -3.5); const arm = { L: [...REST_BOT.L], R: [...REST_BOT.R] };
     const pics = ORDERS.map(o => icon(o.g, '#19967a')), draw = (title, i = -1, col = '#19967a', big = '') => { q2.fillStyle = col; q2.fillRect(0, 0, 768, 512); q2.fillStyle = '#fff'; q2.textAlign = 'center'; q2.textBaseline = 'middle'; let z = 54; do { q2.font = `400 ${z}px "Bowlby One",Impact,sans-serif`; z -= 3; } while (q2.measureText(title).width > 730 && z > 20); q2.fillText(title, 384, 52); if (i >= 0) { q2.save(); q2.beginPath(); q2.roundRect(192, 104, 384, 392, 34); q2.clip(); q2.drawImage(pics[i], 188, 104, 392, 392); q2.restore(); q2.lineWidth = 10; q2.strokeStyle = '#fff'; q2.beginPath(); q2.roundRect(192, 104, 384, 392, 34); q2.stroke(); } else if (big) { q2.font = '400 230px "Bowlby One",Impact,sans-serif'; q2.fillText(big, 384, 300); } ct.needsUpdate = true; };
-    const A = open(x, what, start, { world: w, view: { pos: cam(n, [[0, 2.05, 4.3], [0, 2.15, 4.7], [0, 2.3, 5.8], [0, 2.4, 7]]), look: [0, 1.75, -3] }, name: 'Simón dice', wait: 'Memoriza la serie de Simón y repítela', hold: 1.5, tick }), { ps, say, card, G } = A; let k = -1, st = null, over = 0, shown = -1;
+    const A = open(x, what, start, { world: w, view: { pos: cam(n, [[0, 2.05, 4.3], [0, 2.15, 4.7], [0, 2.3, 5.8], [0, 2.4, 7]]), look: [0, 1.75, -3] }, music: await renderLoop('simon'), name: 'Simón dice', wait: 'Memoriza la serie de Simón y repítela', hold: 1.5, tick }), { ps, say, card, G } = A; let k = -1, st = null, over = 0, shown = -1;
     ps.forEach(p => { p.life = p.max = LV[p.lv].lives; p.ok = 0; p.k = 0; p.hold = { i: -1, t: 0 }; p.long = 0; card(p, 0, heart(p.life, p.max)); }); draw('¡Hola! Soy Simón', -1, '#19967a', '♥'); const alive = () => ps.filter(p => p.life > 0), pose = i => { shown = i; };
     G.info = () => ({ st, want: p => !st ? -1 : st.kind === 'go' ? (p.k < st.seq.length ? st.seq[p.k] : -1) : st.kind === 'order' && st.o.real ? st.o.i : -1 });
     function step(t) {
@@ -153,5 +153,5 @@ export function simonMode(x) {
     }
     function finish() { ps.forEach(p => { p.score = p.ok / TOTAL * 10000; }); A.end({ rec: p => p.ok, best: v => `${v} aciertos de ${TOTAL}`, unit: p => `${p.ok} ${p.ok === 1 ? 'acierto' : 'aciertos'}`, title: n === 1 ? (ps[0].life > 0 ? '¡Has podido con Simón!' : undefined) : undefined, tip: ps.map(p => `${n > 1 ? x.nameOf(p) + ': ' : ''}serie más larga, ${p.long}.`).join(' ') }); }
   }
-  return { what, start, warm: async () => null };
+  return { what, start, warm: () => renderLoop('simon') };
 }

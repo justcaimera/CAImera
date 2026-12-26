@@ -59,7 +59,9 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 
 ## Créditos y aviso legal
 
-Creado por Ignacio Gómez del Agua. Es un proyecto independiente, libre y gratuito, hecho por afición. No pretende copiar ni sustituir a ningún juego original y no está afiliado, patrocinado ni aprobado por ninguna empresa de videojuegos. Las marcas y los nombres de otros productos pertenecen a sus dueños.
+Creado por Ignacio Gómez del Agua. Si te gusta, puedes [invitarle a un café](https://buymeacoffee.com/edustick).
+
+Es un proyecto independiente, libre y gratuito, hecho por afición. No pretende copiar ni sustituir a ningún juego original y no está afiliado, patrocinado ni aprobado por ninguna empresa de videojuegos. Las marcas y los nombres de otros productos pertenecen a sus dueños.
 
 ## Privacidad
 

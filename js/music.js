@@ -54,12 +54,14 @@ export async function decode(blob) { return audio().decodeAudioData(await blob.a
 
 /** Reproductor con cuenta atrás: time() es negativo hasta que empieza la música. */
 export class Player {
-  constructor(buffer, { start = 0, lead = 0, ticks = false } = {}) {
-    const c = audio(); this.t0 = c.currentTime + lead + .06; this.alive = true;
-    if (buffer) { this.src = c.createBufferSource(); this.src.buffer = buffer; this.src.connect(out); this.src.start(this.t0, start); }
-    if (ticks) for (let i = 1; i <= 3; i++) if (i <= lead) beep(this.t0 - i, 660); if (ticks) beep(this.t0, 990);
+  constructor(buffer, { start = 0, lead = 0, ticks = false, at = 0 } = {}) {
+    const c = audio(), t0 = c.currentTime + lead + .06; this.t0 = t0 - at; this.alive = true;
+    if (buffer) { this.src = c.createBufferSource(); this.src.buffer = buffer; this.src.connect(out); this.src.start(t0, start + at); }
+    if (ticks) for (let i = 1; i <= 3; i++) if (i <= lead) beep(t0 - i, 660); if (ticks) beep(t0, 990);
   }
   time() { return audio().currentTime - this.t0 - Math.min(.25, audio().outputLatency || 0); }
+  pause() { audio().suspend(); }
+  resume() { audio().resume(); }
   stop() { this.alive = false; try { this.src?.stop(); } catch { /* ya parado */ } }
 }
 export function beep(t, f = 880, v = .16, d = .14) {

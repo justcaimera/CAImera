@@ -8,9 +8,23 @@ export const J = { nose: 0, earL: 1, earR: 2, shL: 3, shR: 4, elL: 5, elR: 6, wr
 export const NJ = MP.length;
 const Z = 0.7; // la profundidad que estima una sola cámara tiene ruido: se atenúa
 
+/** Todas las personas del fotograma, sin duplicados y de izquierda a derecha de la pantalla. */
+export function peopleFrom(res, aspect) {
+  const all = (res.landmarks || []).map((_, i) => fromMediaPipe(res, aspect, i)).filter(Boolean).sort((a, b) => b.scale - a.scale), out = [];
+  for (const f of all) if (!out.some(o => Math.abs(o.hx - f.hx) < o.scale * .45)) out.push(f); // a veces el detector ve dos veces a la misma persona
+  return out.sort((a, b) => a.hx - b.hx);
+}
+/** Reparte las personas vistas entre los jugadores según dónde estaba cada uno, conservando el orden. */
+export function assign(people, anchors) {
+  const n = anchors.length, out = Array(n).fill(null); if (people.length > n) people = [...people].sort((a, b) => b.scale - a.scale).slice(0, n).sort((a, b) => a.hx - b.hx);
+  let best = null, cost = Infinity;
+  const go = (i, from, acc, c) => { if (c >= cost) return; if (i === people.length) { cost = c; best = acc; return; } for (let k = from; k <= n - (people.length - i); k++) go(i + 1, k + 1, [...acc, k], c + Math.abs(people[i].hx - anchors[k])); };
+  go(0, 0, [], 0); best?.forEach((k, i) => { out[k] = people[i]; }); return out;
+}
+
 /** Resultado de PoseLandmarker -> { p, v, hx, foot, scale } o null si no hay nadie. */
-export function fromMediaPipe(res, aspect) {
-  const w = res.worldLandmarks?.[0], im = res.landmarks?.[0];
+export function fromMediaPipe(res, aspect, who = 0) {
+  const w = res.worldLandmarks?.[who], im = res.landmarks?.[who];
   if (!w || !im) return null;
   const p = new Float32Array(NJ * 3), v = new Float32Array(NJ);
   MP.forEach((m, i) => {

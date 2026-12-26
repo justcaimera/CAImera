@@ -11,9 +11,19 @@ export const OPTIONS = {
   extra: { nada: 'Nada', gafas: 'Gafas', cascos: 'Cascos', gorra: 'Gorra' },
   cloth: ['#ffffff', '#ffd23f', '#ff5a4f', '#ff5fa2', '#19c2b5', '#2f6bff', '#7a3cff', '#2b0b1e'],
 };
-export const DEFAULT_CHAR = { name: '', skin: '#dea077', hair: 'afro', hairColor: '#1d1417', height: .5, build: .4, shoulders: .5, hips: .4, top: 'sudadera', topColor: '#ffd23f', bottom: 'pantalon', bottomColor: '#2f6bff', shoes: '#ffffff', glove: '#ff5fa2', extra: 'nada' };
+export const DEFAULT_CHAR = { name: '', kid: false, skin: '#dea077', hair: 'afro', hairColor: '#1d1417', height: .5, build: .4, shoulders: .5, hips: .4, top: 'sudadera', topColor: '#ffd23f', bottom: 'pantalon', bottomColor: '#2f6bff', shoes: '#ffffff', glove: '#ff5fa2', extra: 'nada' };
+const P = (id, name, kind, o) => ({ ...DEFAULT_CHAR, id, name, kind, preset: true, ...o });
+/** Personajes ya creados. */
+export const PRESETS = [
+  P('leo', 'Leo', 'Niño', { kid: true, height: .5, build: .3, shoulders: .45, hips: .2, skin: '#f3c19c', hair: 'corto', hairColor: '#8a4b22', top: 'camiseta', topColor: '#19c2b5', bottom: 'corto', bottomColor: '#2f6bff', shoes: '#ff5a4f', glove: '#ffd23f', extra: 'gorra' }),
+  P('luna', 'Luna', 'Niña', { kid: true, height: .4, build: .3, shoulders: .3, hips: .4, skin: '#99603c', hair: 'monos', hairColor: '#1d1417', top: 'camiseta', topColor: '#ffd23f', bottom: 'falda', bottomColor: '#ff5fa2', shoes: '#ffffff', glove: '#19c2b5' }),
+  P('marco', 'Marco', 'Adulto', { height: .8, build: .55, shoulders: .95, hips: .25, skin: '#dea077', hair: 'corto', hairColor: '#1d1417', top: 'camiseta', topColor: '#ff5a4f', bottom: 'pantalon', bottomColor: '#2b0b1e', shoes: '#ffffff', glove: '#ffd23f' }),
+  P('sofia', 'Sofía', 'Adulta', { height: .5, build: .3, shoulders: .25, hips: .85, skin: '#f3c19c', hair: 'largo', hairColor: '#c7402b', top: 'tirantes', topColor: '#7a3cff', bottom: 'pantalon', bottomColor: '#19c2b5', shoes: '#ffffff', glove: '#ffd23f' }),
+  P('hugo', 'Hugo', 'Niño', { kid: true, height: .8, build: .5, shoulders: .5, hips: .3, skin: '#704127', hair: 'afro', hairColor: '#1d1417', top: 'sudadera', topColor: '#2f6bff', bottom: 'pantalon', bottomColor: '#ffd23f', shoes: '#ff5a4f', glove: '#ff5fa2', extra: 'gafas' }),
+  P('ines', 'Inés', 'Adulta', { height: .7, build: .75, shoulders: .4, hips: .9, skin: '#704127', hair: 'coleta', hairColor: '#1d1417', top: 'sudadera', topColor: '#ff5fa2', bottom: 'corto', bottomColor: '#2b0b1e', shoes: '#ffd23f', glove: '#19c2b5', extra: 'cascos' }),
+];
 const pick = a => a[Math.floor(Math.random() * a.length)];
-export const randomChar = name => ({ name, skin: pick(OPTIONS.skin), hair: pick(Object.keys(OPTIONS.hair)), hairColor: pick(OPTIONS.hairColor), height: Math.random(), build: Math.random(), shoulders: Math.random(), hips: Math.random(), top: pick(Object.keys(OPTIONS.top)), topColor: pick(OPTIONS.cloth), bottom: pick(Object.keys(OPTIONS.bottom)), bottomColor: pick(OPTIONS.cloth), shoes: pick(OPTIONS.cloth), glove: pick(OPTIONS.cloth.slice(1, 7)), extra: pick(Object.keys(OPTIONS.extra)) });
+export const randomChar = name => ({ name, kid: Math.random() < .35, skin: pick(OPTIONS.skin), hair: pick(Object.keys(OPTIONS.hair)), hairColor: pick(OPTIONS.hairColor), height: Math.random(), build: Math.random(), shoulders: Math.random(), hips: Math.random(), top: pick(Object.keys(OPTIONS.top)), topColor: pick(OPTIONS.cloth), bottom: pick(Object.keys(OPTIONS.bottom)), bottomColor: pick(OPTIONS.cloth), shoes: pick(OPTIONS.cloth), glove: pick(OPTIONS.cloth.slice(1, 7)), extra: pick(Object.keys(OPTIONS.extra)) });
 
 const ramp = new T.DataTexture(new Uint8Array([150, 150, 150, 255, 215, 215, 215, 255, 255, 255, 255, 255]), 3, 1); ramp.magFilter = ramp.minFilter = T.NearestFilter; ramp.needsUpdate = true;
 const outline = new T.MeshBasicMaterial({ color: '#2b0b1e', side: T.BackSide });
@@ -27,9 +37,9 @@ export class Avatar {
   build(c) {
     this.root.traverse(o => { o.geometry?.dispose(); if (o.material && o.material !== outline) o.material.dispose(); });
     this.root.clear(); this.char = c;
-    const h = .9 + c.height * .2, fat = .84 + c.build * .5, mats = {};
+    const kid = c.kid, h = (.9 + c.height * .2) * (kid ? .66 : 1), fat = (.84 + c.build * .5) * (kid ? .84 : 1), wide = kid ? .76 : 1, mats = {};
     const mat = col => mats[col] ||= new T.MeshToonMaterial({ color: col, gradientMap: ramp });
-    const d = this.d = { torso: .47 * h, shoulder: .15 + c.shoulders * .06 + c.build * .015, hip: .075 + c.hips * .035 + c.build * .01, upArm: .26 * h, foreArm: .24 * h, hand: .05, thigh: .42 * h, shin: .42 * h, foot: .13, ankle: .075, neck: .075, head: .13 };
+    const d = this.d = { torso: .47 * h, shoulder: (.15 + c.shoulders * .06 + c.build * .015) * wide, hip: (.075 + c.hips * .035 + c.build * .01) * wide, upArm: .26 * h, foreArm: .24 * h, hand: .05, thigh: .42 * h, shin: .42 * h, foot: kid ? .1 : .13, ankle: kid ? .062 : .075, neck: kid ? .05 : .075, head: .13 };
     const mesh = (geo, col, parent = this.root, line = true) => { const m = new T.Mesh(geo, mat(col)); m.castShadow = true; m.receiveShadow = line; if (line) m.add(new T.Mesh(geo, outline)); parent.add(m); return m; };
     const lathe = pts => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), 22);
     // cápsula cónica de longitud L (origen en el extremo A, +Y hacia B)
@@ -55,7 +65,7 @@ export class Avatar {
       seg('ft' + s, 'an' + s, 'to' + s, d.foot, .058, .048, c.shoes);
     }
     // torso
-    const w = d.shoulder + .015, hp = d.hip + .075 * F, belly = Math.max(.105 * F + c.build * .05, hp * .82), L = d.torso;
+    const w = d.shoulder + .015, hp = d.hip + .075 * F, belly = Math.max((.105 * F + c.build * .05) * (kid ? .92 : 1), hp * .82), L = d.torso;
     this.torso = new T.Group(); this.root.add(this.torso);
     const body = mesh(lathe([[.0001, L * .1], [hp * .8, L * .1], [hp * .97, L * .16], [belly, L * .42], [w * .84, L * .72], [w * .9, L * .86], [w * .74, L * .98], [.055, L * 1.05], [.0001, L * 1.06]]), tc, this.torso); body.scale.z = .66 + c.build * .12;
     const pel = mesh(lathe([[.0001, -.09], [hp * .55, -.085], [hp * .92, -.02], [hp, L * .08], [hp * .97, L * .2], [.0001, L * .2]]), bc, this.torso); pel.scale.z = .74 + c.build * .1;

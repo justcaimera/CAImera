@@ -1,5 +1,5 @@
 // Cámara (o vídeo) + MediaPipe Pose, todo dentro del navegador: ninguna imagen sale del equipo.
-import { fromMediaPipe } from './body.js';
+import { peopleFrom } from './body.js';
 const base = new URL('../vendor/mediapipe/', import.meta.url).href;
 let lm, loading, last = 0;
 
@@ -32,10 +32,13 @@ export async function startCam() {
 export function stopCam() { stream?.getTracks().forEach(t => t.stop()); stream = null; cam.srcObject = null; }
 
 const seen = new WeakMap();
-/** Analiza el fotograma actual si es nuevo. undefined = nada nuevo, null = no hay nadie. */
+let max = 1;
+/** Cuántas personas hay que seguir a la vez (1 a 4). */
+export async function setPeople(n) { await loadModel(); if (n !== max) { await lm.setOptions({ numPoses: n }); max = n; } }
+/** Analiza el fotograma si es nuevo. undefined = nada nuevo; si no, lista de personas de izquierda a derecha. */
 export function detect(video = cam) {
   if (!lm || video.readyState < 2 || !video.videoWidth || seen.get(video) === video.currentTime) return undefined;
   seen.set(video, video.currentTime);
   last = Math.max(last + 1, performance.now());
-  return fromMediaPipe(lm.detectForVideo(video, last), video.videoWidth / video.videoHeight);
+  return peopleFrom(lm.detectForVideo(video, last), video.videoWidth / video.videoHeight);
 }

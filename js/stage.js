@@ -1,6 +1,6 @@
 // Escenario: luces y sombras, fondo elegido, personaje y confeti.
 import * as T from '../vendor/three.module.js';
-import { Avatar } from './avatar.js';
+import { Avatar, DEFAULT_CHAR } from './avatar.js';
 import { SCENES, getScene } from './scenes.js';
 
 export const THEMES = {
@@ -11,7 +11,7 @@ export class Stage {
   constructor(canvas) {
     const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-    this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(30, 1, .1, 60);
+    this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(30, 1, .1, 160);
     this.shift = [0, 0, 1]; this.want = [0, 0, 1]; this.time = 0; this.pulse = 0;
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
     this.amb = new T.HemisphereLight('#ffffff', '#ffc9b8', 1.7); const s = this.sun = new T.DirectionalLight('#ffffff', 2.4); s.castShadow = true; s.shadow.mapSize.set(2048, 2048);
@@ -30,13 +30,24 @@ export class Stage {
       fragmentShader: col + `void main(){ float r=length(q)*2.; float w=step(.5,fract(r*4.-t*.35)); vec3 c=mix(a,b,w*(.25+k*.75)); c=mix(c,vec3(1.),step(.965,r)); gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
         }` })); floor.rotation.x = -Math.PI / 2; this.burstBits = [back, floor]; this.scene.add(back, floor);
-    this.shadow = new T.Mesh(new T.PlaneGeometry(1.15, .85), new T.MeshBasicMaterial({ map: soft(), transparent: true, depthWrite: false })); this.shadow.rotation.x = -Math.PI / 2; this.shadow.position.y = .014; this.scene.add(this.shadow);
-    this.avatar = new Avatar(); this.scene.add(this.avatar.root);
+    this.shadows = [0, 1, 2, 3].map(() => { const m = new T.Mesh(new T.PlaneGeometry(1.15, .85), new T.MeshBasicMaterial({ map: soft(), transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .014; this.scene.add(m); return m; });
+    this.cast = [0, 1, 2, 3].map(() => { const a = new Avatar(); this.scene.add(a.root); return a; }); this.avatar = this.cast[0]; this.setCast([DEFAULT_CHAR]);
     const N = this.N = 140; this.conf = new T.InstancedMesh(new T.PlaneGeometry(.05, .08), new T.MeshBasicMaterial({ side: T.DoubleSide }), N); this.bits = [];
     const cs = ['#ffd23f', '#ffffff', '#19d3c5', '#ff5fa2', '#2f6bff']; for (let i = 0; i < N; i++) { this.conf.setColorAt(i, new T.Color(cs[i % 5])); this.bits.push({ y: -9 }); } this.conf.frustumCulled = false; this.scene.add(this.conf);
     this.theme('coral'); this.background('rayos'); new ResizeObserver(() => this.size()).observe(canvas); this.size();
   }
   theme(n) { const [a, b, c] = THEMES[n] || THEMES.coral; this.u.a.value.set(a); this.u.b.value.set(b); this.floorU.a.value.set(c); this.cols = [a, c]; this.bg?.theme?.(a, c); document.documentElement.style.setProperty('--tema', a); document.documentElement.style.setProperty('--tema2', c); }
+  /** De 1 a 4 personajes, de izquierda a derecha. */
+  setCast(chars) { this.count = chars.length; this.cast.forEach((a, i) => { const on = i < chars.length; a.root.visible = this.shadows[i].visible = on; if (on) { const k = JSON.stringify(chars[i]); if (a.key !== k) { a.build(chars[i]); a.key = k; } } }); }
+  slotX(i) { return (i - (this.count - 1) / 2) * 1.15; }
+  pose(p, x, y) { for (let i = 0; i < this.count; i++) this.cast[i].pose(p, x + this.slotX(i), y); }
+  /** Retrato de un personaje, dibujado con el mismo renderizador. */
+  portrait(ch, pose, size = 168) {
+    if (!this.ps) { this.ps = new T.Scene(); this.ps.add(new T.HemisphereLight('#ffffff', '#ffd9cc', 1.9)); const l = new T.DirectionalLight('#ffffff', 2.2); l.position.set(-2, 3, 5); this.ps.add(l); this.pa = new Avatar(); this.ps.add(this.pa.root); this.pc = new T.PerspectiveCamera(20, 1, .1, 20); }
+    this.pa.build(ch); this.pa.pose(pose, 0, 0); const o = this.pa.joints, top = o.head[1] - o.low; this.pc.aspect = this.w / this.h; this.pc.position.set(0, top * .92, 2.55); this.pc.lookAt(0, top * .93, 0); this.pc.updateProjectionMatrix();
+    this.ps.background = new T.Color(ch.kid ? '#a9ecff' : '#ffe59a'); this.r.render(this.ps, this.pc);
+    const s = this.r.domElement, q = Math.min(s.width, s.height), c = document.createElement('canvas'); c.width = c.height = size; c.getContext('2d').drawImage(s, (s.width - q) / 2, (s.height - q) / 2, q, q, 0, 0, size, size); this.render(0); return c;
+  }
   background(id) {
     if (!SCENES[id]) id = 'rayos'; if (this.bg) this.bg.g.visible = false; const b = this.bg = getScene(id); this.bgId = id; if (!b.g.parent) this.scene.add(b.g); b.g.visible = true;
     for (const m of this.burstBits) m.visible = !!b.rays; const [c, i, p] = b.sun, [a, d, k] = b.amb; this.sun.color.set(c); this.sun.intensity = i; this.sun.position.set(...p); this.amb.color.set(a); this.amb.groundColor.set(d); this.amb.intensity = k;
@@ -55,9 +66,9 @@ export class Stage {
     this.time += dt; this.pulse += (beat - this.pulse) * Math.min(1, dt * 14); this.u.t.value = this.time; this.u.k.value = this.pulse * this.pulse;
     const e = Math.min(1, dt * 5); this.shift = this.shift.map((v, i) => v + (this.want[i] - v) * e);
     const [sx, sy, z] = this.shift, narrow = Math.max(1, .62 / this.cam.aspect); // en pantallas estrechas, más lejos
-    const D = 5.3 * narrow / z; this.cam.position.set(Math.sin(this.time * .3) * .42, 1.25 + Math.sin(this.time * .21) * .06, D); this.cam.lookAt(0, .98, 0);
+    const need = this.count > 1 ? ((this.count - 1) * 1.15 + 1.9) / (.536 * this.cam.aspect) : 0, D = Math.max(5.3 * narrow / z, need); this.cam.position.set(Math.sin(this.time * .3) * .42, 1.25 + Math.sin(this.time * .21) * .06, D); this.cam.lookAt(0, .98, 0);
     this.cam.setViewOffset(this.w, this.h, -sx * this.w, -sy * this.h, this.w, this.h); this.cam.updateProjectionMatrix();
-    this.bg.tick?.(this.time, this.pulse); const p = this.avatar.root.position; this.shadow.position.x = p.x; const air = Math.max(0, p.y + (this.avatar.joints?.low || 0)); this.shadow.scale.setScalar(1 - Math.min(.6, air));
+    this.bg.tick?.(this.time, this.pulse); this.cast.forEach((a, i) => { if (!a.root.visible) return; const p = a.root.position, air = Math.max(0, p.y + (a.joints?.low || 0)); this.shadows[i].position.x = p.x; this.shadows[i].scale.setScalar((1 - Math.min(.6, air)) * (a.char.kid ? .75 : 1)); });
     this.bits.forEach((b, i) => { if (b.y > -1) { b.vy -= 5 * dt; b.vy = Math.max(-1.1, b.vy); b.x += b.vx * dt; b.vx *= .985; b.y += b.vy * dt; b.r += dt * 5; } M.compose(PV.set(b.x || 0, b.y, b.z || 0), Q.setFromEuler(E.set(b.r || 0, (b.r || 0) * .7, 0)), ONE); this.conf.setMatrixAt(i, M); }); this.conf.instanceMatrix.needsUpdate = true;
     this.r.render(this.scene, this.cam);
   }

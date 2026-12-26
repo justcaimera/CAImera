@@ -26,9 +26,10 @@
 </section>
 
 <section id="char" class="scr side panel">
-  <header><h2>Tu personaje</h2><button class="btn ghost" id="random">Sorpresa</button></header>
+  <header><h2>Personajes</h2><button class="btn ghost" id="newChar">Crear nuevo</button></header>
+  <div class="picks strip" id="charPick"></div>
   <div id="charForm" class="body"></div>
-  <footer><button class="btn main" data-go="home">Listo</button></footer>
+  <footer><button class="btn main" data-go="home">Listo</button><button class="btn ghost" id="random">Sorpresa</button><button class="btn ghost" id="delChar">Borrar</button></footer>
 </section>
 
 <section id="bgs" class="scr side panel">
@@ -42,10 +43,17 @@
   <div class="body"><button class="newc" id="goRec"><i aria-hidden="true"></i><span><b>Grabar coreografía</b>Baila delante de la cámara y tu personaje lo aprenderá</span></button><ul id="list"></ul><p id="memo" class="note" hidden>Este navegador no permite guardar: las coreografías se perderán al cerrar la página.</p></div>
 </section>
 
+<section id="who" class="scr side panel">
+  <header><button class="btn ghost" data-go="dance">Volver</button><h2>¿Quién baila?</h2></header>
+  <div class="body"><div class="chips" id="whoN"></div><div id="whoSlots"></div><p class="msg" id="whoMsg" role="alert"></p><p id="whoHint"></p><div class="picks" id="whoPick"></div></div>
+  <footer><button class="btn main" id="whoGo">¡A bailar!</button></footer>
+</section>
+
 <section id="setup" class="scr side panel">
   <header><button class="btn ghost" data-go="dance">Volver</button><h2>Nueva coreografía</h2></header>
   <div class="body">
     <fieldset><legend>Música</legend><div class="chips" id="music"></div>
+      <label id="ytField" hidden>Enlace de YouTube<input type="text" id="ytLink" inputmode="url" autocomplete="off" placeholder="https://youtu.be/…"><span class="note">Sonará con el reproductor de YouTube, que se verá en pequeño. Puede haber anuncios y algunos vídeos no lo permiten. Al usarlo, YouTube sabrá qué vídeo pones, pero nunca verá tu cámara.</span></label>
       <input type="file" id="song" accept="audio/*" hidden><p class="note" id="songNote"></p></fieldset>
     <fieldset><legend>Duración</legend><div class="chips" id="secs"></div></fieldset>
     <p>Aléjate hasta que se te vea de la cabeza a los pies, con buena luz. La grabación empieza sola cuando estés en posición.</p>
@@ -64,6 +72,7 @@
 
 <section id="rec" class="scr">
   <div class="recTop"><span class="live" id="recLive">Grabando</span><b id="recTime">0:00</b><button class="btn" id="recStop">Terminar</button></div>
+  <p class="wait" id="recWait" role="status"></p>
   <div class="recBar"><i id="recFill"></i></div>
 </section>
 
@@ -84,8 +93,10 @@
 
 <section id="game" class="scr">
   <div class="score"><b id="gName"></b><strong id="gScore">0</strong><div class="stars" id="gStars"></div></div>
+  <div id="multi" hidden></div>
   <button class="btn" id="gPause">Pausa</button>
   <div id="feed" aria-live="polite"></div>
+  <p class="wait" id="gWait" role="status"></p>
   <div class="count" id="count"></div>
   <canvas id="strip" aria-label="Próximos pasos"></canvas>
   <div class="track"><i id="gFill"></i></div>
@@ -94,10 +105,11 @@
 
 <section id="end" class="scr side panel">
   <header><h2 id="eTitle"></h2></header>
-  <div class="body"><p class="lead" id="eName"></p><div class="stars big" id="eStars"></div><strong class="total" id="eScore"></strong><p id="eBest"></p><div id="eRows"></div></div>
+  <div class="body"><p class="lead" id="eName"></p><div class="stars big" id="eStars"></div><strong class="total" id="eScore"></strong><ol id="eRank"></ol><p id="eBest"></p><div id="eRows"></div></div>
   <footer><button class="btn main" id="eAgain">Otra vez</button><button class="btn ghost" data-go="dance">Más bailes</button></footer>
 </section>
 
+<div id="ytBox" hidden><div id="yt"></div></div>
 <canvas id="pip" hidden aria-label="Tu cámara"></canvas>
 <noscript>Este juego necesita JavaScript.</noscript>
 <script type="module" src="js/main.js"></script>

@@ -184,7 +184,7 @@ function setupUI() {
   chips($('secs'), [[15, '15 s'], [30, '30 s'], [45, '45 s'], [60, '1 min'], [120, '2 min'], [240, '4 min']], setup.secs, v => { setup.secs = v; }); note();
 }
 // buscador de YouTube: la misma casilla admite un texto o un enlace
-let ytSel = null, ytTurn = 0; const secs = t => (t || '').split(':').reduce((a, b) => a * 60 + (parseInt(b, 10) || 0), 0);
+let ytSel = null, ytTurn = 0; const toSecs = t => (t || '').split(':').reduce((a, b) => a * 60 + (parseInt(b, 10) || 0), 0);
 const ytCard = v => [el('img', { src: v.img, alt: '', loading: 'lazy' }), el('span', { className: 'len', textContent: v.time, hidden: !v.time }), el('b', { textContent: v.title }), el('small', { textContent: v.by })];
 function ytChoose(v) {
   ytSel = v; $('ytList').replaceChildren(); $('ytMsg').textContent = ''; $('setupMsg').textContent = ''; const p = $('ytPick'); p.hidden = !v; if (!v) return;
@@ -207,6 +207,8 @@ $('song').onchange = () => { setup.file = $('song').files[0] || setup.file; note
 $('goRec').onclick = () => { unlock(); $('setupMsg').textContent = ''; setupUI(); show('setup'); };
 let samples = [], recPlayer = null, take = null;
 
+// los avisos salen al final del panel: se desplaza hasta ellos
+new MutationObserver(() => { if ($('setupMsg').textContent) $('setupMsg').scrollIntoView({ block: 'nearest' }); }).observe($('setupMsg'), { childList: true, characterData: true, subtree: true });
 $('recGo').onclick = async () => {
   unlock(); let buffer = null, secs = setup.secs, aud = { kind: 'none' };
   $('setupMsg').textContent = '';
@@ -214,7 +216,7 @@ $('recGo').onclick = async () => {
     if (!setup.file) { $('song').click(); return; }
     try { buffer = await decode(setup.file); secs = Math.min(secs, buffer.duration); aud = { kind: 'blob', blob: setup.file.type.startsWith('audio/') ? setup.file : toWav(buffer, secs) }; } catch { $('setupMsg').textContent = 'No se puede leer esa canción. Prueba con un MP3 o un WAV.'; return; }
   } else if (setup.music === 'yt') {
-    const link = parseLink($('ytLink').value), v = link || (ytSel && { id: ytSel.id, from: secs($('ytFrom')?.value) }); if (!v) { $('setupMsg').textContent = 'Busca una canción y elige un vídeo, o pega un enlace de YouTube.'; $('ytLink').focus(); return; }
+    const link = parseLink($('ytLink').value), v = link || (ytSel && { id: ytSel.id, from: toSecs($('ytFrom')?.value) }); if (!v) { $('setupMsg').textContent = 'Busca una canción y elige un vídeo, o pega un enlace de YouTube.'; $('ytLink').focus(); return; }
     $('recGo').disabled = true; $('recGo').textContent = 'Abriendo YouTube…'; try { await ytPrepare(v.id); } catch (e) { $('setupMsg').textContent = e.message; return; } finally { $('recGo').disabled = false; $('recGo').textContent = 'Ir a la cámara'; }
     aud = { kind: 'yt', ...v };
   } else if (setup.music !== 'none') { aud = { kind: 'track', id: setup.music }; buffer = await renderTrack(setup.music, secs); }

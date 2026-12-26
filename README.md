@@ -14,6 +14,8 @@ node server.mjs
 
 Después abre <http://localhost:8080>. No hay que instalar dependencias ni compilar nada.
 
+Antes de publicar cambios, ejecuta `node tools/version.mjs`: marca los archivos con su versión para que los navegadores no mezclen los antiguos con los nuevos.
+
 La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `index.html` directamente.
 
 ## Estructura

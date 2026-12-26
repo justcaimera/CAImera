@@ -9,7 +9,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/icon.png">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=b727db51">
+<script type="importmap">{"imports":{"./js/adventure.js":"./js/adventure.js?v=b727db51","./js/arena.js":"./js/arena.js?v=b727db51","./js/avatar.js":"./js/avatar.js?v=b727db51","./js/backup.js":"./js/backup.js?v=b727db51","./js/body.js":"./js/body.js?v=b727db51","./js/calib.js":"./js/calib.js?v=b727db51","./js/challenge.js":"./js/challenge.js?v=b727db51","./js/choreo.js":"./js/choreo.js?v=b727db51","./js/config.js":"./js/config.js?v=b727db51","./js/dances.js":"./js/dances.js?v=b727db51","./js/games.js":"./js/games.js?v=b727db51","./js/gfx.js":"./js/gfx.js?v=b727db51","./js/hand.js":"./js/hand.js?v=b727db51","./js/main.js":"./js/main.js?v=b727db51","./js/motion.js":"./js/motion.js?v=b727db51","./js/moves.js":"./js/moves.js?v=b727db51","./js/music.js":"./js/music.js?v=b727db51","./js/party.js":"./js/party.js?v=b727db51","./js/picto.js":"./js/picto.js?v=b727db51","./js/prizes.js":"./js/prizes.js?v=b727db51","./js/race.js":"./js/race.js?v=b727db51","./js/rig.js":"./js/rig.js?v=b727db51","./js/scenes.js":"./js/scenes.js?v=b727db51","./js/sports.js":"./js/sports.js?v=b727db51","./js/stage.js":"./js/stage.js?v=b727db51","./js/store.js":"./js/store.js?v=b727db51","./js/swing.js":"./js/swing.js?v=b727db51","./js/tennis.js":"./js/tennis.js?v=b727db51","./js/tracker.js":"./js/tracker.js?v=b727db51","./js/turns.js":"./js/turns.js?v=b727db51","./js/walls.js":"./js/walls.js?v=b727db51","./js/wellness.js":"./js/wellness.js?v=b727db51","./js/youtube.js":"./js/youtube.js?v=b727db51","./js/ytsearch.js":"./js/ytsearch.js?v=b727db51"}}</script>
 <link rel="preload" as="image" href="img/cover.webp" media="(min-aspect-ratio: 1/1)" fetchpriority="high">
 <link rel="preload" as="image" href="img/cover-m.webp" media="(max-aspect-ratio: 1/1)" fetchpriority="high">
 </head>
@@ -25,20 +26,26 @@
 <script>
 // Portada de carga. Va aquí, sin módulos, para que se vea antes de que llegue el resto del juego.
 (() => {
+  const V = 'b727db51';
   // los personajes bailan mientras carga; hasta que llega el vídeo se ve su primer fotograma
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { const v = document.getElementById('cvVid'), m = matchMedia('(max-aspect-ratio: 1/1)').matches ? '-m' : ''; v.muted = true; v.onplaying = () => { v.classList.add('on'); }; v.src = `img/cover${m}.${v.canPlayType('video/mp4; codecs="avc1.640028"') ? 'mp4' : 'webm'}`; v.play?.().catch(() => {}); }
   const $ = i => document.getElementById(i), C = $('cover'); let goal = .04, at = 0, over = false, raf = 0;
-  const bad = () => { if (over) return; over = true; $('cvMsg').textContent = 'No se ha podido cargar el juego. Comprueba tu conexión y recarga la página.'; const b = $('cvGo'); b.textContent = 'Recargar'; b.hidden = false; $('cvBan').hidden = true; b.onclick = () => location.reload(); };
+  // si algo falla se piden de nuevo todos los archivos, por si el navegador guardaba una mezcla de versiones
+  const fresh = async () => { const u = [location.pathname, ...[...document.querySelectorAll('link[rel=modulepreload],link[rel=stylesheet]')].map(l => l.href).filter(h => h.startsWith(location.origin)), document.querySelector('script[type=module]')?.src].filter(Boolean); await Promise.race([Promise.all(u.map(h => fetch(h, { cache: 'reload' }).catch(() => {}))), new Promise(ok => setTimeout(ok, 15000))]); location.reload(); };
+  let retried = true; try { retried = !!sessionStorage.getItem('caimera.retry'); } catch { /* sin almacenamiento */ }
+  const bad = () => { if (over) return; over = true; if (!retried) { try { sessionStorage.setItem('caimera.retry', '1'); $('cvMsg').textContent = 'Actualizando el juego'; fresh(); return; } catch { /* se avisa abajo */ } } $('cvMsg').textContent = 'No se ha podido cargar el juego. Comprueba tu conexión y recarga la página.'; const b = $('cvGo'); b.textContent = 'Recargar'; b.hidden = false; $('cvBan').hidden = true; b.onclick = () => { b.disabled = true; b.textContent = 'Recargando…'; fresh(); }; };
+  // si pasa mucho rato sin avanzar, se avisa en vez de dejar la portada parada
+  let dog = 0; const watch = () => { clearTimeout(dog); dog = setTimeout(bad, 60000); };
   const draw = () => { at += (goal - at) * .14; if (goal - at < .004) at = goal; const n = Math.round(at * 100); $('cvFill').style.transform = `scaleX(${at})`; $('cvPct').textContent = n + ' %'; $('cvBan').setAttribute('aria-valuenow', n); raf = at < goal ? requestAnimationFrame(draw) : 0; };
-  const step = (v, t) => { if (over) return; goal = Math.max(goal, v); if (t) $('cvMsg').textContent = t; raf ||= requestAnimationFrame(draw); };
+  const step = (v, t) => { if (over) return; watch(); goal = Math.max(goal, v); if (t) $('cvMsg').textContent = t; raf ||= requestAnimationFrame(draw); };
   window.cover = { step, bad, done(skip, start) {
-    if (over) return; step(1, ''); const out = () => { C.classList.add('out'); setTimeout(() => C.remove(), 450); };
+    if (over) return; step(1, ''); clearTimeout(dog); try { sessionStorage.removeItem('caimera.retry'); } catch { /* da igual */ } const out = () => { C.classList.add('out'); setTimeout(() => C.remove(), 450); };
     if (skip) { over = true; return C.remove(); }
-    const end = () => { if (at < 1 && !document.hidden) return setTimeout(end, 40); over = true; const b = $('cvGo'); $('cvBan').hidden = true; $('cvMsg').textContent = 'Tus imágenes no se guardan ni se envían'; b.hidden = false; if (matchMedia('(hover: hover)').matches) b.focus({ preventScroll: true }); b.onclick = () => { start?.(); out(); }; }; end();
+    const end = () => { if (at < 1 && !document.hidden) return setTimeout(end, 40); over = true; const b = $('cvGo'); $('cvBan').hidden = true; $('cvMsg').textContent = 'Tus imágenes no se guardan ni se envían'; b.hidden = false; if (matchMedia('(hover: hover)').matches) b.focus({ preventScroll: true }); b.onclick = () => { out(); try { start?.(); } catch (e) { console.error(e); } }; }; end();
   } };
   // los archivos del juego se piden a la vez y cada uno que llega hace avanzar la barra
   const F = { '../vendor/three.core.js': 30, '../vendor/three.module.js': 14, main: 3, scenes: 3, gfx: 2, avatar: 2, stage: 2, race: 1, party: 1, rig: 1, choreo: 1, music: 1, body: 1, dances: 1 }, all = Object.values(F).reduce((a, b) => a + b); let got = 0;
-  for (const [k, w] of Object.entries(F)) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = k[0] === '.' ? k.slice(3) : `js/${k}.js`; l.onload = () => { got += w; step(.04 + .64 * got / all, got > all * .5 ? 'Afinando la música' : ''); }; document.head.append(l); }
+  for (const [k, w] of Object.entries(F)) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = k[0] === '.' ? k.slice(3) : `js/${k}.js?v=${V}`; l.onload = () => { got += w; step(.04 + .64 * got / all, got > all * .5 ? 'Afinando la música' : ''); }; document.head.append(l); }
   addEventListener('error', e => { if (!e.target || e.target === window || e.target.type === 'module') bad(); }, true);
 })();
 </script>
@@ -226,6 +233,6 @@
 <canvas id="pip" hidden aria-label="Tu cámara"></canvas>
 <noscript>Este juego necesita JavaScript.</noscript>
 <div id="no3d" role="alert" hidden><div><h2>No se puede mostrar el juego</h2><p>Este navegador no tiene activados los gráficos 3D (WebGL). Actualiza el navegador, activa la aceleración por hardware en sus ajustes y reinícialo, o prueba con Chrome o Edge.</p></div></div>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=b727db51"></script>
 </body>
 </html>

@@ -96,7 +96,7 @@ function show(n) {
 // en el móvil, el personaje ocupa el hueco que deja libre cada pantalla
 const rect = q => document.querySelector(q).getBoundingClientRect(), FREE = { home: () => [rect('#home h1').bottom - 6, rect('.tiles').top, -.08], review: () => [rect(rvPick ? '#rvFix' : '.rvTop').bottom, rect('.rvBot').top] };
 function layout() { if (screen === 'game' && G?.ps.length > 1 && innerWidth > 760) return stage.frame(-.03, .015, .76); const [x, y, z] = LAYOUT[screen] || [0, 0, 1]; if (innerWidth <= 760) { const box = FREE[screen]?.(); if (box) return stage.fit(...box); stage.frame(0, { game: -.04, prep: 0 }[screen] ?? -.27, { game: 1 }[screen] ?? .62); } else stage.frame(x, y, screen === 'cup' ? [1, .92, .66, .5][players.length - 1] : z); }
-addEventListener('resize', layout); document.querySelector('.priv').addEventListener('toggle', layout);
+addEventListener('resize', layout); $('creds').addEventListener('toggle', layout);
 document.addEventListener('click', e => { const g = e.target.closest?.('[data-go]'); if (g) show(g.dataset.go); });
 document.querySelectorAll('[data-cat]').forEach(b => { b.onclick = () => { unlock(); openCat(b.dataset.cat); }; }); $('goAbout').onclick = () => show('about');
 $('goChar').onclick = () => { show('char'); charForm(); };
@@ -242,7 +242,7 @@ const waitText = p => p.waiting ? (p.stuck ? 'Si el vídeo no arranca, pulsa ▶
 const setup = { music: 'disco', secs: 30, yt: 0, file: null }, LONG = 900; // yt: 0 es el vídeo entero, hasta 15 minutos
 $('ytGo').onclick = () => { const shut = setup.music === 'yt' && !ytSel && !$('ytLink').value.trim(); setup.music = shut ? 'disco' : 'yt'; setupUI(); if (shut) return; if (!ytSel && matchMedia('(hover: hover)').matches) $('ytLink').focus(); };
 function setupUI() {
-  chips($('music'), [...Object.entries(TRACKS).map(([k, t]) => [k, t.name]), ['file', 'Mi canción'], ['none', 'Sin música']], setup.music, v => { setup.music = v; if (v === 'file') $('song').click(); note(); });
+  chips($('music'), [...Object.entries(TRACKS).map(([k, t]) => [k, t.name]), ['none', 'Sin música']], setup.music, v => { setup.music = v; note(); });
   note();
 }
 /** Con YouTube, el baile dura lo que el vídeo salvo que se elija menos. */
@@ -270,7 +270,8 @@ async function ytSearch() {
 $('ytFind').onclick = ytSearch; $('ytLink').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ytSearch(); } };
 const keyNote = () => { $('ytKeyNote').textContent = yts.ownKey() ? 'Clave guardada en este navegador.' : yts.hasKey() ? 'El juego ya tiene una clave. Pon la tuya solo si quieres usar otra.' : 'Sin clave: puedes seguir pegando enlaces.'; };
 $('ytKey').value = yts.ownKey(); $('ytKey').onchange = () => { yts.setKey($('ytKey').value); keyNote(); }; keyNote();
-const note = () => { const yt = setup.music === 'yt'; $('ytField').hidden = !yt; $('ytGo').setAttribute('aria-expanded', yt); $('ytGo').setAttribute('aria-pressed', yt); $('songNote').textContent = setup.music !== 'file' ? '' : setup.file ? `Canción: ${setup.file.name}. Si es más corta, la grabación acaba con ella.` : 'Elige un archivo de audio de tu equipo.'; secsUI(); };
+const note = () => { const yt = setup.music === 'yt'; $('ytField').hidden = !yt; $('ytGo').setAttribute('aria-expanded', yt); $('ytGo').setAttribute('aria-pressed', yt); $('songGo').setAttribute('aria-pressed', setup.music === 'file'); $('songNote').textContent = setup.music !== 'file' ? '' : setup.file ? `Canción: ${setup.file.name}. Si es más corta, la grabación acaba con ella.` : 'Aún no has elegido ningún archivo.'; secsUI(); };
+$('songGo').onclick = () => { setup.music = 'file'; setupUI(); $('song').click(); };
 $('song').onchange = () => { setup.file = $('song').files[0] || setup.file; note(); };
 $('goRec').onclick = () => { unlock(); $('setupMsg').textContent = ''; if (setup.music === 'yt' && !ytSel) setup.music = 'disco'; setupUI(); show('setup'); };
 let samples = [], recPlayer = null, take = null;

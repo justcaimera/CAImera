@@ -43,6 +43,8 @@ export class Stage {
   setCast(chars) { this.count = chars.length; this.cast.forEach((a, i) => { const on = i < chars.length; a.root.visible = this.shadows[i].visible = on; if (on) { const k = JSON.stringify(chars[i]); if (a.key !== k) { a.build(chars[i]); a.key = k; } } }); }
   slotX(i) { return (i - (this.count - 1) / 2) * this.gap; }
   pose(p, x, y) { for (let i = 0; i < this.count; i++) this.cast[i].pose(p, x + this.slotX(i), y); }
+  /** Personaje suelto en un mundo propio; away: de espaldas. */
+  stand(i, p, x, y, z, away) { this.cast[i].pose(p, x, y, away); this.cast[i].root.position.z = z; }
   runner(i, p, x, y, z) { this.cast[i].pose(p, x, y, true); this.cast[i].root.position.z = z; }
   /** Mundo propio de un juego (la pista de Carrera) en lugar del fondo elegido; null lo quita. */
   world(w, view = null) {
@@ -84,6 +86,8 @@ export class Stage {
   size() { const c = this.r.domElement, w = c.clientWidth || 1, h = c.clientHeight || 1; this.w = w; this.h = h; this.r.setSize(w, h, false); this.cam.aspect = w / h; }
   /** x,y: fracción de pantalla que se desplaza el personaje; z: tamaño relativo. */
   frame(x, y, z) { this.want = [x, y, z]; }
+  /** Encaja al personaje de cuerpo entero entre dos alturas de la pantalla, en píxeles. */
+  fit(top, bottom, x = 0) { const h = this.h, r = Math.max(.12, (bottom - top) / h); this.want = [x, (top + bottom) / 2 / h - .5, 1.32 * Math.max(1, .62 / this.cam.aspect) * r]; }
   burst(n = 60) { if (this.lite) n = Math.ceil(n / 4); let k = 0; for (const b of this.bits) { if (b.y > -1 || k++ >= n) continue; Object.assign(b, { x: (Math.random() - .5) * 2.4, y: .6 + Math.random(), z: (Math.random() - .3) * 1.2, vx: (Math.random() - .5) * 2.2, vy: 2 + Math.random() * 2.6, r: Math.random() * 6 }); } }
   render(dt, beat = 0) {
     this.time += dt; this.pulse += (beat - this.pulse) * Math.min(1, dt * 14); this.u.t.value = this.time; this.u.k.value = this.pulse * this.pulse;

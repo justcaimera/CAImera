@@ -6,6 +6,7 @@ import * as cal from './calib.js';
 import { exportFile, importFile } from './backup.js';
 import { raceMode } from './race.js';
 import { partyMode } from './party.js';
+import { tennisMode } from './tennis.js';
 import { PRIZES, KIND, STARS, starsOf, total, locked, earn } from './prizes.js';
 import { drawPicto } from './picto.js';
 import { TRACKS, Player, renderTrack, decode, toWav, unlock, audio, bass, beep, sfx } from './music.js';
@@ -43,19 +44,21 @@ stage.setCast([char]);
 
 // ---------- pantallas
 let G = null; // partida en curso
-const LAYOUT = { home: [.24, .02, 1], char: [.24, .02, 1.1], dance: [.24, .02, 1], who: [.24, .02, 1], bgs: [.24, .02, 1], setup: [.24, .02, 1], end: [.24, .02, 1], review: [.14, -.17, .68], game: [-.05, -.05, .9], prizes: [.24, .02, 1], cfg: [.24, .02, 1], calib: [0, -.02, .85], prep: [0, 0, 1], rec: [0, 0, 1], busy: [0, 0, 1] };
+const LAYOUT = { home: [.19, .02, 1], char: [.24, .02, 1.1], dance: [.24, .02, 1], sports: [.24, .02, 1], who: [.24, .02, 1], bgs: [.24, .02, 1], setup: [.24, .02, 1], end: [.24, .02, 1], review: [.14, -.17, .68], game: [-.05, -.05, .9], prizes: [.24, .02, 1], cfg: [.24, .02, 1], calib: [0, -.02, .85], prep: [0, 0, 1], rec: [0, 0, 1], busy: [0, 0, 1] };
 function show(n) {
   if (n !== 'game' && stage.own) stage.world(null);
   screen = n; document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === n)); layout();
   const where = { prep: 'prep', rec: 'rec', game: 'game', calib: 'game' }[n] || (hand.on && 'menu'); pip.className = where || ''; pip.hidden = !where;
   if (n === 'prep') $('slotPrep').append(pip); else if (pip.parentNode !== document.body) document.body.append(pip);
-  if (['home', 'dance', 'char', 'end', 'bgs', 'who', 'prizes', 'cfg'].includes(n)) { onFrame = null; if (!hand.on) { trk.stopCam(); live = []; } }
+  if (['home', 'dance', 'sports', 'char', 'end', 'bgs', 'who', 'prizes', 'cfg'].includes(n)) { onFrame = null; if (!hand.on) { trk.stopCam(); live = []; } }
   if (!['game', 'end'].includes(n)) stage.setCast([char]);
   if (n === 'dance') { renderList(); }
-  if (n === 'home' || n === 'char' || n === 'dance' || n === 'setup' || n === 'cfg' || n === 'prizes') stage.theme('coral');
+  if (n === 'home' || n === 'sports' || n === 'char' || n === 'dance' || n === 'setup' || n === 'cfg' || n === 'prizes') stage.theme('coral');
 }
-function layout() { if (screen === 'game' && G?.ps.length > 1 && innerWidth > 760) return stage.frame(-.03, .015, .76); const [x, y, z] = LAYOUT[screen] || [0, 0, 1]; if (innerWidth <= 760) stage.frame(0, { home: 1.3, game: -.04, prep: 0, review: -.02 }[screen] ?? -.27, { home: .75, game: 1, review: .6 }[screen] ?? .62); else stage.frame(x, y, z); }
-addEventListener('resize', layout);
+// en el móvil, el personaje ocupa el hueco que deja libre cada pantalla
+const rect = q => document.querySelector(q).getBoundingClientRect(), FREE = { home: () => [rect('#home h1').bottom - 6, rect('.tiles').top, -.08], review: () => [rect('.rvTop').bottom, rect('.rvBot').top] };
+function layout() { if (screen === 'game' && G?.ps.length > 1 && innerWidth > 760) return stage.frame(-.03, .015, .76); const [x, y, z] = LAYOUT[screen] || [0, 0, 1]; if (innerWidth <= 760) { const box = FREE[screen]?.(); if (box) return stage.fit(...box); stage.frame(0, { game: -.04, prep: 0 }[screen] ?? -.27, { game: 1 }[screen] ?? .62); } else stage.frame(x, y, z); }
+addEventListener('resize', layout); document.querySelector('.priv').addEventListener('toggle', layout);
 document.addEventListener('click', e => { const g = e.target.closest?.('[data-go]'); if (g) show(g.dataset.go); });
 $('goDance').onclick = () => { unlock(); show('dance'); };
 $('goChar').onclick = () => { show('char'); charForm(); };
@@ -139,13 +142,13 @@ function whoUI() {
   const n = players.length, voices = 1 + (whoFor.parts?.length || 0);
   chips($('whoN'), [1, 2, 3, 4].map(q => [q, q === 1 ? '1 jugador' : `${q}`]), n, q => { while (players.length < q) players.push((chars.find(c => !players.includes(c.id)) || chars[0]).id); players.length = q; slot = Math.min(slot, q - 1); whoUI(); });
   ls.set('players', players); char = byId(players[0]); stage.setCast(players.map(byId)); stage.frame(...(innerWidth <= 760 ? [0, -.27, .62] : [.24, .02, [1, 1, .72, .52][n - 1]]));
-  $('whoRule').hidden = n < 2 || !!whoFor.mode; chips($('whoRuleC'), [['duelo', 'Cada uno por su cuenta'], ['equipo', 'En equipo']], rule, v => { rule = v; ls.set('rule', v); });
+  $('whoRule').hidden = n < 2 || (!!whoFor.mode && !(whoFor.sides && n === 2)); $('whoRuleT').textContent = whoFor.sides ? 'Equipos' : 'Puntuación'; chips($('whoRuleC'), whoFor.sides ? [['duelo', 'Uno contra otro'], ['equipo', 'Juntos contra la máquina']] : [['duelo', 'Cada uno por su cuenta'], ['equipo', 'En equipo']], rule, v => { rule = v; ls.set('rule', v); });
   $('whoLvT').textContent = n < 2 ? 'Dificultad' : `Dificultad del jugador ${slot + 1}`; chips($('whoLv'), Object.entries(LEVELS).map(([k, l]) => [k, l.name]), levels[slot], v => { levels[slot] = v; ls.set('levels', levels); whoUI(); });
-  $('whoSlots').hidden = n < 2; $('whoHint').textContent = (n < 2 ? 'Elige tu personaje.' : `Poneos en este orden, de izquierda a derecha de la pantalla. Elige el personaje del jugador ${slot + 1}.`) + (voices > 1 && n > 1 ? ' Cada uno tiene sus propios pasos: sigue la fila de tu color.' : '');
+  $('whoSlots').hidden = n < 2; $('whoHint').textContent = (n < 2 ? 'Elige tu personaje.' : `Poneos en este orden, de izquierda a derecha de la pantalla. Elige el personaje del jugador ${slot + 1}.`) + (voices > 1 && n > 1 ? ' Cada uno tiene sus propios pasos: sigue la fila de tu color.' : '') + (whoFor.sides && n > 2 ? ` Los jugadores 1 y 2 van juntos contra ${n === 3 ? 'el 3 y la máquina' : 'el 3 y el 4'}.` : '');
   $('whoSlots').replaceChildren(...players.map((id, i) => { const c = byId(id), b = el('button', { type: 'button' }, portrait(c), el('b', { textContent: 'J' + (i + 1) }), el('span', { textContent: c.name }), el('span', { textContent: LEVELS[levels[i]].name })); b.style.setProperty('--j', PCOL[i]); b.setAttribute('aria-pressed', i === slot); b.onclick = () => { slot = i; whoUI(); }; return b; }));
   gallery($('whoPick'), players[slot], c => { players[slot] = c.id; if (slot < players.length - 1) slot++; whoUI(); });
 }
-$('whoGo').onclick = () => startPlay(whoFor); $('whoBack').onclick = () => show(whoFor.mode ? 'home' : 'dance');
+$('whoGo').onclick = () => startPlay(whoFor); $('whoBack').onclick = () => show(homeOf(whoFor));
 
 // ---------- cámara y vista previa
 const BONES = [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28]];
@@ -282,7 +285,10 @@ function remake() {
   const k = sliceTake(take.k, take.t0, take.t1); draft = { ...k, moves: findMoves(k, take.dens), duration: k.n / FPS, audioStart: take.base + take.t0, audio: take.aud, theme: take.theme };
   $('o0').textContent = take.t0.toFixed(1) + ' s'; $('o1').textContent = take.t1.toFixed(1) + ' s'; movesUI(); rvPlay();
 }
-function rvPlay(at = 0) { rv?.stop(); rv = play(take.aud, take.buffer, { start: take.base + take.t0, at }); }
+// con YouTube se revisa sin vídeo, para que no tape nada; se puede pedir con su botón
+let rvSong = false;
+function rvPlay(at = 0) { rv?.stop(); const yt = take.aud.kind === 'yt'; $('rvSong').hidden = !yt; $('rvSong').textContent = rvSong ? 'Quitar la canción' : 'Ver con la canción'; $('rvSong').setAttribute('aria-pressed', rvSong); rv = yt && !rvSong ? new Player(null, { at }) : play(take.aud, take.buffer, { start: take.base + take.t0, at }); if (screen === 'review') layout(); }
+$('rvSong').onclick = () => { rvSong = !rvSong; rvPlay(); };
 function movesUI() {
   $('rvCount').textContent = `${draft.moves.length} pasos`;
   $('rvMoves').replaceChildren(...draft.moves.map(m => {
@@ -304,15 +310,17 @@ $('rvSave').onclick = async () => {
 
 // ---------- jugar
 const topOf = (id, v) => { if (v !== undefined) { (bests[id] ||= {}).top = v; ls.set('bests', bests); } return bests[id]?.top || 0; };
-const toolbox = { $, el, stage, players: () => players.map(byId), chars: () => chars, levels: () => levels, lag: () => lag(), match: (...a) => newMatch(...a), results: q => results(q), feed: (...a) => feed(...a), setScore: (...a) => setScore(...a), nameOf: p => nameOf(p), record: topOf };
-const MODES = { race: raceMode(toolbox), party: partyMode(toolbox) }; // Carrera y Fiesta
+const toolbox = { $, el, stage, players: () => players.map(byId), chars: () => chars, levels: () => levels, rule: () => rule, lag: () => lag(), match: (...a) => newMatch(...a), results: q => results(q), feed: (...a) => feed(...a), setScore: (...a) => setScore(...a), nameOf: p => nameOf(p), record: topOf };
+const MODES = { race: raceMode(toolbox), party: partyMode(toolbox), tenis: tennisMode(toolbox) }; // Carrera, Fiesta y Deportes
+const homeOf = c => c?.mode ? (c.sport ? 'sports' : 'home') : 'dance';
+$('goSports').onclick = () => { unlock(); show('sports'); const v = topOf('tenis'); $('tnBest').textContent = v ? `Peloteo más largo: ${v} golpes` : ''; }; $('goTennis').onclick = () => openWho(MODES.tenis.what);
 $('goRace').onclick = () => { unlock(); openWho(MODES.race.what); }; $('goParty').onclick = () => { unlock(); openWho(MODES.party.what); };
 const bufferFor = c => c.audio.kind === 'track' ? renderTrack(TRACKS[c.audio.id] ? c.audio.id : 'disco', c.audioStart + c.duration + 1) : c.audio.kind === 'blob' ? decode(c.audio.blob) : null;
 async function startPlay(c, prac = null) {
   unlock(); $('listMsg').textContent = '';
   if (c.audio?.kind === 'yt' && !prac) { $('whoGo').disabled = $('eAgain').disabled = true; try { await ytPrepare(c.audio.id); } catch (e) { openWho(c); $('whoMsg').textContent = e.message; return; } finally { $('whoGo').disabled = $('eAgain').disabled = false; } }
   const wait = Promise.resolve(c.mode ? MODES[c.mode].warm() : bufferFor(c)).catch(() => null);
-  if (!await prep(prac ? `Practicar «${c.name}»` : c.name, { to: 'play', id: c.id }, prac ? 1 : players.length)) return show(c.mode ? 'home' : 'dance');
+  if (!await prep(prac ? `Practicar «${c.name}»` : c.name, { to: 'play', id: c.id }, prac ? 1 : players.length)) return show(homeOf(c));
   begin(c, await wait, prac);
 }
 /** Marcadores y datos de cada jugador, comunes a todos los juegos. */
@@ -434,13 +442,13 @@ function results({ name, s, team, stars, best, tip = '', rows, prac = [], prizes
   if (solo) { starRow($('eStars'), n, true); $('eScore').textContent = unit(s, top); }
   if (rows) { const M = Math.max(1, ...rows.map(q => q[1])); $('eRows').replaceChildren(...rows.map(([t, v]) => { const b = el('i'); b.style.width = v / M * 100 + '%'; return el('div', {}, el('span', { textContent: t }), b, el('b', { textContent: v })); })); }
   $('ePrize').replaceChildren(...prizes.map(p => el('p', {}, el('b', { textContent: `¡Premio nuevo! ${p.name}` }), ` ${KIND[p.kind]}. ${p.kind === 'bg' ? 'Está en Fondo.' : 'Está en Personaje.'}`)));
-  if (prizes.length) thumbs = false; if (prizes.length) sfx.prize(); $('ePrac').hidden = !prac.length; $('ePrac').onclick = () => startPlay(G.c, [...new Set(prac)]); $('eMore').textContent = G.c ? 'Más bailes' : 'Menú'; stage.burst(prizes.length ? 140 : Math.max(many ? 60 : 0, n * 28));
+  if (prizes.length) thumbs = false; if (prizes.length) sfx.prize(); $('ePrac').hidden = !prac.length; $('ePrac').onclick = () => startPlay(G.c, [...new Set(prac)]); $('eMore').textContent = G.c ? 'Más bailes' : G.what?.sport ? 'Deportes' : 'Menú'; stage.burst(prizes.length ? 140 : Math.max(many ? 60 : 0, n * 28));
 }
 const pause = on => { if (!G || screen !== 'game') return; $('paused').hidden = !on; if (on) G.player.pause?.(); else G.player.resume?.(); };
 $('gPause').onclick = () => pause(true); $('gOn').onclick = () => pause(false);
-$('gAgain').onclick = () => { audio().resume(); if (G.prac) { $('paused').hidden = true; G.prac.at = G.prac.tries = 0; pracPlay(2); } else G.again(); }; $('gOut').onclick = () => { G.player.stop(); audio().resume(); show(G.c ? 'dance' : 'home'); };
-$('eAgain').onclick = () => startPlay(G.c || G.what); $('eMore').onclick = () => show(G.c ? 'dance' : 'home');
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (screen === 'game') pause($('paused').hidden); else if (screen === 'prep') prepEnd?.(false); else if (screen === 'calib') calEnd(); else if (screen === 'bgs') show(bgsFrom); else if (['char', 'dance', 'prizes', 'cfg'].includes(screen)) show('home'); else if (screen === 'who') $('whoBack').click(); else if (screen === 'end') $('eMore').click(); else if (screen === 'setup') show('dance'); });
+$('gAgain').onclick = () => { audio().resume(); if (G.prac) { $('paused').hidden = true; G.prac.at = G.prac.tries = 0; pracPlay(2); } else G.again(); }; $('gOut').onclick = () => { G.player.stop(); audio().resume(); show(homeOf(G.c || G.what)); };
+$('eAgain').onclick = () => startPlay(G.c || G.what); $('eMore').onclick = () => show(homeOf(G.c || G.what));
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (screen === 'game') pause($('paused').hidden); else if (screen === 'prep') prepEnd?.(false); else if (screen === 'calib') calEnd(); else if (screen === 'bgs') show(bgsFrom); else if (['char', 'dance', 'prizes', 'cfg', 'sports'].includes(screen)) show('home'); else if (screen === 'who') $('whoBack').click(); else if (screen === 'end') $('eMore').click(); else if (screen === 'setup') show('dance'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 
 // ---------- premios
@@ -514,4 +522,4 @@ if (back && Date.now() - back.at < 60000) { if (back.to === 'setup') { setupUI()
   await wait(Promise.all(stage.cast.map(a => a.ready)), 20000); boot.step(.93, 'Encendiendo los focos'); await wait(document.fonts?.ready, 4000);
   stage.render(0, 0); requestAnimationFrame(loop); await new Promise(ok => setTimeout(ok, 60)); boot.done(!!back, unlock);
 })();
-export const _test = { get G() { return G; }, get K() { return K; }, get draft() { return draft; }, get screen() { return screen; }, see: f => { live = f; onFrame?.(f); }, begin, party: ids => MODES.party.start(ids), calib, finishTake, results, demo, dances, stage, solve, hand, show, startPlay, cfg };
+export const _test = { get G() { return G; }, get K() { return K; }, get draft() { return draft; }, get screen() { return screen; }, see: f => { live = f; onFrame?.(f); }, begin, party: ids => MODES.party.start(ids), modes: MODES, rule: v => { rule = v; }, calib, finishTake, results, demo, dances, stage, solve, hand, show, startPlay, cfg };

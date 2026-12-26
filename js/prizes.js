@@ -1,4 +1,4 @@
-// Premios que se abren al reunir estrellas en los bailes incluidos, Carrera y Fiesta.
+// Premios que se abren al reunir estrellas en los bailes incluidos y en el resto de juegos.
 import { ls } from './store.js';
 export const PRIZES = [
   { need: 3, kind: 'extra', id: 'corona', name: 'Corona' }, { need: 6, kind: 'extra', id: 'orejas', name: 'Orejas de gato' }, { need: 9, kind: 'bg', id: 'neon', name: 'Neón' },

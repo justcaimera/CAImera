@@ -90,3 +90,20 @@ export function beep(t, f = 880, v = .16, d = .14) {
   const c = audio(), o = c.createOscillator(), g = c.createGain(); t = t || c.currentTime; o.frequency.value = f; o.type = 'triangle';
   g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + d);
 }
+
+/** Música suave de los menús: marimba, bajo y un poco de ritmo, en un bucle de ocho compases. */
+let tune; const menuTune = () => tune ||= (async () => {
+  const S = 60 / 100 / 4, D = 8 * 16 * S, sr = 32000, c = new OfflineAudioContext(2, Math.ceil(D * sr), sr), CH = [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 65]], out = c.createGain(); out.connect(c.destination);
+  const note = (t, m, v, d, type = 'sine') => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = hz(m); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0006, Math.min(D, t + d)); o.connect(g); g.connect(out); o.start(t); o.stop(Math.min(D, t + d)); };
+  const nb = c.createBuffer(1, sr / 10, sr), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * Math.exp(-i / 260); const shake = (t, v) => { const s = c.createBufferSource(), q = c.createBiquadFilter(), g = c.createGain(); q.type = 'highpass'; q.frequency.value = 6500; g.gain.value = v; s.buffer = nb; s.connect(q); q.connect(g); g.connect(out); s.start(t); };
+  const A = [0, 2, 3, 1, 2, 0, 3, 2], B = [3, 1, 2, 0, 1, 3, 2, 1], R = [0, 3, 6, 8, 11, 13];
+  for (let b = 0; b < 8; b++) { const ch = CH[b % 4]; R.forEach((s, i) => { const m = ch[(b > 3 ? B : A)[(i + b) % 8]] + 12, t = (b * 16 + s) * S; note(t, m, .2, .55); note(t, m + 12, .05, .2); }); for (const s of [0, 6, 10]) note((b * 16 + s) * S, ch[0] - 24, .34, .5, 'triangle'); for (const k of ch) note(b * 16 * S, k, .035, 2.3, 'triangle'); for (let s = 0; s < 16; s += 2) shake((b * 16 + s) * S, s % 8 === 4 ? .16 : .07); }
+  return c.startRendering();
+})();
+let node = null, want = false;
+/** Enciende o apaga la música de los menús con un fundido corto. */
+export async function menuMusic(on) {
+  want = on; const c = audio();
+  if (!on) { if (node) { const { s, g } = node; node = null; g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(0, c.currentTime, .12); s.stop(c.currentTime + .7); } return; }
+  if (node) return; const b = await menuTune().catch(() => null); if (!want || node || !b) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(.42, c.currentTime + 1.2); s.connect(g); g.connect(c.destination); s.start(); node = { s, g };
+}

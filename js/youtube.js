@@ -37,6 +37,7 @@ export class YTPlayer {
     // primero se reproduce un instante, para que los anuncios salgan antes de la cuenta atrás
     if (yt.getVideoData?.().video_id === a.id) { yt.seekTo(this.start + at, true); yt.playVideo(); } else yt.loadVideoById(a.id, this.start + at);
   }
+  get duration() { return yt.getDuration?.() || 0; }
   get waiting() { return this.phase === 'load' || this.phase === 'go'; }
   get stuck() { return this.waiting && performance.now() - this.born > 5000; }
   time() {

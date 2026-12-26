@@ -1,6 +1,7 @@
 // Copia de seguridad en un archivo: personajes, bailes, récords y ajustes. Nunca hay imágenes que guardar.
+import { clean } from './challenge.js';
 import { ls, saveChoreo, allChoreos } from './store.js';
-const KEYS = ['chars', 'players', 'levels', 'bests', 'demoBest', 'stars', 'cfg', 'bg', 'rule'];
+const KEYS = ['chars', 'players', 'levels', 'bests', 'demoBest', 'stars', 'cfg', 'bg', 'rule', 'retos'];
 const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = no; r.readAsDataURL(blob); });
 const un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const f32 = async a => b64(new Blob([a])), take = async k => ({ n: k.n, legs: k.legs, moves: k.moves, P: await f32(k.P), X: await f32(k.X), Y: await f32(k.Y) });
@@ -29,6 +30,7 @@ export async function importFile(file) {
   ls.set('chars', mine.length ? [...extra, ...mine] : d.chars || []);
   const top = (k, f) => { const a = ls.get(k, {}), b = d[k] || {}; for (const q in b) a[q] = f(a[q], b[q]); ls.set(k, a); };
   { const a = ls.get('bests', {}), b = d.bests || {}; for (const k in b) { a[k] ||= {}; for (const q in b[k]) { const v = num(b[k][q]), w = a[k][q]; a[k][q] = !w ? v : k === 'race' ? Math.min(w, v) : Math.max(w, v); } } ls.set('bests', a); } top('stars', (a = 0, b) => Math.max(a, num(b))); ls.set('demoBest', Math.max(ls.get('demoBest', 0), num(d.demoBest)));
+  { const rs = ls.get('retos', []), ids = new Set(rs.map(r => r.id)), more = (Array.isArray(d.retos) ? d.retos : []).map(clean).filter(r => r && !ids.has(r.id)); if (more.length) ls.set('retos', [...rs, ...more]); }
   for (const k of ['cfg', 'bg', 'levels']) if (d[k] && ls.get(k, null) === null) ls.set(k, d[k]);
   return { choreos: list.length, chars: extra.length };
 }

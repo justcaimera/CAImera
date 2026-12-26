@@ -4,8 +4,9 @@ import { kit, tex, lam, flat, fill, grain, grad } from './scenes.js';
 import { GFX } from './gfx.js';
 import { poseFromAngles, norm, cross } from './body.js';
 import { Swing } from './swing.js';
-import { Player, audio, beep, sfx } from './music.js';
+import { Player, beep, sfx } from './music.js';
 import { starsOf, earn } from './prizes.js';
+import { clap, crowdMat } from './arena.js';
 
 const LV = { facil: { win: .42, ease: .8, F: 1.95, cpu: .74 }, normal: { win: .32, ease: 1, F: 1.65, cpu: .86 }, dificil: { win: .24, ease: 1.2, F: 1.35, cpu: .95 } };
 const ZN = 0, ZF = -8.4, NET = -4.2, HALF = 2.55, GAMES = 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), rnd = (a, b) => a + Math.random() * (b - a);
@@ -47,7 +48,7 @@ function world() {
   // muro y gradas con público
   const wall = tex(1024, 128, (q, w, h) => { fill(q, w, h, '#0f5c47'); q.fillStyle = '#ffd23f'; q.fillRect(0, 0, w, 9); q.fillStyle = '#fff'; q.font = '400 62px "Bowlby One",Impact,sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('Just cAImera', w / 2, h / 2 + 8); }, 3, 1);
   put(new T.PlaneGeometry(24, 1.1), lam({ map: wall }), 0, .55, ZF - 3.6, { cast: false });
-  const crowd = tex(1024, 512, (q, w, h) => { fill(q, w, h, '#4b5563'); const sk = ['#f3c19c', '#dea077', '#99603c', '#4b2a1a'], cl = ['#e8232f', '#2f6bff', '#ffd23f', '#ffffff', '#19c2b5', '#ff5fa2', '#7a4fd0', '#ff9f3a']; for (let r = 0; r < 8; r++) { q.fillStyle = r % 2 ? '#3f4854' : '#566072'; q.fillRect(0, r * 64, w, 64); for (let i = 0; i < 28; i++) { if (Math.random() < .12) continue; const x = i * 37 + 18 + rnd(-5, 5), y = r * 64 + 40 + rnd(-3, 3); q.fillStyle = cl[Math.floor(Math.random() * 8)]; q.beginPath(); q.ellipse(x, y + 16, 15, 17, 0, 0, 7); q.fill(); q.fillStyle = sk[Math.floor(Math.random() * 4)]; q.beginPath(); q.arc(x, y - 8, 9.5, 0, 7); q.fill(); q.fillStyle = ['#2a1a12', '#6b4423', '#d9a441', '#1d1417'][Math.floor(Math.random() * 4)]; q.beginPath(); q.arc(x, y - 11, 9.5, Math.PI, 0); q.fill(); } } }, 2, 1), cm = lam({ map: crowd, color: '#8d8a9c', roughness: 1 });
+  const cm = crowdMat(2);
   const back = put(new T.PlaneGeometry(26, 7), cm, 0, 3.3, ZF - 6.2, { cast: false, rot: [-.75, 0, 0] }), sides = [-1, 1].map(s => { const q = new T.Group(); q.position.set(s * 8.4, 0, -6); q.rotation.y = -s * Math.PI / 2; put(new T.PlaneGeometry(24, 1), lam({ map: wall }), 0, .5, 2.1, { cast: false, to: q }); put(new T.PlaneGeometry(26, 7), cm, 0, 3, -.6, { cast: false, rot: [-.75, 0, 0], to: q }); g.add(q); return q; });
   return { g, crowd: [back, ...sides], fog: ['#dff3ff', 30, 80], sun: ['#fff2d6', 3, [-5, 8, 3]], amb: ['#ffffff', '#c98a62', GFX.real ? 2.3 : 1.7], look: { fogC: '#ffffff', fogK: [.002, .3, 14], sunAt: [-13, 20, -60], shafts: 0, exposure: .9 } };
 }
@@ -60,7 +61,6 @@ const MB = new T.Matrix4(), vA = new T.Vector3(), vB = new T.Vector3(), vC = new
 function hold(rk, av, side) {
   const o = av.joints, S = side > 0 ? 'R' : 'L', d = norm([0, 1, 2].map(i => o['ha' + S][i] - o['wr' + S][i])), y = norm([d[0] * .85, d[1] * .85 + .38, d[2] * .85]), xx = norm(cross(y, [0, 0, 1]), [1, 0, 0]), z = cross(xx, y); rk.quaternion.setFromRotationMatrix(MB.makeBasis(vA.set(...xx), vB.set(...y), vC.set(...z))); rk.position.set(...o['ha' + S]).add(av.root.position);
 }
-function clap(k = 1) { const c = audio(), n = c.sampleRate * 1.6, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let q = 0; q < 90 * k; q++) { const at = Math.floor(Math.random() * n * .85), a = .25 * Math.sin(Math.PI * at / n); for (let i = 0; i < 500 && at + i < n; i++) d[at + i] += (Math.random() * 2 - 1) * a * Math.exp(-i / 90); } const s = c.createBufferSource(), g = c.createGain(); g.gain.value = .5; s.buffer = b; s.connect(g); g.connect(c.destination); s.start(); }
 const pock = v => { beep(0, 240, .3 * v, .07); beep(0, 760, .12 * v, .04); };
 
 /** x: utilidades de main.js (partida, marcadores, resultados). */

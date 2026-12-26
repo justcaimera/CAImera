@@ -2,7 +2,7 @@
 
 **[Jugar ahora](https://justcaimera.github.io/CAImera/)**
 
-Juego de baile, carreras y minijuegos para el navegador, de 1 a 4 jugadores, que usa la cámara web como mando. En Baile grabas una coreografía, tu personaje 3D la aprende y quien juega la imita para ganar puntos y estrellas.
+Videojuego para el navegador, de 1 a 4 jugadores, que usa la cámara web como mando: baile, siete deportes, aventuras, retos con vídeo, entrenamiento y estiramientos. En Baile grabas una coreografía, tu personaje 3D la aprende y quien juega la imita para ganar puntos y estrellas.
 
 ## Jugar en local
 
@@ -28,7 +28,14 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 | `js/race.js`, `js/party.js` | Carrera y Fiesta |
 | `js/walls.js` | Muros: adoptar la postura del hueco antes de que llegue |
 | `js/tennis.js`, `js/swing.js` | Deportes: tenis y reconocimiento de golpes |
-| `js/motion.js` | Zancadas, saltos, agacharse e inclinarse |
+| `js/games.js` | Catálogo de actividades y categorías |
+| `js/arena.js` | Base común de los juegos nuevos: partida, robots, público y pelotas |
+| `js/sports.js` | Boxeo, Portero, Béisbol y Baloncesto |
+| `js/turns.js` | Bolos y Golf, por turnos |
+| `js/adventure.js` | Aventura: persecución por cuatro mundos |
+| `js/wellness.js` | Entrenamiento funcional y Estiramientos |
+| `js/challenge.js` | Retos con vídeo de YouTube y su editor |
+| `js/motion.js`, `js/moves.js` | Zancadas, saltos, agacharse, pasos a los lados, golpes y lanzamientos |
 | `js/calib.js`, `js/hand.js` | Calibración y manejo con la mano |
 | `js/prizes.js`, `js/backup.js` | Premios y copia de seguridad |
 | `js/gfx.js` | Materiales realistas y procesado final |
@@ -46,6 +53,13 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 - [x] Baile, de 1 a 4 jugadores
 - [x] Carrera, de 1 a 4 jugadores (en solitario, contra dos rivales)
 - [x] Fiesta, de 1 a 4 jugadores: Globos, Estatuas, Posturas, Comba y Esquiva
+- [x] Deportes: Tenis, Boxeo, Bolos, Portero, Béisbol, Baloncesto y Golf
+- [x] Aventura, Muros y Retos con vídeo
+- [x] Entrenamiento funcional y Estiramientos, de pie o en silla
+
+## Créditos y aviso legal
+
+Creado por Ignacio Gómez del Agua. Es un proyecto independiente, libre y gratuito, hecho por afición. No pretende copiar ni sustituir a ningún juego original y no está afiliado, patrocinado ni aprobado por ninguna empresa de videojuegos. Las marcas y los nombres de otros productos pertenecen a sus dueños.
 
 ## Privacidad
 

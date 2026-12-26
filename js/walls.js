@@ -25,7 +25,7 @@ function shape(g, o, m, col) {
 }
 const skeleton = (ref, d) => { const o = solve(ref.p, d); o.k = Math.max(.8, (d.torso + d.thigh + d.shin) / 1.34); return o; };
 /** Tarjeta con la figura en blanco. */
-function icon(ref, col) { const c = document.createElement('canvas'), o = skeleton(ref, DEFAULT_DIMS), g = c.getContext('2d'); c.width = c.height = 300; g.fillStyle = col; g.fillRect(0, 0, 300, 300); g.translate(150 - W / 2 * PX * .5, 285 - H * PX * .5); g.scale(.5, .5); shape(g, o, 0, '#fff'); return c; }
+export function icon(ref, col) { const c = document.createElement('canvas'), o = skeleton(ref, DEFAULT_DIMS), g = c.getContext('2d'); c.width = c.height = 300; g.fillStyle = col; g.fillRect(0, 0, 300, 300); g.translate(150 - W / 2 * PX * .5, 285 - H * PX * .5); g.scale(.5, .5); shape(g, o, 0, '#fff'); return c; }
 
 class Wall {
   constructor(par) {

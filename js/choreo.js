@@ -1,5 +1,5 @@
 // De grabación en bruto a coreografía: limpieza, detección de pasos y puntuación.
-import { J, NJ, REST, LEGS, sub, norm, jt, poseFromAngles } from './body.js';
+import { J, NJ, REST, LEGS, sub, norm, jt } from './body.js';
 
 export const FPS = 30;
 
@@ -134,8 +134,28 @@ export const RANKS = [
 ];
 const REST_D = dirs(REST);
 
-/** history: [{t, p, v}] posturas del jugador. Devuelve 0..1 para el paso situado en T. */
-export function scoreMove(k, T, prevT, history) {
+/** Exigencia por nivel: margen en grados sin penalizar, grados hasta 0 puntos y retraso admitido. */
+export const LEVELS = {
+  facil: { name: 'Fácil', free: 22, range: 66, early: -0.3, late: 0.6 },
+  normal: { name: 'Normal', free: 14, range: 60, early: -0.2, late: 0.45 },
+  dificil: { name: 'Difícil', free: 8, range: 46, early: -0.15, late: 0.3 },
+};
+const PART = ['brazo izquierdo', 'antebrazo izquierdo', 'brazo derecho', 'antebrazo derecho', 'muslo izquierdo', 'pierna izquierda', 'muslo derecho', 'pierna derecha', 'cuerpo'];
+const GROUP = [0, 0, 1, 1, 2, 2, 3, 3, 4];
+/** Consejo corto a partir de lo que apunta cada segmento y lo que debería apuntar. */
+function advice(ref, me, w, seen) {
+  let best = -1, err = 0; ref.forEach((r, i) => { if (!seen[i]) return; const e = ang(r, me[i]) * w[i]; if (e > err) { err = e; best = i; } });
+  if (best < 0) return null;
+  const r = ref[best], m = me[best], dx = r[0] - m[0], dy = r[1] - m[1], g = GROUP[best], S = g % 2 ? 'derech' : 'izquierd', out = (g % 2 ? 1 : -1) * dx;
+  let text;
+  if (g === 4) text = Math.abs(dx) > 0.12 ? `Inclina el cuerpo a la ${dx > 0 ? 'derecha' : 'izquierda'}` : 'Pon el cuerpo más recto';
+  else if (g < 2) { const n = best % 2 ? `la mano ${S}a` : `el brazo ${S}o`; text = Math.abs(dy) >= Math.abs(dx) * 0.7 ? `${dy > 0 ? 'Sube' : 'Baja'} más ${n}` : `${out > 0 ? 'Abre' : 'Acerca'} más ${n}`; }
+  else text = dy > 0.2 && best % 2 === 0 ? `Levanta más la pierna ${S}a` : `${out > 0 ? 'Abre' : 'Junta'} más la pierna ${S}a`;
+  return { part: PART[best], group: g, text };
+}
+
+/** history: [{t, p, v}] posturas del jugador. Devuelve { s: 0..1, tip, lag } para el paso situado en T. */
+export function judge(k, T, prevT, history, L = LEVELS.normal) {
   const refs = []; for (let dt = -0.4; dt <= 0.1; dt += 0.1) refs.push([T + dt, dirs(poseAt(k, T + dt, new Float32Array(NJ * 3)))]);
   const target = dirs(poseAt(k, T, new Float32Array(NJ * 3)));
   const from = dirs(poseAt(k, Math.max(prevT, T - 1), new Float32Array(NJ * 3)));
@@ -149,53 +169,32 @@ export function scoreMove(k, T, prevT, history) {
     const u = (t - a.t) / (b.t - a.t), A = a.d ||= dirs(a.p), B = b.d ||= dirs(b.p);
     return { v: u < 0.5 ? a.v : b.v, d: A.map((x, i) => norm(x.map((q, c) => q * (1 - u) + B[i][c] * u), x)) };
   };
-  let best = 0;
-  for (let lag = -0.2; lag <= 0.45; lag += 0.05) { // margen para ir un poco antes o después
+  let best = 0, bestLag = 0;
+  for (let lag = L.early; lag <= L.late + 1e-6; lag += 0.05) { // margen para ir un poco antes o después
     let s = 0;
     for (const [t, ref] of refs) {
       const h = near(t + lag); if (!h) continue;
       const me = h.d || (h.d = dirs(h.p));
       let a = 0, b = 0;
       ref.forEach((r, i) => {
-        const L = LIMBS[i], leg = L?.[3], seen = !L || h.v[L[1]] > 0.4;
+        const Q = LIMBS[i], leg = Q?.[3], seen = !Q || h.v[Q[1]] > 0.4;
         if (leg && (!k.legs || !seen)) return; // piernas fuera de plano: no cuentan
         b += w[i];
-        if (seen) a += w[i] * Math.min(1, Math.max(0, 1 - (ang(r, me[i]) * 57.3 - 14) / 60));
+        if (seen) a += w[i] * Math.min(1, Math.max(0, 1 - (ang(r, me[i]) * 57.3 - L.free) / L.range));
       });
       s += b ? a / b : 0;
     }
-    best = Math.max(best, s / refs.length - Math.abs(lag) * 0.08);
+    const v = s / refs.length - Math.abs(lag) * 0.08; if (v > best) { best = v; bestLag = lag; }
   }
-  return best;
+  const h = near(T + bestLag); let tip = null;
+  if (!h) tip = { part: 'fuera', group: 5, text: 'Ponte donde te vea la cámara' };
+  else if (best < 0.7) tip = advice(target, h.d || (h.d = dirs(h.p)), w, target.map((_, i) => { const Q = LIMBS[i]; return !Q || (h.v[Q[1]] > 0.4 && (!Q[3] || k.legs)); }));
+  if (h && best >= 0.45 && best < 0.84 && bestLag >= L.late - 0.06) tip = { part: 'tiempo', group: 6, text: 'Adelántate un poco' };
+  return { s: best, tip, lag: bestLag };
 }
+export const scoreMove = (k, T, prevT, history, L) => judge(k, T, prevT, history, L).s;
+/** Multiplicador por aciertos seguidos. */
+export const comboOf = n => n >= 15 ? 2 : n >= 8 ? 1.5 : n >= 4 ? 1.2 : 1;
+/** Puntos en bruto de una partida perfecta, para que el máximo sea siempre 10 000. */
+export const maxRaw = moves => moves.reduce((s, m, i) => s + (m.gold ? 2 : 1) * comboOf(i + 1), 0) || 1;
 export const rankOf = s => RANKS.find(r => s >= r.min);
-
-// ---------- coreografía de ejemplo, escrita a mano con ángulos
-export function demoChoreo() {
-  const bpm = 118, B = 60 / bpm, A = {
-    rest: {}, upR: { aR: [165, 172], aL: [30, 120], lR: [14, 4], lean: -5, x: .08 }, upL: { aL: [165, 172], aR: [30, 120], lL: [14, 4], lean: 5, x: -.08 },
-    T: { aR: [90, 90], aL: [90, 90], lR: [18, 14], lL: [18, 14] }, V: { aR: [150, 155], aL: [150, 155], lR: [18, 14], lL: [18, 14] },
-    diskoR: { aR: [140, 142], aL: [60, 140, .3], lR: [22, 16], lL: [8, 2], lean: -8, x: .2, yaw: 15 }, diskoL: { aL: [140, 142], aR: [60, 140, .3], lL: [22, 16], lR: [8, 2], lean: 8, x: -.2, yaw: -15 },
-    flexR: { aR: [90, 178], aL: [90, 2], lR: [24, 8], lL: [24, 8] }, flexL: { aL: [90, 178], aR: [90, 2], lR: [24, 8], lL: [24, 8] },
-    kneeR: { aR: [95, 175], aL: [95, 175], lR: [35, -5, .9, 0], lL: [4, 2] }, kneeL: { aR: [95, 175], aL: [95, 175], lL: [35, -5, .9, 0], lR: [4, 2] },
-    hips: { aR: [50, -50], aL: [50, -50], lR: [18, 8], lL: [18, 8] }, sideR: { aR: [92, 90], aL: [70, -80], lR: [30, 26], lL: [8, 0], lean: 8, x: .25 }, sideL: { aL: [92, 90], aR: [70, -80], lL: [30, 26], lR: [8, 0], lean: -8, x: -.25 },
-    clap: { aR: [135, 215], aL: [135, 215], lR: [10, 4], lL: [10, 4] }, star: { aR: [130, 130], aL: [130, 130], lR: [30, 26], lL: [30, 26] },
-  };
-  const seq = 'upR upL upR upL sideR sideL sideR sideL flexR flexL flexR flexL V T V hips kneeR kneeL kneeR kneeL diskoR diskoL diskoR diskoL clap T clap T upR upL hips star'.split(' ');
-  const keys = [{ b: 0, k: A.rest }, { b: 3, k: A.rest }, ...seq.map((s, i) => ({ b: 4 + i * 2, k: A[s] })), { b: 4 + seq.length * 2 + 2, k: A.star }];
-  const dur = keys.at(-1).b * B, n = Math.round(dur * FPS), P = new Float32Array(n * NJ * 3), X = new Float32Array(n), Y = new Float32Array(n);
-  const full = k => ({ aR: [12, 8, 0], aL: [12, 8, 0], lR: [6, 2, 0, 0], lL: [6, 2, 0, 0], lean: 0, yaw: 0, x: 0, ...k });
-  let c = 0;
-  for (let i = 0; i < n; i++) {
-    const b = i / FPS / B; while (c < keys.length - 2 && keys[c + 1].b <= b) c++;
-    const a = full(keys[c].k), z = full(keys[c + 1].k), d = Math.min(1.5, keys[c + 1].b - keys[c].b);
-    let u = Math.min(1, Math.max(0, (b - (keys[c + 1].b - d)) / d)); u = u * u * (3 - 2 * u);
-    const L = (q, w) => Array.isArray(q) ? Array.from({ length: Math.max(q.length, w.length) }, (_, r) => (q[r] || 0) * (1 - u) + (w[r] || 0) * u) : q * (1 - u) + w * u;
-    const k = {}; for (const q in a) k[q] = L(a[q], z[q]);
-    const bounce = 9 * (0.5 + 0.5 * Math.cos(b * Math.PI * 2)); // rebote de rodillas al ritmo
-    for (const S of ['lR', 'lL']) { k[S][0] += bounce; k[S][1] -= bounce * 0.8; }
-    P.set(poseFromAngles(k), i * NJ * 3); X[i] = k.x;
-  }
-  return { id: 'demo', name: 'Primeros pasos', n, P, X, Y, legs: true, duration: dur, audioStart: 0, theme: 'coral', audio: { kind: 'track', id: 'disco' }, demo: true,
-    moves: seq.map((s, i) => ({ t: (4 + i * 2) * B, gold: i === 15 || i === seq.length - 1 })) };
-}

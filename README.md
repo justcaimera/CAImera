@@ -2,7 +2,7 @@
 
 **[Jugar ahora](https://justcaimera.github.io/CAImera/)**
 
-Juego de baile para el navegador que usa la cámara web como mando. Grabas una coreografía, tu personaje 3D la aprende y quien juega la imita para ganar puntos y estrellas.
+Juego de baile, carreras y minijuegos para el navegador, de 1 a 4 jugadores, que usa la cámara web como mando. En Baile grabas una coreografía, tu personaje 3D la aprende y quien juega la imita para ganar puntos y estrellas.
 
 ## Jugar en local
 
@@ -24,6 +24,11 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 | `js/tracker.js` | Cámara y detección de pose |
 | `js/body.js` | Esqueleto común y cinemática |
 | `js/choreo.js` | Limpieza de la grabación, detección de pasos y puntuación |
+| `js/dances.js` | Bailes incluidos |
+| `js/race.js`, `js/party.js` | Carrera y Fiesta |
+| `js/motion.js` | Zancadas, saltos, agacharse e inclinarse |
+| `js/calib.js`, `js/hand.js` | Calibración y manejo con la mano |
+| `js/prizes.js`, `js/backup.js` | Premios y copia de seguridad |
 | `js/picto.js` | Figuras del siguiente paso |
 | `js/avatar.js` | Personajes 3D |
 | `js/stage.js`, `js/scenes.js` | Escenario, luces y fondos |
@@ -34,8 +39,8 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 ## Estado
 
 - [x] Baile, de 1 a 4 jugadores
-- [ ] Carrera
-- [ ] Fiesta
+- [x] Carrera, de 1 a 4 jugadores (en solitario, contra dos rivales)
+- [x] Fiesta, de 1 a 4 jugadores: Globos, Estatuas, Posturas, Comba y Esquiva
 
 ## Privacidad
 

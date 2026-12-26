@@ -1,7 +1,14 @@
 import { solve, legsVisible, armsVisible, assign, REST } from './body.js';
-import { FPS, buildTake, sliceTake, poseAt, rootAt, findMoves, scoreMove, rankOf, RANKS, demoChoreo } from './choreo.js';
+import { FPS, buildTake, sliceTake, poseAt, rootAt, findMoves, judge, rankOf, RANKS, LEVELS, comboOf, maxRaw } from './choreo.js';
+import { builtins } from './dances.js';
+import { hand } from './hand.js';
+import * as cal from './calib.js';
+import { exportFile, importFile } from './backup.js';
+import { raceMode } from './race.js';
+import { partyMode } from './party.js';
+import { PRIZES, KIND, STARS, starsOf, total, locked, earn } from './prizes.js';
 import { drawPicto } from './picto.js';
-import { TRACKS, Player, renderTrack, decode, toWav, unlock, audio, bass, beep } from './music.js';
+import { TRACKS, Player, renderTrack, decode, toWav, unlock, audio, bass, beep, sfx } from './music.js';
 import { ls, saveChoreo, deleteChoreo, allChoreos } from './store.js';
 import { YTPlayer, parseLink, prepare as ytPrepare } from './youtube.js';
 import * as trk from './tracker.js';
@@ -20,39 +27,47 @@ let chars = [...saved.filter(c => !c.preset), ...PRESETS.map(p => ({ ...p, ...sa
 const byId = id => chars.find(c => c.id === id) || chars[0];
 let players = (ls.get('players', null) || [chars[0].id]).slice(0, 4).map(id => byId(id).id), char = byId(players[0]);
 let screen = '', live = [], liveAt = 0, onFrame = null, lagS = .08; // retraso de cámara y análisis, en segundos
-const demo = demoChoreo(); demo.best = ls.get('demoBest', 0);
+const dances = builtins(), demo = dances[0];
+let levels = [0, 1, 2, 3].map(i => LEVELS[ls.get('levels', [])[i]] ? ls.get('levels', [])[i] : 'normal'), rule = ls.get('rule', 'duelo');
+const cfg = { lag: 0, lite: false, ...ls.get('cfg', {}) }, saveCfg = () => ls.set('cfg', cfg), lag = () => lagS + cfg.lag;
+stage.setLite(cfg.lite);
+// récords por baile y dificultad; los de versiones anteriores cuentan como «Normal»
+const bests = ls.get('bests', {}), bestOf = (c, k) => bests[c.id]?.[k] || (k === 'normal' && (c.id === 'demo' ? ls.get('demoBest', 0) : c.best)) || 0;
+const setBest = (c, k, v) => { (bests[c.id] ||= {})[k] = v; ls.set('bests', bests); };
+earn('b.demo', starsOf(ls.get('demoBest', 0)));
 stage.setCast([char]);
 
 // ---------- pantallas
 let G = null; // partida en curso
-const LAYOUT = { home: [.24, .02, 1], char: [.24, .02, 1.1], dance: [.24, .02, 1], who: [.24, .02, 1], bgs: [.24, .02, 1], setup: [.24, .02, 1], end: [.24, .02, 1], review: [.14, -.17, .68], game: [-.05, -.05, .9], prep: [0, 0, 1], rec: [0, 0, 1], busy: [0, 0, 1] };
+const LAYOUT = { home: [.24, .02, 1], char: [.24, .02, 1.1], dance: [.24, .02, 1], who: [.24, .02, 1], bgs: [.24, .02, 1], setup: [.24, .02, 1], end: [.24, .02, 1], review: [.14, -.17, .68], game: [-.05, -.05, .9], prizes: [.24, .02, 1], cfg: [.24, .02, 1], calib: [0, -.02, .85], prep: [0, 0, 1], rec: [0, 0, 1], busy: [0, 0, 1] };
 function show(n) {
+  if (n !== 'game' && stage.own) stage.world(null);
   screen = n; document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === n)); layout();
-  const where = { prep: 'prep', rec: 'rec', game: 'game' }[n]; pip.className = where || ''; pip.hidden = !where;
+  const where = { prep: 'prep', rec: 'rec', game: 'game', calib: 'game' }[n] || (hand.on && 'menu'); pip.className = where || ''; pip.hidden = !where;
   if (n === 'prep') $('slotPrep').append(pip); else if (pip.parentNode !== document.body) document.body.append(pip);
-  if (['home', 'dance', 'char', 'end', 'bgs', 'who'].includes(n)) { onFrame = null; trk.stopCam(); live = []; }
+  if (['home', 'dance', 'char', 'end', 'bgs', 'who', 'prizes', 'cfg'].includes(n)) { onFrame = null; if (!hand.on) { trk.stopCam(); live = []; } }
   if (!['game', 'end'].includes(n)) stage.setCast([char]);
   if (n === 'dance') { renderList(); }
-  if (n === 'home' || n === 'char' || n === 'dance' || n === 'setup') stage.theme('coral');
+  if (n === 'home' || n === 'char' || n === 'dance' || n === 'setup' || n === 'cfg' || n === 'prizes') stage.theme('coral');
 }
-function layout() { if (screen === 'game' && G?.ps.length > 1 && innerWidth > 760) return stage.frame(-.03, .015, .76); const [x, y, z] = LAYOUT[screen] || [0, 0, 1]; if (innerWidth <= 760) stage.frame(0, { home: .24, game: -.04, prep: 0, review: -.02 }[screen] ?? -.27, { home: .75, game: 1, review: .6 }[screen] ?? .62); else stage.frame(x, y, z); }
+function layout() { if (screen === 'game' && G?.ps.length > 1 && innerWidth > 760) return stage.frame(-.03, .015, .76); const [x, y, z] = LAYOUT[screen] || [0, 0, 1]; if (innerWidth <= 760) stage.frame(0, { home: 1.3, game: -.04, prep: 0, review: -.02 }[screen] ?? -.27, { home: .75, game: 1, review: .6 }[screen] ?? .62); else stage.frame(x, y, z); }
 addEventListener('resize', layout);
 document.addEventListener('click', e => { const g = e.target.closest?.('[data-go]'); if (g) show(g.dataset.go); });
 $('goDance').onclick = () => { unlock(); show('dance'); };
 $('goChar').onclick = () => { show('char'); charForm(); };
 // ---------- fondos
-stage.background(ls.get('bg', 'rayos'));
+stage.background(locked('bg', ls.get('bg', 'rayos')) ? 'rayos' : ls.get('bg', 'rayos'));
 let bgsFrom = 'home', thumbs = false;
 function openBgs(from) {
   bgsFrom = from; show('bgs'); if (thumbs) return; thumbs = true; const ids = Object.keys(SCENES);
-  $('bgList').replaceChildren(...ids.map(id => { const b = el('button', { type: 'button' }, el('i'), el('b', { textContent: SCENES[id][0] })); b.dataset.id = id; b.setAttribute('aria-pressed', id === stage.bgId); b.onclick = () => { stage.background(id); ls.set('bg', id); for (const x of $('bgList').children) x.setAttribute('aria-pressed', x === b); }; return b; }));
+  $('bgList').replaceChildren(...ids.map(id => { const need = locked('bg', id), b = el('button', { type: 'button', disabled: !!need }, el('i'), el('b', { textContent: SCENES[id][0] + (need ? ` (${need} ★)` : '') })); b.dataset.id = id; b.setAttribute('aria-pressed', id === stage.bgId); b.onclick = () => { stage.background(id); ls.set('bg', id); for (const x of $('bgList').children) x.setAttribute('aria-pressed', x === b); }; return b; }));
   const next = i => { if (i >= ids.length) return; requestAnimationFrame(() => { const c = stage.thumb(ids[i]); $('bgList').children[i].firstChild.replaceWith(c); setTimeout(next, 30, i + 1); }); }; next(0);
 }
 $('goBg').onclick = () => openBgs('home'); $('goBg2').onclick = () => openBgs('dance'); $('bgOk').onclick = () => show(bgsFrom);
 $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => { $('full').hidden = true; });
 
 // ---------- controles reutilizables
-function chips(box, items, value, cb) { box.replaceChildren(...items.map(([v, t]) => { const b = el('button', { type: 'button', textContent: t }); b.setAttribute('aria-pressed', v === value); b.onclick = () => { for (const x of box.children) x.setAttribute('aria-pressed', x === b); cb(v); }; return b; })); }
+function chips(box, items, value, cb) { box.replaceChildren(...items.map(([v, t, need]) => { const b = el('button', { type: 'button', textContent: need ? `${t} (${need} ★)` : t, disabled: !!need }); b.setAttribute('aria-pressed', v === value); b.onclick = () => { for (const x of box.children) x.setAttribute('aria-pressed', x === b); cb(v); }; return b; })); }
 function swatches(box, items, value, cb, label) { box.replaceChildren(...items.map(([v, c], i) => { const b = el('button', { type: 'button' }); b.style.background = c; b.setAttribute('aria-label', `${label} ${i + 1}`); b.setAttribute('aria-pressed', v === value); b.onclick = () => { for (const x of box.children) x.setAttribute('aria-pressed', x === b); cb(v); }; return b; })); }
 
 // ---------- personaje
@@ -72,7 +87,7 @@ function charForm() {
   const sl = el('div', { className: 'grid2' });
   for (const [k, t] of [['height', 'Altura'], ['build', 'Complexión'], ['shoulders', 'Hombros'], ['hips', 'Caderas']]) { const r = el('input', { type: 'range', min: 0, max: 1, step: .05, value: char[k], id: 'c-' + k }); r.oninput = () => setChar(k, +r.value); sl.append(el('label', {}, t, r)); }
   const colors = (k, t, list) => { const b = el('div', { className: 'sw' }); swatches(b, list.map(c => [c, c]), char[k], v => setChar(k, v), t); out.push(el('fieldset', {}, el('legend', { textContent: t }), b)); };
-  const opts = (k, t, o) => { const b = el('div', { className: 'chips' }); chips(b, Object.entries(o), char[k], v => setChar(k, v)); out.push(el('fieldset', {}, el('legend', { textContent: t }), b)); };
+  const opts = (k, t, o) => { const b = el('div', { className: 'chips' }); chips(b, Object.entries(o).map(([v, n]) => [v, n, locked(k, v)]), char[k], v => setChar(k, v)); out.push(el('fieldset', {}, el('legend', { textContent: t }), b)); };
   const age = el('div', { className: 'chips' }); chips(age, [[true, 'Infantil'], [false, 'Adulto']], !!char.kid, v => setChar('kid', v)); out.push(el('fieldset', {}, el('legend', { textContent: 'Edad' }), age));
   out.push(sl); colors('skin', 'Piel', OPTIONS.skin); opts('hair', 'Peinado', OPTIONS.hair); colors('hairColor', 'Color de pelo', OPTIONS.hairColor);
   opts('top', 'Parte de arriba', OPTIONS.top); colors('topColor', 'Color de arriba', OPTIONS.cloth); opts('bottom', 'Parte de abajo', OPTIONS.bottom); colors('bottomColor', 'Color de abajo', OPTIONS.cloth);
@@ -81,7 +96,7 @@ function charForm() {
 $('random').onclick = () => { Object.assign(char, randomChar(char.name)); saveChars(); stage.setCast([char]); charForm(); stage.burst(30); };
 
 // ---------- lista de coreografías
-let choreos = [];
+let choreos = [], listed = 0;
 // Versiones anteriores guardaban el vídeo subido entero: se sustituye por su sonido.
 async function purgeVideos() {
   for (const c of await allChoreos()) {
@@ -92,27 +107,36 @@ async function purgeVideos() {
 }
 const purged = purgeVideos().catch(() => {});
 async function renderList() {
-  await purged; choreos = [demo, ...await allChoreos()];
+  const my = ++listed; await purged; const own = await allChoreos(); if (my !== listed) return; choreos = [...own, ...dances];
   $('list').replaceChildren(...choreos.map(c => {
-    const pic = drawPicto(c, c.moves.find(m => m.gold) || c.moves[0] || { t: 1 }, { size: 184, card: THEMES[c.theme][0] });
+    const pic = drawPicto(c, c.moves.find(m => m.gold) || c.moves[0] || { t: 1 }, { size: 184, card: (THEMES[c.theme] || THEMES.coral)[0] }), voices = 1 + (c.parts?.length || 0);
     const go = el('button', { className: 'btn main', textContent: 'Jugar' }); go.onclick = () => openWho(c);
-    const row = el('div', { className: 'row' }, go);
-    if (!c.demo) { const d = el('button', { className: 'btn ghost', textContent: 'Borrar' }); d.onclick = async () => { if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = '¿Seguro?'; setTimeout(() => { delete d.dataset.sure; d.textContent = 'Borrar'; }, 2500); return; } await deleteChoreo(c.id); renderList(); }; row.append(d); }
-    return el('li', {}, pic, el('div', {}, el('h3', { textContent: c.name }), el('span', { textContent: `${mmss(c.duration)}, ${c.moves.length} pasos${c.best ? `. Récord: ${c.best}` : ''}` }), row));
+    const pr = el('button', { className: 'btn ghost', textContent: 'Practicar' }); pr.onclick = () => startPlay(c, true); const row = el('div', { className: 'row' }, go, pr);
+    if (!c.demo) {
+      if (voices < 4) { const q = el('button', { className: 'btn ghost', textContent: 'Añadir pareja' }); q.onclick = () => recordPart(c); row.append(q); }
+      const d = el('button', { className: 'btn ghost', textContent: 'Borrar' }); sure(d, async () => { await deleteChoreo(c.id); renderList(); }); row.append(d);
+    }
+    const best = Object.keys(LEVELS).filter(k => bestOf(c, k)).map(k => `${LEVELS[k].name} ${bestOf(c, k)}`).join(', ');
+    return el('li', {}, pic, el('div', {}, el('h3', { textContent: c.name }), el('span', { textContent: [c.level, mmss(c.duration), `${c.moves.length} pasos`, voices > 1 && `${voices} coreografías a la vez`].filter(Boolean).join(', ') + (best ? `. Récord: ${best}` : '') }), row));
   }));
 }
+/** Botón que pide una segunda pulsación antes de hacer algo que no se puede deshacer. */
+function sure(b, fn) { const t = b.textContent; b.onclick = () => { if (b.textContent !== '¿Seguro?') { b.textContent = '¿Seguro?'; setTimeout(() => { b.textContent = t; }, 2500); return; } b.textContent = t; fn(); }; }
 
 // ---------- quién baila
 let whoFor = null, slot = 0;
 function openWho(c) { $('whoMsg').textContent = ''; whoFor = c; slot = 0; show('who'); whoUI(); }
 function whoUI() {
-  chips($('whoN'), [1, 2, 3, 4].map(n => [n, n === 1 ? '1 jugador' : `${n}`]), players.length, n => { while (players.length < n) players.push((chars.find(c => !players.includes(c.id)) || chars[0]).id); players.length = n; slot = Math.min(slot, n - 1); whoUI(); });
-  ls.set('players', players); char = byId(players[0]); stage.setCast(players.map(byId)); stage.frame(...(innerWidth <= 760 ? [0, -.27, .62] : [.24, .02, 1]));
-  $('whoSlots').hidden = players.length < 2; $('whoHint').textContent = players.length < 2 ? 'Elige con quién bailas.' : `Poneos en este orden, de izquierda a derecha de la pantalla. Elige el personaje del jugador ${slot + 1}.`;
-  $('whoSlots').replaceChildren(...players.map((id, i) => { const c = byId(id), b = el('button', { type: 'button' }, portrait(c), el('b', { textContent: 'J' + (i + 1) }), el('span', { textContent: c.name })); b.style.setProperty('--j', PCOL[i]); b.setAttribute('aria-pressed', i === slot); b.onclick = () => { slot = i; whoUI(); }; return b; }));
+  const n = players.length, voices = 1 + (whoFor.parts?.length || 0);
+  chips($('whoN'), [1, 2, 3, 4].map(q => [q, q === 1 ? '1 jugador' : `${q}`]), n, q => { while (players.length < q) players.push((chars.find(c => !players.includes(c.id)) || chars[0]).id); players.length = q; slot = Math.min(slot, q - 1); whoUI(); });
+  ls.set('players', players); char = byId(players[0]); stage.setCast(players.map(byId)); stage.frame(...(innerWidth <= 760 ? [0, -.27, .62] : [.24, .02, [1, 1, .72, .52][n - 1]]));
+  $('whoRule').hidden = n < 2 || !!whoFor.mode; chips($('whoRuleC'), [['duelo', 'Cada uno por su cuenta'], ['equipo', 'En equipo']], rule, v => { rule = v; ls.set('rule', v); });
+  $('whoLvT').textContent = n < 2 ? 'Dificultad' : `Dificultad del jugador ${slot + 1}`; chips($('whoLv'), Object.entries(LEVELS).map(([k, l]) => [k, l.name]), levels[slot], v => { levels[slot] = v; ls.set('levels', levels); whoUI(); });
+  $('whoSlots').hidden = n < 2; $('whoHint').textContent = (n < 2 ? 'Elige tu personaje.' : `Poneos en este orden, de izquierda a derecha de la pantalla. Elige el personaje del jugador ${slot + 1}.`) + (voices > 1 && n > 1 ? ' Cada uno tiene sus propios pasos: sigue la fila de tu color.' : '');
+  $('whoSlots').replaceChildren(...players.map((id, i) => { const c = byId(id), b = el('button', { type: 'button' }, portrait(c), el('b', { textContent: 'J' + (i + 1) }), el('span', { textContent: c.name }), el('span', { textContent: LEVELS[levels[i]].name })); b.style.setProperty('--j', PCOL[i]); b.setAttribute('aria-pressed', i === slot); b.onclick = () => { slot = i; whoUI(); }; return b; }));
   gallery($('whoPick'), players[slot], c => { players[slot] = c.id; if (slot < players.length - 1) slot++; whoUI(); });
 }
-$('whoGo').onclick = () => startPlay(whoFor);
+$('whoGo').onclick = () => startPlay(whoFor); $('whoBack').onclick = () => show(whoFor.mode ? 'home' : 'dance');
 
 // ---------- cámara y vista previa
 const BONES = [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28]];
@@ -134,7 +158,7 @@ function prep(title, resume, n = 1) {
     prepEnd = ok => { prepEnd = null; onFrame = null; ls.set('resume', null); done(ok); };
     $('prepCam').onclick = async () => {
       unlock(); ls.set('resume', { ...resume, at: Date.now() }); // al dar permiso, la página puede recargarse
-      try { await trk.startCam(); $('prepCam').hidden = true; if (!trk.ready() && !failed) msg('Preparando el detector…'); }
+      try { await trk.startCam(cfg.lite); $('prepCam').hidden = true; if (!trk.ready() && !failed) msg('Preparando el detector…'); }
       catch (e) { msg(e.name === 'NotFoundError' ? 'No encuentro ninguna cámara conectada.' : e.name === 'NotReadableError' ? 'Otra aplicación está usando la cámara. Ciérrala y prueba de nuevo.' : 'No hay permiso para usar la cámara. Actívalo en el navegador; en la app móvil no está disponible, abre el juego en un navegador de ordenador.'); }
     };
     $('prepSkip').onclick = () => prepEnd?.(true); $('prepBack').onclick = () => prepEnd?.(false);
@@ -175,11 +199,21 @@ $('recGo').onclick = async () => {
     aud = { kind: 'yt', ...v };
   } else if (setup.music !== 'none') { aud = { kind: 'track', id: setup.music }; buffer = await renderTrack(setup.music, secs); }
   if (!await prep('Colócate para grabar', { to: 'setup' })) return show('setup');
-  show('rec'); samples = []; recPlayer = play(aud, buffer, { lead: 4, ticks: true });
-  onFrame = fs => { const t = recPlayer.time() - lagS; if (t >= -.2 && t <= secs) samples.push({ t, f: fs[0] || null }); };
-  const stop = async () => { if (screen !== 'rec') return; const t = Math.min(secs, recPlayer.time()); recPlayer.stop(); onFrame = null; if (t < 3) { setupUI(); show('setup'); $('setupMsg').textContent = 'La grabación debe durar al menos 3 segundos.'; return; } beep(0, 1200); finishTake(samples, t, aud, buffer); };
-  $('recStop').onclick = stop; recTick = () => { const t = recPlayer.time(); if (recPlayer.error) { const m = recPlayer.error.message; recPlayer.stop(); onFrame = null; setupUI(); show('setup'); $('setupMsg').textContent = m; return; } $('recWait').textContent = waitText(recPlayer); $('recLive').textContent = t < 0 ? 'Prepárate' : 'Grabando'; $('recTime').textContent = t < -4.2 ? '' : t < 0 ? String(Math.ceil(-t)) : mmss(t); $('recFill').style.transform = `scaleX(${Math.max(0, Math.min(1, t / secs))})`; if (t >= secs || recPlayer.ended) stop(); };
+  record({ aud, buffer, secs, start: 0, fail: m => { setupUI(); show('setup'); $('setupMsg').textContent = m; } });
 };
+function record({ aud, buffer, secs, start, fail, partner = null }) {
+  show('rec'); samples = []; recPlayer = play(aud, buffer, { start, lead: 4, ticks: true });
+  onFrame = fs => { const t = recPlayer.time() - lag(); if (t >= -.2 && t <= secs) samples.push({ t, f: fs[0] || null }); };
+  const stop = async () => { if (screen !== 'rec') return; const t = Math.min(secs, recPlayer.time()); recPlayer.stop(); onFrame = null; if (t < 3) return fail('La grabación debe durar al menos 3 segundos.'); beep(0, 1200); finishTake(samples, t, aud, buffer, partner); };
+  $('recStop').onclick = stop; recTick = () => { const t = recPlayer.time(); if (recPlayer.error) { recPlayer.stop(); onFrame = null; return fail(recPlayer.error.message); } $('recWait').textContent = waitText(recPlayer); $('recLive').textContent = t < 0 ? 'Prepárate' : 'Grabando'; $('recTime').textContent = t < -4.2 ? '' : t < 0 ? String(Math.ceil(-t)) : mmss(t); $('recFill').style.transform = `scaleX(${Math.max(0, Math.min(1, t / secs))})`; if (t >= secs || recPlayer.ended) stop(); };
+}
+const listMsg = m => { show('dance'); $('listMsg').textContent = m; };
+/** Graba otra coreografía sobre la misma música, para que la baile la pareja. */
+async function recordPart(c) {
+  unlock(); $('listMsg').textContent = ''; if (c.audio.kind === 'yt') try { await ytPrepare(c.audio.id); } catch (e) { return listMsg(e.message); }
+  const buffer = await Promise.resolve(bufferFor(c)).catch(() => null); if (!await prep(`Colócate para grabar la pareja de «${c.name}»`, { to: 'dance' })) return show('dance');
+  record({ aud: c.audio, buffer, secs: c.duration, start: c.audioStart, partner: c, fail: listMsg });
+}
 let recTick = null;
 
 $('vidGo').onclick = () => $('vid').click();
@@ -198,27 +232,27 @@ $('vid').onchange = async () => {
   const d = Math.min(max, v.currentTime); v.pause(); $('busyStop').hidden = true; URL.revokeObjectURL(v.src); if (d < 3) return fail('El vídeo debe durar al menos 3 segundos.'); finishTake(S, d, aud, buffer);
 };
 
-async function finishTake(S, dur, aud, buffer) {
-  show('busy'); $('busyTitle').textContent = 'Creando la coreografía'; $('busyBar').removeAttribute('value'); trk.stopCam(); await new Promise(r => setTimeout(r, 60));
+async function finishTake(S, dur, aud, buffer, partner = null) {
+  show('busy'); $('busyTitle').textContent = 'Creando la coreografía'; $('busyBar').removeAttribute('value'); if (!hand.on) trk.stopCam(); await new Promise(r => setTimeout(r, 60));
   const k = buildTake(S, dur);
-  if (!k) { setupUI(); show('setup'); $('setupMsg').textContent = 'No he podido ver a nadie bailando. Prueba con más luz y todo el cuerpo a la vista.'; return; }
-  take = { k, aud, buffer, dur, dens: 1, t0: 0, t1: dur, theme: Object.keys(THEMES)[Math.floor(Math.random() * 6)] }; openReview();
+  if (!k) { const m = 'No he podido ver a nadie bailando. Prueba con más luz y todo el cuerpo a la vista.'; if (partner) return listMsg(m); setupUI(); show('setup'); $('setupMsg').textContent = m; return; }
+  take = { k, aud, buffer, dur, dens: 1, t0: 0, t1: dur, partner, base: partner?.audioStart || 0, theme: partner?.theme || Object.keys(THEMES)[Math.floor(Math.random() * 6)] }; openReview();
 }
 
 // ---------- repaso
 let draft = null, rv = null;
 function openReview() {
-  show('review'); $('rvName').value = 'Mi coreografía'; stage.theme(take.theme);
+  show('review'); $('rvName').value = take.partner ? take.partner.name : 'Mi coreografía'; for (const q of document.querySelectorAll('.solo')) q.hidden = !!take.partner; stage.theme(take.theme);
   $('rvMsg').textContent = !take.k.legs ? 'No se veían las piernas: solo contarán los brazos y el torso.' : take.k.quality < .7 ? 'Se te perdió de vista en algunos momentos. Con más luz saldrá mejor.' : '';
   for (const i of ['t0', 't1']) { $(i).max = take.dur; $(i).value = take[i]; }
   swatches($('rvTheme'), Object.entries(THEMES).map(([k, c]) => [k, c[0]]), take.theme, v => { take.theme = draft.theme = v; stage.theme(v); }, 'Color');
   chips($('rvDens'), [[0, 'Pocos'], [1, 'Normal'], [2, 'Muchos']], take.dens, v => { take.dens = v; remake(); }); remake();
 }
 function remake() {
-  const k = sliceTake(take.k, take.t0, take.t1); draft = { ...k, moves: findMoves(k, take.dens), duration: k.n / FPS, audioStart: take.t0, audio: take.aud, theme: take.theme };
+  const k = sliceTake(take.k, take.t0, take.t1); draft = { ...k, moves: findMoves(k, take.dens), duration: k.n / FPS, audioStart: take.base + take.t0, audio: take.aud, theme: take.theme };
   $('o0').textContent = take.t0.toFixed(1) + ' s'; $('o1').textContent = take.t1.toFixed(1) + ' s'; movesUI(); rvPlay();
 }
-function rvPlay(at = 0) { rv?.stop(); rv = play(take.aud, take.buffer, { start: take.t0, at }); }
+function rvPlay(at = 0) { rv?.stop(); rv = play(take.aud, take.buffer, { start: take.base + take.t0, at }); }
 function movesUI() {
   $('rvCount').textContent = `${draft.moves.length} pasos`;
   $('rvMoves').replaceChildren(...draft.moves.map(m => {
@@ -230,104 +264,219 @@ function movesUI() {
 }
 for (const i of ['t0', 't1']) { $(i).oninput = () => { take[i] = +$(i).value; if (take.t1 - take.t0 < 3) { if (i === 't0') take.t0 = Math.max(0, take.t1 - 3); else take.t1 = Math.min(take.dur, take.t0 + 3); if (take.t1 - take.t0 < 3) { take.t0 = Math.max(0, take.t1 - 3); } } $('o0').textContent = take.t0.toFixed(1) + ' s'; $('o1').textContent = take.t1.toFixed(1) + ' s'; }; $(i).onchange = () => { $('t0').value = take.t0; $('t1').value = take.t1; remake(); }; }
 $('rvAdd').onclick = () => { const t = Math.min(draft.duration - .1, Math.max(.3, rv.time())); if (draft.moves.some(m => Math.abs(m.t - t) < .35)) { $('rvMsg').textContent = 'Ya hay un paso en ese momento.'; return; } draft.moves.push({ t, gold: false }); draft.moves.sort((a, b) => a.t - b.t); movesUI(); };
-$('rvDrop').onclick = () => { const b = $('rvDrop'); if (b.textContent !== '¿Seguro?') { b.textContent = '¿Seguro?'; setTimeout(() => { b.textContent = 'Descartar'; }, 2500); return; } b.textContent = 'Descartar'; rv.stop(); take = draft = null; show('dance'); };
+sure($('rvDrop'), () => { rv.stop(); take = draft = null; show('dance'); });
 $('rvSave').onclick = async () => {
   if (!draft.moves.length) { $('rvMsg').textContent = 'Añade al menos un paso antes de guardar.'; return; }
-  const c = { ...draft, id: 'c' + Date.now(), created: Date.now(), name: $('rvName').value.trim() || 'Mi coreografía', best: 0 }; rv.stop(); $('memo').hidden = await saveChoreo(c); take = draft = null; show('dance');
+  const c = { ...draft, id: 'c' + Date.now(), created: Date.now(), name: $('rvName').value.trim() || 'Mi coreografía', best: 0 }; rv.stop();
+  if (take.partner) { const p = take.partner, { n, P, X, Y, legs, moves } = draft; p.parts = [...(p.parts || []), { n, P, X, Y, legs, moves }]; $('memo').hidden = await saveChoreo(p); take = draft = null; return show('dance'); }
+  $('memo').hidden = await saveChoreo(c); take = draft = null; show('dance');
 };
 
 // ---------- jugar
-const bufferFor = c => c.audio.kind === 'track' ? renderTrack(c.audio.id, c.audioStart + c.duration + 1) : c.audio.kind === 'blob' ? decode(c.audio.blob) : null;
-async function startPlay(c) {
-  unlock(); if (c.audio.kind === 'yt') { $('whoGo').disabled = $('eAgain').disabled = true; try { await ytPrepare(c.audio.id); } catch (e) { openWho(c); $('whoMsg').textContent = e.message; return; } finally { $('whoGo').disabled = $('eAgain').disabled = false; } }
-  const wait = Promise.resolve(bufferFor(c)).catch(() => null);
-  if (!await prep(c.name, { to: 'play', id: c.id }, players.length)) return show('dance');
-  begin(c, await wait);
+const topOf = (id, v) => { if (v !== undefined) { (bests[id] ||= {}).top = v; ls.set('bests', bests); } return bests[id]?.top || 0; };
+const toolbox = { $, el, stage, players: () => players.map(byId), chars: () => chars, levels: () => levels, lag: () => lag(), match: (...a) => newMatch(...a), results: q => results(q), feed: (...a) => feed(...a), setScore: (...a) => setScore(...a), nameOf: p => nameOf(p), record: topOf };
+const MODES = { race: raceMode(toolbox), party: partyMode(toolbox) }; // Carrera y Fiesta
+$('goRace').onclick = () => { unlock(); openWho(MODES.race.what); }; $('goParty').onclick = () => { unlock(); openWho(MODES.party.what); };
+const bufferFor = c => c.audio.kind === 'track' ? renderTrack(TRACKS[c.audio.id] ? c.audio.id : 'disco', c.audioStart + c.duration + 1) : c.audio.kind === 'blob' ? decode(c.audio.blob) : null;
+async function startPlay(c, prac = null) {
+  unlock(); $('listMsg').textContent = '';
+  if (c.audio?.kind === 'yt' && !prac) { $('whoGo').disabled = $('eAgain').disabled = true; try { await ytPrepare(c.audio.id); } catch (e) { openWho(c); $('whoMsg').textContent = e.message; return; } finally { $('whoGo').disabled = $('eAgain').disabled = false; } }
+  const wait = Promise.resolve(c.mode ? MODES[c.mode].warm() : bufferFor(c)).catch(() => null);
+  if (!await prep(prac ? `Practicar «${c.name}»` : c.name, { to: 'play', id: c.id }, prac ? 1 : players.length)) return show(c.mode ? 'home' : 'dance');
+  begin(c, await wait, prac);
 }
-function begin(c, buffer) {
-  const cast = players.map(byId), n = cast.length, anchors = live.length >= n ? assign(live, live.slice(0, n).map(f => f.hx)).map(f => f.hx) : cast.map((_, i) => (i + .5) / n * 1.78);
-  G?.player.stop(); show('game'); stage.theme(c.theme); stage.setCast(cast); $('paused').hidden = true; $('gName').textContent = n === 1 && char.name ? `${char.name}, baila «${c.name}»` : c.name; $('feed').replaceChildren();
-  G = { c, buffer, player: play(c.audio, buffer, { start: c.audioStart, lead: 4, ticks: true }), i: 0, max: c.moves.reduce((s, m) => s + (m.gold ? 2 : 1), 0) || 1, anchors,
-    ps: cast.map(ch => ({ ch, hist: [], score: 0, tally: {}, last: null, lastAt: 0 })), pics: c.moves.map(m => drawPicto(c, m, { size: 260 })) };
-  if (n > 1 && innerWidth > 760) stage.frame(-.03, .015, .76); // hueco para los marcadores
-  $('gScore').hidden = $('gStars').hidden = n > 1; $('multi').hidden = n < 2; $('multi').style.setProperty('--n', n);
-  $('multi').replaceChildren(...G.ps.map((p, i) => { p.sc = el('strong', { textContent: '0' }); p.st = el('div', { className: 'stars' }); p.fd = el('div', { className: 'fd' }); const d = el('div', { className: 'pl' }, portrait(p.ch), el('div', {}, el('b', { textContent: p.ch.name || 'J' + (i + 1) }), p.sc, p.st), p.fd); d.style.setProperty('--j', PCOL[i]); return d; }));
+/** Marcadores y datos de cada jugador, comunes a todos los juegos. */
+function newMatch(cast, extra) {
+  const n = cast.length, hum = extra.hum || cast.map((_, i) => i), H = hum.length, anchors = live.length >= H ? assign(live, live.slice(0, H).map(f => f.hx)).map(f => f.hx) : hum.map((_, i) => (i + .5) / H * 1.78);
+  G?.player.stop(); if (stage.own) stage.world(null); $('game').dataset.kind = extra.kind; $('paused').hidden = true; $('feed').replaceChildren(); $('gWait').textContent = $('count').textContent = '';
+  G = { anchors, ps: cast.map((ch, i) => ({ ch, lv: levels[Math.max(0, hum.indexOf(i))], hist: [], raw: 0, score: 0, combo: 0, top: 0, tally: {}, tips: {}, last: null, lastAt: 0 })), slow: 1 / 60, ...extra };
+  show('game'); stage.setCast(cast); if (n > 1 && innerWidth > 760) stage.frame(-.03, .015, .76); // hueco para los marcadores
+  $('gScore').hidden = $('gStars').hidden = n > 1 || !!extra.prac; $('multi').hidden = n < 2; $('multi').style.setProperty('--n', n); $('prac').hidden = !extra.prac;
+  $('multi').replaceChildren(...G.ps.map((p, i) => { p.sc = el('strong', { textContent: '0' }); p.st = el('div', { className: 'stars' }); p.fd = el('div', { className: 'fd' }); const d = el('div', { className: 'pl' }, portrait(p.ch), el('div', {}, el('b', { textContent: nameOf(p) }), p.sc, p.st), p.fd); d.style.setProperty('--j', PCOL[i]); return d; }));
   G.ps.forEach(p => setScore(p, 0));
   onFrame = people => {
-    const now = performance.now(), t = G.player.time(), who = assign(people, G.anchors); live = who;
+    const now = performance.now(), t = G.player.time() - lag() * (G.player.rate || 1), who = assign(people, G.anchors); live = who;
     who.forEach((f, i) => {
-      if (!f) return; const p = G.ps[i], k = Math.exp(-(now - p.lastAt) / 32); G.anchors[i] += (f.hx - G.anchors[i]) * .25; // suavizado leve, según el tiempo entre fotogramas
+      if (!f) return; const p = G.ps[hum[i]], k = Math.exp(-(now - p.lastAt) / 32); G.anchors[i] += (f.hx - G.anchors[i]) * .25; // suavizado leve, según el tiempo entre fotogramas
       if (p.last) for (let q = 0; q < f.p.length; q++) f.p[q] = p.last[q] * k + f.p[q] * (1 - k);
-      p.last = f.p; p.lastAt = now; p.hist.push({ t: t - lagS, p: f.p, v: f.v }); while (p.hist.length && p.hist[0].t < t - 2.5) p.hist.shift();
+      p.last = f.p; p.lastAt = now; p.hist.push({ t, p: f.p, v: f.v }); while (p.hist.length && p.hist[0].t < t - 2.5) p.hist.shift(); G.person?.(p, f, now / 1000);
     });
   };
+  return G;
 }
-const STAR = [.2, .38, .56, .72, .86], starsOf = s => STAR.filter(x => s / 10000 >= x).length;
-const starRow = (box, n, delay) => box.replaceChildren(...STAR.map((_, i) => { const s = el('i', { className: i < n ? 'on' : '' }); if (delay) s.style.animationDelay = i * .15 + 's'; return s; }));
+const nameOf = p => p.ch.name || 'J' + (G.ps.indexOf(p) + 1);
+function begin(c, buffer, prac = null) {
+  if (c.mode) return MODES[c.mode].start();
+  const cast = (prac ? players.slice(0, 1) : players).map(byId), all = [c, ...(c.parts || [])];
+  const tracks = all.slice(0, cast.length).map(k => ({ k, i: 0, max: maxRaw(k.moves), ps: [], pics: k.moves.map(m => drawPicto(c === k ? c : { ...k }, m, { size: 260 })) }));
+  stage.theme(c.theme); newMatch(cast, { kind: 'dance', c, buffer, tracks, prac, sync: 0, tick: danceTick, again: () => begin(c, buffer, prac), player: prac ? { stop() {} } : play(c.audio, buffer, { start: c.audioStart, lead: 4, ticks: true }) });
+  G.ps.forEach((p, i) => { p.tr = tracks[i % tracks.length]; p.tr.ps.push(p); p.col = PCOL[i]; });
+  $('strip').dataset.rows = tracks.length; $('gName').textContent = prac ? `Práctica: ${c.name}` : cast.length === 1 && char.name ? `${char.name}, baila «${c.name}»` : c.name;
+  if (tracks.length > 1 && innerWidth > 760) stage.frame(-.1, -.03, .7); // sitio para dos filas de pasos
+  if (prac) pracInit(Array.isArray(prac) ? prac : null);
+}
+const starRow = (box, n, delay) => box.replaceChildren(...Array.from({ length: STARS }, (_, i) => { const s = el('i', { className: i < n ? 'on' : '' }); if (delay) s.style.animationDelay = i * .15 + 's'; return s; }));
 function setScore(p, s) { p.score = s; const one = G.ps.length === 1; (one ? $('gScore') : p.sc).textContent = Math.round(s); starRow(one ? $('gStars') : p.st, starsOf(s)); }
-function gameTick() {
-  const t = G.player.time(), c = G.c; if (G.player.error) { const m = G.player.error.message; G.player.stop(); openWho(c); $('whoMsg').textContent = m; return; }
-  $('gWait').textContent = waitText(G.player); $('count').textContent = t < 0 && t > -3 ? Math.ceil(-t) : '';
-  while (G.i < c.moves.length && t > c.moves[G.i].t + .6) {
-    const m = c.moves[G.i], from = G.i ? c.moves[G.i - 1].t : 0; G.i++; let party = 0;
-    for (const p of G.ps) {
-      const r = rankOf(scoreMove(c, m.t, from, p.hist)); p.tally[r.key] = (p.tally[r.key] || 0) + 1; setScore(p, p.score + r.pts * (m.gold ? 2 : 1) * 10000 / G.max);
-      const gold = m.gold && r.pts >= .8; (G.ps.length > 1 ? p.fd : $('feed')).replaceChildren(el('span', { className: gold ? 'gold' : r.key, textContent: gold ? '¡DORADO!' : r.name })); if (r.pts === 1 || gold) party = Math.max(party, gold ? 120 : 35);
-    }
-    if (party) stage.burst(party);
-  }
-  $('gFill').style.transform = `scaleX(${Math.max(0, Math.min(1, t / c.duration))})`; drawStrip(t); if ((t > c.duration + .8 && G.i >= c.moves.length) || G.player.ended) finish();
+const feed = (p, ...k) => (G.ps.length > 1 && p ? p.fd : $('feed')).replaceChildren(...k);
+/** Puntúa un paso para un jugador y enseña el resultado. Devuelve la fiesta que merece. */
+function score(p, tr, m, from) {
+  const j = judge(tr.k, m.t, from, p.hist, LEVELS[p.lv]), r = rankOf(j.s), gold = m.gold && r.pts >= .8; p.tally[r.key] = (p.tally[r.key] || 0) + 1; p.pts = r.pts;
+  if (r.pts >= .55) p.combo++; else if (r.pts === 0) p.combo = 0; p.top = Math.max(p.top, p.combo); const x = comboOf(p.combo);
+  p.raw += r.pts * (m.gold ? 2 : 1) * x; if (!G.prac) setScore(p, p.raw / tr.max * 10000);
+  if (r.pts < .55 && j.tip) { const q = p.tips[j.tip.group] ||= { n: 0, ...j.tip }; q.n++; (p.weak ||= []).push(tr.i - 1); }
+  feed(p, el('span', { className: gold ? 'gold' : r.key, textContent: gold ? '¡DORADO!' : r.name }), r.pts < .8 && j.tip ? el('em', { textContent: j.tip.text }) : p.combo >= 4 ? el('em', { className: 'cb', textContent: `${p.combo} seguidos${G.prac ? '' : ` ×${String(x).replace('.', ',')}`}` }) : '');
+  if (gold) sfx.gold(); else if (r.pts >= .55) sfx.hit(p.combo, 1 / G.ps.length); else if (r.pts === 0) sfx.miss();
+  return gold ? 120 : r.pts === 1 ? 35 : 0;
 }
+function danceTick(t) {
+  const c = G.c; if (G.player.error) { const m = G.player.error.message; G.player.stop(); openWho(c); $('whoMsg').textContent = m; return; }
+  $('gWait').textContent = waitText(G.player); $('count').textContent = t < 0 && t > -3 && !G.prac ? Math.ceil(-t) : '';
+  for (const tr of G.tracks) {
+    const wait = Math.max(...tr.ps.map(p => LEVELS[p.lv].late)) + .15;
+    while (tr.i < tr.k.moves.length && t > tr.k.moves[tr.i].t + wait && (!G.prac || tr.i <= G.prac.to)) {
+      const m = tr.k.moves[tr.i], from = tr.i ? tr.k.moves[tr.i - 1].t : 0; tr.i++; const party = Math.max(...tr.ps.map(p => score(p, tr, m, from))); if (party) stage.burst(party);
+      if (G.ps.length > 1 && tr === G.tracks[0] && G.ps.every(p => p.pts >= .55)) { G.sync++; if (rule === 'equipo') $('feed').replaceChildren(el('span', { className: 'perfect small', textContent: '¡TODOS A UNA!' })); }
+      if (G.prac) { G.prac.res.push(tr.ps[0].pts); if (tr.i > G.prac.to) G.prac.end = t + .5; }
+    }
+  }
+  if (G.ps.length > 1 && rule === 'equipo') $('gName').textContent = `${c.name}. Equipo: ${teamScore()}`;
+  $('gFill').style.transform = `scaleX(${Math.max(0, Math.min(1, t / c.duration))})`; drawStrip(t);
+  if (G.prac) { if (G.prac.end && t > G.prac.end) pracNext(); return; }
+  if ((t > c.duration + .8 && G.tracks.every(tr => tr.i >= tr.k.moves.length)) || G.player.ended) finish();
+}
+// en equipo cuentan los puntos de todos y, una décima parte, los pasos que salen bien a la vez
+const teamScore = () => Math.round(G.ps.reduce((s, p) => s + p.score, 0) / G.ps.length * (.9 + .1 * G.sync / Math.max(1, G.tracks[0].i)));
+
+// ---------- práctica: tramos cortos y lentos que se repiten hasta que salen
+function pracInit(only) {
+  const n = G.c.moves.length, set = new Set(only ? only.map(i => Math.floor(i / 4)) : []), parts = []; for (let a = 0; a < n; a += 4) if (!only || set.has(a / 4)) parts.push([a, Math.min(n - 1, a + 3)]);
+  G.prac = { parts, at: 0, rate: .5, res: [], tries: 0 }; pracUI(); pracPlay(2.5);
+}
+function pracUI() { chips($('pRate'), [[.5, 'Lento'], [.75, 'Medio'], [1, 'Normal']], G.prac.rate, v => { G.prac.rate = v; G.prac.tries = 0; pracPlay(1); }); }
+function pracPlay(lead) {
+  const q = G.prac, [a, b] = q.parts[q.at], tr = G.tracks[0], mv = tr.k.moves; q.to = b; q.end = 0; q.res = []; tr.i = a; G.ps[0].hist = []; G.player.stop();
+  G.player = new Player(G.buffer, { start: G.c.audioStart, at: Math.max(0, mv[a].t - 1.7), lead, rate: q.rate });
+  $('pInfo').textContent = `Tramo ${q.at + 1} de ${q.parts.length}. ${q.tries ? 'Otra vez: repite hasta que salgan todos.' : 'Copia estos pasos con calma.'}`; $('pPrev').disabled = !q.at;
+}
+function pracNext() {
+  const q = G.prac, ok = q.res.length && q.res.every(x => x >= .55); if (!ok) { q.tries++; return pracPlay(.6); }
+  sfx.gold(); stage.burst(60); q.tries = 0; feed(null, el('span', { className: 'perfect', textContent: '¡DOMINADO!' })); if (q.at + 1 < q.parts.length) { q.at++; return pracPlay(1.6); }
+  G.player.stop(); sfx.prize(); openWho(G.c); $('whoMsg').textContent = '¡Tramos dominados! Prueba ahora el baile entero.';
+}
+const pracGo = d => { const q = G?.prac; if (!q) return; const n = q.at + d; if (n >= q.parts.length) { G.player.stop(); return show('dance'); } q.at = Math.max(0, n); q.tries = 0; pracPlay(1); };
+$('pPrev').onclick = () => pracGo(-1); $('pNext').onclick = () => pracGo(1);
+
 const strip = $('strip'), sg = strip.getContext('2d');
 function drawStrip(t) {
-  const d = Math.min(2, devicePixelRatio), W = strip.clientWidth, H = strip.clientHeight; if (strip.width !== Math.round(W * d) || strip.height !== Math.round(H * d)) { strip.width = Math.round(W * d); strip.height = Math.round(H * d); }
-  sg.setTransform(d, 0, 0, d, 0, 0); sg.clearRect(0, 0, W, H);
-  // el siguiente paso avanza hasta la marca amarilla: al llegar, hay que hacerlo
-  const s = H * .8, x0 = H * .52, v = H * .95, y = H * .5; sg.fillStyle = '#2b0b1e99'; sg.beginPath(); sg.roundRect(0, H * .06, W + 60, H * .88, H * .2); sg.fill();
-  sg.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--tema2'); sg.strokeStyle = '#ffd23f'; sg.lineWidth = 5; sg.beginPath(); sg.roundRect(x0 - H * .43, H * .07, H * .86, H * .86, H * .17); sg.fill(); sg.stroke();
-  const next = G.c.moves.findIndex(m => m.t > t - .05);
-  for (let i = G.c.moves.length - 1; i >= 0; i--) {
-    const dt = G.c.moves[i].t - t; if (dt < -.35 || (dt * v > W && i !== next)) continue; const out = Math.max(0, -dt / .35), k = s * (i === next ? 1 : .8) * (1 + out * .4);
-    sg.globalAlpha = 1 - out; const at = i === next ? Math.min(x0 + dt * v, Math.max(x0, W - k / 2)) : x0 + dt * v; // el siguiente paso siempre se ve entero
-    sg.drawImage(G.pics[i], Math.max(x0, at) - k / 2, y - k / 2, k, k);
-  }
-  sg.globalAlpha = 1;
+  const d = Math.min(2, devicePixelRatio), W = strip.clientWidth, rows = G.tracks.length, H = strip.clientHeight / rows; if (strip.width !== Math.round(W * d) || strip.height !== Math.round(H * rows * d)) { strip.width = Math.round(W * d); strip.height = Math.round(H * rows * d); }
+  const card = getComputedStyle(document.documentElement).getPropertyValue('--tema2');
+  G.tracks.forEach((tr, row) => {
+    sg.setTransform(d, 0, 0, d, 0, row * H * d); sg.clearRect(0, 0, W, H); const mv = tr.k.moves;
+    // el siguiente paso avanza hasta la marca amarilla: al llegar, hay que hacerlo
+    const s = H * .8, x0 = H * .52 + (rows > 1 ? 14 : 0), v = H * .95 / (G.player.rate || 1), y = H * .5; sg.fillStyle = '#2b0b1e99'; sg.beginPath(); sg.roundRect(0, H * .06, W + 60, H * .88, H * .2); sg.fill();
+    if (rows > 1) tr.ps.forEach((p, i) => { sg.fillStyle = p.col; const h = H * .7 / tr.ps.length; sg.fillRect(5, H * .15 + i * h, 9, h - 2); }); // color de quien sigue esta fila
+    sg.fillStyle = card; sg.strokeStyle = rows > 1 ? tr.ps[0].col : '#ffd23f'; sg.lineWidth = 5; sg.beginPath(); sg.roundRect(x0 - H * .43, H * .07, H * .86, H * .86, H * .17); sg.fill(); sg.stroke();
+    const next = mv.findIndex(m => m.t > t - .05);
+    for (let i = mv.length - 1; i >= 0; i--) {
+      const dt = mv[i].t - t; if (dt < -.35 || (dt * v > W && i !== next) || (G.prac && i > G.prac.to)) continue; const out = Math.max(0, -dt / .35), k = s * (i === next ? 1 : .8) * (1 + out * .4);
+      sg.globalAlpha = 1 - out; const at = i === next ? Math.min(x0 + dt * v, Math.max(x0, W - k / 2)) : x0 + dt * v; // el siguiente paso siempre se ve entero
+      sg.drawImage(tr.pics[i], Math.max(x0, at) - k / 2, y - k / 2, k, k);
+    }
+    sg.globalAlpha = 1;
+  });
 }
 function finish() {
-  const { c, ps } = G, rank = [...ps].sort((a, b) => b.score - a.score), top = rank[0], tally = top.tally, s = Math.round(top.score), n = starsOf(s), rec = s > (c.best || 0), many = ps.length > 1; G.player.stop();
-  if (rec) { c.best = s; if (c.demo) ls.set('demoBest', s); else saveChoreo(c); }
-  show('end'); const tie = many && Math.round(rank[1].score) === s; stage.setCast(many ? [top.ch] : [char]);
-  $('eTitle').textContent = many ? (s === 0 ? '¡A por otra!' : tie ? '¡Empate!' : `¡Gana ${top.ch.name || 'J' + (ps.indexOf(top) + 1)}!`) : ['¡A por otra!', '¡Buen comienzo!', '¡Bien bailado!', '¡Qué ritmo!', '¡Impresionante!', '¡Leyenda!'][n]; $('eName').textContent = c.name;
-  $('eStars').hidden = $('eScore').hidden = $('eRows').hidden = many; $('eRank').hidden = !many; $('eBest').textContent = rec && s ? '¡Nuevo récord!' : `Récord: ${c.best || 0}`;
-  if (many) $('eRank').replaceChildren(...rank.map(p => { const st = el('div', { className: 'stars' }); starRow(st, starsOf(p.score), true); const l = el('li', {}, el('b', { className: 'pos', textContent: rank.findIndex(q => Math.round(q.score) === Math.round(p.score)) + 1 }), portrait(p.ch), el('div', {}, el('b', { textContent: p.ch.name || 'J' + (ps.indexOf(p) + 1) }), st), el('strong', { textContent: Math.round(p.score) })); l.style.setProperty('--j', PCOL[ps.indexOf(p)]); return l; }));
-  else {
-    starRow($('eStars'), n, true); $('eScore').textContent = s; const M = Math.max(1, ...Object.values(tally));
-    $('eRows').replaceChildren(...RANKS.map(r => { const b = el('i'); b.style.width = (tally[r.key] || 0) / M * 100 + '%'; return el('div', {}, el('span', { textContent: r.name.replace(/[¡!]/g, '') }), b, el('b', { textContent: tally[r.key] || 0 })); }));
-  }
-  stage.burst(Math.max(many ? 60 : 0, n * 28));
+  const { c, ps } = G, many = ps.length > 1, team = many && rule === 'equipo', top = [...ps].sort((a, b) => b.score - a.score)[0], s = team ? teamScore() : Math.round(top.score), key = team ? 'equipo' : top.lv, old = bestOf(c, key), rec = s > old;
+  if (rec) setBest(c, key, s);
+  const tip = Object.values(ps[0].tips).filter(q => q.n > 1).sort((a, b) => b.n - a.n)[0];
+  results({ name: c.name, s, team, prizes: c.demo ? earn('b.' + c.id, starsOf(s)) : [], best: rec && s ? '¡Nuevo récord!' : `Récord${team ? ' en equipo' : ` en ${LEVELS[key].name}`}: ${old}`,
+    tip: many ? (team ? `${G.sync} pasos bien hechos a la vez. ` : '') + ps.map(p => `${nameOf(p)}: racha de ${p.top}`).join('. ') + '.' : `Racha más larga: ${top.top}.` + (tip ? ` Lo que más se te resiste: ${tip.group === 5 ? 'mantenerte dentro del plano' : tip.group === 6 ? 'llegar a tiempo' : `${tip.group === 4 ? 'la inclinación del cuerpo' : ['el brazo izquierdo', 'el brazo derecho', 'la pierna izquierda', 'la pierna derecha'][tip.group]}`} (${tip.n} pasos).` : ''),
+    rows: many ? null : RANKS.map(r => [r.name.replace(/[¡!]/g, ''), top.tally[r.key] || 0]), prac: ps.length === 1 ? ps[0].weak || [] : [] });
 }
-const pause = on => { if (!G || screen !== 'game') return; $('paused').hidden = !on; if (on) G.player.pause(); else G.player.resume(); };
+/** Pantalla final, común a todos los juegos. */
+function results({ name, s, team, stars, best, tip = '', rows, prac = [], prizes = [], unit = v => v, title }) {
+  const { ps } = G, many = ps.length > 1, rank = [...ps].sort((a, b) => b.score - a.score), top = rank[0], n = starsOf(s); G.player.stop(); const slow = G.slow > 1 / 20 && !cfg.lite;
+  show('end'); const tie = many && Math.round(rank[1].score) === Math.round(top.score); stage.setCast(many && team ? ps.map(p => p.ch) : [top.ch]); if (many && team && innerWidth > 760) stage.frame(.24, .02, [1, 1, .72, .52][ps.length - 1]);
+  const words = ['¡A por otra!', '¡Buen comienzo!', '¡Muy bien!', '¡Qué ritmo!', '¡Impresionante!', '¡Leyenda!'][n];
+  $('eTitle').textContent = title || (many && !team ? (top.score < 1 ? '¡A por otra!' : tie ? '¡Empate!' : `¡Gana ${nameOf(top)}!`) : words); $('eName').textContent = name;
+  const solo = !many || team || stars; $('eStars').hidden = $('eScore').hidden = !solo || !!stars; $('eRows').hidden = !rows; $('eRank').hidden = !many; $('eBest').textContent = best; $('eTip').textContent = tip; $('eSlow').hidden = !slow;
+  if (many) $('eRank').replaceChildren(...rank.map(p => { const st = el('div', { className: 'stars' }); starRow(st, starsOf(p.score), true); const l = el('li', {}, el('b', { className: 'pos', textContent: rank.findIndex(q => Math.round(q.score) === Math.round(p.score)) + 1 }), portrait(p.ch), el('div', {}, el('b', { textContent: nameOf(p) }), st), el('strong', { textContent: unit(Math.round(p.score), p) })); l.style.setProperty('--j', PCOL[ps.indexOf(p)]); return l; }));
+  if (solo) { starRow($('eStars'), n, true); $('eScore').textContent = unit(s, top); }
+  if (rows) { const M = Math.max(1, ...rows.map(q => q[1])); $('eRows').replaceChildren(...rows.map(([t, v]) => { const b = el('i'); b.style.width = v / M * 100 + '%'; return el('div', {}, el('span', { textContent: t }), b, el('b', { textContent: v })); })); }
+  $('ePrize').replaceChildren(...prizes.map(p => el('p', {}, el('b', { textContent: `¡Premio nuevo! ${p.name}` }), ` ${KIND[p.kind]}. ${p.kind === 'bg' ? 'Está en Fondo.' : 'Está en Personaje.'}`)));
+  if (prizes.length) thumbs = false; if (prizes.length) sfx.prize(); $('ePrac').hidden = !prac.length; $('ePrac').onclick = () => startPlay(G.c, [...new Set(prac)]); $('eMore').textContent = G.c ? 'Más bailes' : 'Menú'; stage.burst(prizes.length ? 140 : Math.max(many ? 60 : 0, n * 28));
+}
+const pause = on => { if (!G || screen !== 'game') return; $('paused').hidden = !on; if (on) G.player.pause?.(); else G.player.resume?.(); };
 $('gPause').onclick = () => pause(true); $('gOn').onclick = () => pause(false);
-$('gAgain').onclick = () => { audio().resume(); begin(G.c, G.buffer); }; $('gOut').onclick = () => { G.player.stop(); audio().resume(); show('dance'); };
-$('eAgain').onclick = () => startPlay(G.c);
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (screen === 'game') pause($('paused').hidden); else if (screen === 'prep') prepEnd?.(false); else if (screen === 'bgs') show(bgsFrom); else if (['char', 'dance'].includes(screen)) show('home'); else if (['setup', 'end', 'who'].includes(screen)) show('dance'); });
+$('gAgain').onclick = () => { audio().resume(); if (G.prac) { $('paused').hidden = true; G.prac.at = G.prac.tries = 0; pracPlay(2); } else G.again(); }; $('gOut').onclick = () => { G.player.stop(); audio().resume(); show(G.c ? 'dance' : 'home'); };
+$('eAgain').onclick = () => startPlay(G.c || G.what); $('eMore').onclick = () => show(G.c ? 'dance' : 'home');
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (screen === 'game') pause($('paused').hidden); else if (screen === 'prep') prepEnd?.(false); else if (screen === 'calib') calEnd(); else if (screen === 'bgs') show(bgsFrom); else if (['char', 'dance', 'prizes', 'cfg'].includes(screen)) show('home'); else if (screen === 'who') $('whoBack').click(); else if (screen === 'end') $('eMore').click(); else if (screen === 'setup') show('dance'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+
+// ---------- premios
+$('goPrizes').onclick = () => { show('prizes'); prizesUI(); };
+function prizesUI() {
+  const t = total(), next = PRIZES.find(p => p.need > t); $('pzTotal').textContent = `${t} ★`; $('pzNext').textContent = next ? `Te faltan ${next.need - t} para conseguir: ${next.name}.` : '¡Los tienes todos!';
+  $('pzList').replaceChildren(...PRIZES.map(p => { const has = p.need <= t, look = p.kind === 'bg' ? null : { ...char, extra: 'nada', ...(p.kind === 'hair' ? {} : { hair: 'corto' }), [p.kind]: p.id }, pic = p.kind === 'bg' ? stage.thumb(p.id, 168, 168) : portrait(look); return el('li', { className: has ? 'has' : '' }, pic, el('b', { textContent: p.name }), el('span', { textContent: has ? `${KIND[p.kind]} conseguido` : `${p.need} ★` })); }));
+}
+
+// ---------- ajustes, mano, calibración y copia
+$('goCfg').onclick = () => { $('cfgMsg').textContent = ''; show('cfg'); cfgUI(); };
+function cfgUI() {
+  chips($('cLite'), [[false, 'Todos los efectos'], [true, 'Modo ligero']], cfg.lite, v => { cfg.lite = v; saveCfg(); stage.setLite(v); });
+  chips($('cHand'), [[false, 'Ratón o dedo'], [true, 'Con la mano']], hand.on, handOn); $('cLag').textContent = cfg.cal ? `Retraso medido: ${Math.round((.08 + cfg.lag) * 1000)} ms.` : 'Todavía sin calibrar.'; $('cLagX').hidden = !cfg.cal;
+}
+async function handOn(v) {
+  const msg = t => { $('cfgMsg').textContent = t; }; if (!v) { hand.set(false); trk.stopCam(); live = []; pip.hidden = true; msg(''); if (screen === 'cfg') cfgUI(); return; }
+  unlock(); msg('Activando la cámara…'); try { await trk.startCam(cfg.lite); await trk.loadModel(p => msg(`Cargando el detector: ${Math.round(p * 100)} %`)); await trk.setPeople(1); } catch (e) { trk.stopCam(); msg(e.name === 'NotAllowedError' ? 'No hay permiso para usar la cámara. Actívalo en el navegador.' : 'No se ha podido activar. Revisa la cámara y la conexión.'); cfgUI(); return; }
+  hand.set(true); msg('Listo. Levanta una mano, apunta a un botón y mantenla quieta un segundo.'); show(screen); if (screen === 'cfg') cfgUI();
+}
+$('eHand').onclick = async () => { await handOn(!hand.on); eHandUI(); }; const eHandUI = () => { $('eHand').textContent = hand.on ? 'Quitar la mano' : 'Elegir con la mano'; };
+$('cSave').onclick = async () => { const b = $('cSave'); b.disabled = true; try { const a = el('a', { href: URL.createObjectURL(await exportFile()), download: 'just-caimera-copia.json' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); $('cfgMsg').textContent = 'Copia creada. Búscala en tus descargas.'; } catch { $('cfgMsg').textContent = 'No se ha podido crear la copia.'; } b.disabled = false; };
+$('cLoad').onclick = () => $('cFile').click();
+$('cFile').onchange = async () => { const f = $('cFile').files[0]; $('cFile').value = ''; if (!f) return; try { const r = await importFile(f); $('cfgMsg').textContent = `Recuperados ${r.choreos} bailes y ${r.chars} personajes. Recargando…`; setTimeout(() => location.reload(), 1600); } catch { $('cfgMsg').textContent = 'Ese archivo no es una copia de Just cAImera o está dañado. No se ha cambiado nada.'; } };
+$('cLagX').onclick = () => { cfg.lag = 0; cfg.cal = false; saveCfg(); cfgUI(); };
+let K = null;
+$('cCal').onclick = async () => { if (!await prep('Colócate para calibrar', { to: 'cfg' })) { show('cfg'); return cfgUI(); } calib(); };
+function calib() {
+  show('calib'); $('calBox').hidden = true; K = { player: new Player(null, { lead: 3, ticks: true }), S: [], n: 0, legs: 0, lum: [], beat: 0, next: 0 };
+  onFrame = fs => { const f = fs[0], t = K.player.time(); if (t < 0) return; K.n++; if (!f) return; if (legsVisible(f)) K.legs++; K.S.push({ t: t - lagS, y: cal.height(f.p) }); };
+}
+const small = el('canvas', { width: 32, height: 18 }), smg = small.getContext('2d', { willReadFrequently: true });
+function calTick() {
+  const t = K.player.time(); $('calMsg').textContent = t < 0 ? 'Sube y baja los brazos a la vez que tu personaje' : Math.floor(t / cal.BEAT) % 2 ? '¡Abajo!' : '¡Arriba!'; $('calNum').textContent = t < 0 ? Math.ceil(-t) : ''; $('calFill').style.transform = `scaleX(${Math.max(0, Math.min(1, t / cal.SECS))})`;
+  while (K.beat <= cal.SECS / cal.BEAT && t > K.beat * cal.BEAT - .15) { beep(audio().currentTime + Math.max(0, K.beat * cal.BEAT - t), K.beat % 2 ? 880 : 520, .1); K.beat++; }
+  if (t > K.next && trk.cam.videoWidth) { K.next = t + 1; smg.drawImage(trk.cam, 0, 0, 32, 18); const d = smg.getImageData(0, 0, 32, 18).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; K.lum.push(s / (32 * 18)); }
+  if (t > cal.SECS + .5) calDone();
+}
+function calDone() {
+  const r = cal.measure(K.S), fps = K.n / (cal.SECS + .5), lum = K.lum.reduce((a, b) => a + b, 0) / (K.lum.length || 1), legs = K.legs / Math.max(1, K.S.length); K.player.stop(); K.off = true; onFrame = null;
+  if (r !== null) { cfg.lag = Math.max(-.08, Math.min(.4, r)); cfg.cal = true; saveCfg(); }
+  const row = (ok, t, d) => el('li', { className: ok ? 'ok' : 'ko' }, el('b', { textContent: t }), el('span', { textContent: d })); K.r = r;
+  $('calList').replaceChildren(row(r !== null, 'Retraso', r === null ? 'No he podido medirlo. Repite siguiendo el ritmo con los dos brazos.' : `${Math.round((.08 + cfg.lag) * 1000)} ms. Ya está compensado.`), row(lum > 55, 'Luz', lum > 55 ? 'Suficiente.' : 'Hay poca. Enciende una luz delante de ti.'), row(legs > .7, 'Distancia', legs > .7 ? 'Se te ve entero.' : 'No se te ven los pies. Aléjate un poco.'), row(fps >= 12, 'Fluidez', fps >= 12 ? `${Math.round(fps)} imágenes por segundo.` : `Solo ${Math.round(fps)} imágenes por segundo. Prueba el modo ligero.`)); $('calBox').hidden = false;
+}
+const calEnd = () => { K?.player.stop(); K = null; show('cfg'); cfgUI(); };
+$('calOk').onclick = $('calStop').onclick = calEnd; $('calAgain').onclick = calib;
 
 // ---------- bucle principal
 let prev = performance.now(), idle = 0;
 function loop(now) {
-  requestAnimationFrame(loop); const dt = Math.min(.1, (now - prev) / 1000); prev = now; idle += dt;
-  if (trk.camOn() && onFrame) { const at = performance.now(), f = trk.detect(); if (f !== undefined) { lagS = .08 + (performance.now() - at) / 1000; if (f.length || now - liveAt > 400) live = f; if (f.length) liveAt = now; onFrame?.(f); } }
-  if (!pip.hidden) drawPip();
+  requestAnimationFrame(loop); const real = (now - prev) / 1000, dt = Math.min(.1, real); prev = now; idle += dt;
+  const paused = screen === 'game' && !$('paused').hidden, menu = hand.on && (paused || !['game', 'rec', 'prep', 'busy', 'calib'].includes(screen));
+  if (trk.camOn() && (onFrame || menu)) { const at = performance.now(), f = trk.detect(); if (f !== undefined) { lagS = .08 + (performance.now() - at) / 1000; if (f.length || now - liveAt > 400) live = f; if (f.length) liveAt = now; if (menu) hand.see(f, trk.cam.videoWidth / trk.cam.videoHeight); else onFrame?.(f); } }
+  hand.step(dt, menu); if (!pip.hidden) drawPip();
   let c = demo, t = idle % demo.duration;
   if (screen === 'rec') recTick?.();
   if (screen === 'review' && draft) { c = draft; t = rv.time(); if (t > draft.duration + .3 || rv.ended) { rvPlay(); t = 0; } let k = -1; draft.moves.forEach((m, i) => { if (m.t <= t + .1) k = i; }); [...$('rvMoves').children].forEach((l, i) => l.classList.toggle('now', i === k)); }
-  if (screen === 'game' && G) { c = G.c; t = G.player.time(); gameTick(); }
-  const [x, y] = rootAt(c, t); stage.pose(screen === 'char' ? REST : poseAt(c, t), screen === 'char' ? 0 : x, screen === 'char' ? 0 : y);
-  if (screen !== 'rec') stage.render(dt, ['game', 'review'].includes(screen) && c.audio.kind !== 'yt' ? bass() : .5 + .5 * Math.cos(idle * 12.36));
+  if (screen === 'calib' && K) { if (!K.off) calTick(); const q = K?.off ? 0 : Math.max(0, K.player.time()); stage.pose(cal.guide(q), 0, 0); }
+  else if (screen === 'game' && G) {
+    if (!paused) { if (real < .5) G.slow += (real - G.slow) * .02; G.tick(G.player.time(), dt); }
+    if (screen === 'game' && G.tracks) { t = G.player.time(); G.ps.forEach((p, i) => { const [x, y] = rootAt(p.tr.k, t); stage.poseOne(i, poseAt(p.tr.k, t), x, y); }); }
+  } else { const [x, y] = rootAt(c, t); stage.pose(screen === 'char' || screen === 'prizes' ? REST : poseAt(c, t), screen === 'char' ? 0 : x, screen === 'char' ? 0 : y); }
+  if (screen !== 'rec') { const own = screen === 'review' ? draft : screen === 'game' ? G?.c : null; stage.render(paused ? 0 : dt, own && own.audio.kind !== 'yt' ? bass() : .5 + .5 * Math.cos(idle * 12.36)); }
 }
 // si la página se recargó al conceder la cámara, se vuelve donde estaba
-const back = ls.get('resume', null); ls.set('resume', null); show('home');
-if (back && Date.now() - back.at < 60000) { if (back.to === 'setup') { setupUI(); show('setup'); } else renderList().then(() => { const c = choreos.find(q => q.id === back.id); if (c) startPlay(c); }); }
+const back = ls.get('resume', null); ls.set('resume', null); show('home'); eHandUI();
+if (back && Date.now() - back.at < 60000) { if (back.to === 'setup') { setupUI(); show('setup'); } else if (back.to === 'cfg') $('goCfg').click(); else if (back.to === 'dance') show('dance'); else if (MODES[back.id]) startPlay(MODES[back.id].what); else renderList().then(() => { const c = choreos.find(q => q.id === back.id); if (c) startPlay(c); }); }
 requestAnimationFrame(loop);
-export const _test = { get G() { return G; }, get draft() { return draft; }, get screen() { return screen; }, begin, finishTake, demo, stage, solve };
+export const _test = { get G() { return G; }, get K() { return K; }, get draft() { return draft; }, get screen() { return screen; }, see: f => { live = f; onFrame?.(f); }, begin, party: ids => MODES.party.start(ids), calib, finishTake, results, demo, dances, stage, solve, hand, show, startPlay, cfg };

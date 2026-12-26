@@ -1,14 +1,15 @@
 // Personaje 3D personalizable, movido por las direcciones de los huesos grabados.
 import * as T from '../vendor/three.module.js';
 import { solve } from './body.js';
+import { locked } from './prizes.js';
 
 export const OPTIONS = {
   skin: ['#ffe0c7', '#f3c19c', '#dea077', '#c17f55', '#99603c', '#704127', '#4b2a1a', '#7ad1ff'],
   hairColor: ['#1d1417', '#4a2a1a', '#8a4b22', '#d99a3d', '#f4dc8e', '#c7402b', '#ff5fa2', '#28c7bb'],
-  hair: { corto: 'Corto', largo: 'Largo', afro: 'Afro', coleta: 'Coleta', monos: 'Moños', cresta: 'Cresta', rapado: 'Rapado' },
-  top: { camiseta: 'Camiseta', sudadera: 'Sudadera', tirantes: 'Tirantes' },
+  hair: { corto: 'Corto', largo: 'Largo', afro: 'Afro', coleta: 'Coleta', monos: 'Moños', cresta: 'Cresta', rapado: 'Rapado', trenzas: 'Trenzas', fuego: 'Pelo de fuego' },
+  top: { camiseta: 'Camiseta', sudadera: 'Sudadera', tirantes: 'Tirantes', lentejuelas: 'Lentejuelas' },
   bottom: { pantalon: 'Pantalón', corto: 'Corto', falda: 'Falda' },
-  extra: { nada: 'Nada', gafas: 'Gafas', cascos: 'Cascos', gorra: 'Gorra' },
+  extra: { nada: 'Nada', gafas: 'Gafas', cascos: 'Cascos', gorra: 'Gorra', corona: 'Corona', orejas: 'Orejas de gato', alas: 'Alas', antifaz: 'Antifaz' },
   cloth: ['#ffffff', '#ffd23f', '#ff5a4f', '#ff5fa2', '#19c2b5', '#2f6bff', '#7a3cff', '#2b0b1e'],
 };
 export const DEFAULT_CHAR = { name: '', kid: false, skin: '#dea077', hair: 'afro', hairColor: '#1d1417', height: .5, build: .4, shoulders: .5, hips: .4, top: 'sudadera', topColor: '#ffd23f', bottom: 'pantalon', bottomColor: '#2f6bff', shoes: '#ffffff', glove: '#ff5fa2', extra: 'nada' };
@@ -23,9 +24,11 @@ export const PRESETS = [
   P('ines', 'Inés', 'Adulta', { height: .7, build: .75, shoulders: .4, hips: .9, skin: '#704127', hair: 'coleta', hairColor: '#1d1417', top: 'sudadera', topColor: '#ff5fa2', bottom: 'corto', bottomColor: '#2b0b1e', shoes: '#ffd23f', glove: '#19c2b5', extra: 'cascos' }),
 ];
 const pick = a => a[Math.floor(Math.random() * a.length)];
-export const randomChar = name => ({ name, kid: Math.random() < .35, skin: pick(OPTIONS.skin), hair: pick(Object.keys(OPTIONS.hair)), hairColor: pick(OPTIONS.hairColor), height: Math.random(), build: Math.random(), shoulders: Math.random(), hips: Math.random(), top: pick(Object.keys(OPTIONS.top)), topColor: pick(OPTIONS.cloth), bottom: pick(Object.keys(OPTIONS.bottom)), bottomColor: pick(OPTIONS.cloth), shoes: pick(OPTIONS.cloth), glove: pick(OPTIONS.cloth.slice(1, 7)), extra: pick(Object.keys(OPTIONS.extra)) });
+const open = (kind, o) => Object.keys(o).filter(id => !locked(kind, id));
+export const randomChar = name => ({ name, kid: Math.random() < .35, skin: pick(OPTIONS.skin), hair: pick(open('hair', OPTIONS.hair)), hairColor: pick(OPTIONS.hairColor), height: Math.random(), build: Math.random(), shoulders: Math.random(), hips: Math.random(), top: pick(open('top', OPTIONS.top)), topColor: pick(OPTIONS.cloth), bottom: pick(Object.keys(OPTIONS.bottom)), bottomColor: pick(OPTIONS.cloth), shoes: pick(OPTIONS.cloth), glove: pick(OPTIONS.cloth.slice(1, 7)), extra: pick(open('extra', OPTIONS.extra)) });
 
 const ramp = new T.DataTexture(new Uint8Array([150, 150, 150, 255, 215, 215, 215, 255, 255, 255, 255, 255]), 3, 1); ramp.magFilter = ramp.minFilter = T.NearestFilter; ramp.needsUpdate = true;
+let seq; const sequins = () => { if (seq) return seq; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#999'; g.fillRect(0, 0, 128, 128); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const l = 55 + ((x * 37 + y * 61 + x * y * 7) % 46); g.fillStyle = `hsl(0 0% ${l}%)`; g.beginPath(); g.arc(x * 8 + (y % 2) * 4 + 2, y * 8 + 4, 3.8, 0, 7); g.fill(); } seq = new T.CanvasTexture(c); seq.wrapS = seq.wrapT = T.RepeatWrapping; seq.repeat.set(3, 2); seq.colorSpace = T.SRGBColorSpace; return seq; };
 const outline = new T.MeshBasicMaterial({ color: '#2b0b1e', side: T.BackSide });
 outline.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normalize(normal) * 0.011;'); };
 
@@ -55,7 +58,7 @@ export class Avatar {
       seg('ua' + s, 'sh' + s, 'el' + s, d.upArm, .052 * F, .043 * F, long ? tc : skin);
       seg('fa' + s, 'el' + s, 'wr' + s, d.foreArm, .043 * F, .034 * F, skin);
       if (long) seg('fs' + s, 'el' + s, 'wr' + s, d.foreArm * .8, .05 * F, .05 * F, tc);
-      if (c.top === 'camiseta') seg('us' + s, 'sh' + s, 'el' + s, d.upArm * .5, .062 * F, .062 * F, tc);
+      if (c.top === 'camiseta' || c.top === 'lentejuelas') seg('us' + s, 'sh' + s, 'el' + s, d.upArm * .5, .062 * F, .062 * F, tc);
       seg('ha' + s, 'wr' + s, 'ha' + s, d.hand, .046, .052, s === 'R' ? c.glove : skin);
       const pant = c.bottom === 'pantalon';
       seg('th' + s, 'hip' + s, 'kn' + s, d.thigh, .082 * F, .058 * F, pant ? bc : skin);
@@ -68,6 +71,8 @@ export class Avatar {
     const w = d.shoulder + .015, hp = d.hip + .075 * F, belly = Math.max((.105 * F + c.build * .05) * (kid ? .92 : 1), hp * .82), L = d.torso;
     this.torso = new T.Group(); this.root.add(this.torso);
     const body = mesh(lathe([[.0001, L * .1], [hp * .8, L * .1], [hp * .97, L * .16], [belly, L * .42], [w * .84, L * .72], [w * .9, L * .86], [w * .74, L * .98], [.055, L * 1.05], [.0001, L * 1.06]]), tc, this.torso); body.scale.z = .66 + c.build * .12;
+    if (c.top === 'lentejuelas') { const q = new T.MeshToonMaterial({ color: tc, gradientMap: ramp, map: sequins() }); body.material = q; for (const s of ['L', 'R']) S['us' + s].m.material = q; }
+    if (c.extra === 'alas') for (const s of [-1, 1]) for (const [x, y, r, sx, sy] of [[.17, .92, -.7, .5, 1.5], [.21, .7, -1.15, .45, 1.25], [.17, .52, -1.6, .4, .95]]) { const f = mesh(new T.SphereGeometry(.14 * (kid ? .8 : 1), 18, 12), c.glove, this.torso); f.position.set(s * x * (kid ? .85 : 1), L * y, -.14); f.rotation.z = s * r; f.scale.set(sx, sy, .22); }
     const pel = mesh(lathe([[.0001, -.09], [hp * .55, -.085], [hp * .92, -.02], [hp, L * .08], [hp * .97, L * .2], [.0001, L * .2]]), bc, this.torso); pel.scale.z = .74 + c.build * .1;
     if (c.bottom === 'falda') { const k = mesh(lathe([[hp * .9, L * .02], [hp * 1.6, -.235], [hp * 1.72, -.225], [hp * 1.72, -.2], [hp * 1.12, L * .05], [hp * .98, L * .2]]), bc, this.torso); k.scale.z = .85; }
     if (c.top === 'sudadera') { const hood = mesh(new T.TorusGeometry(.075, .032, 10, 24), tc, this.torso); hood.position.set(0, L * 1.02, -.015); hood.rotation.x = Math.PI / 2 - .25; }
@@ -96,13 +101,21 @@ export class Avatar {
     if (c.hair === 'coleta') { cap(.142, .014, -.004, 1.55); sph(.04, c.glove, 0, .1, -.13); sph(.06, hc, 0, .05, -.2, .9, 1.7, .9); sph(.045, hc, 0, -.07, -.215, .8, 1.6, .8); }
     if (c.hair === 'monos') { cap(.142, .014, -.004, 1.55); for (const s of [-1, 1]) sph(.066, hc, s * .105, .145, -.03); }
     if (c.hair === 'cresta') { cap(.133, .012, -.002, 1.3); if (!hat) for (let i = 0; i < 6; i++) { const a = -.5 + i * .42; sph(.045, hc, 0, Math.cos(a) * .165, Math.sin(-a) * .15 + .01, .55, 1.25, 1.1); } }
+    if (c.hair === 'trenzas') { cap(.142, .014, -.004, 1.55); for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) sph(.04 - i * .003, hc, s * (.128 + i * .006), -.06 - i * .052, -.02, 1, .95, 1); sph(.022, c.glove, s * .152, -.31, -.02); } }
+    if (c.hair === 'fuego') { cap(.14, .014, -.004, 1.5); for (let i = 0; i < 13; i++) { const a = i / 12 * 6.283, q = i ? .075 : 0, k = mesh(new T.ConeGeometry(.042, i ? .15 : .21, 10), i % 2 ? '#ffd23f' : '#ff5a1f', H); k.position.set(Math.cos(a) * q, .17 - q * .35, Math.sin(a) * q - .02); k.rotation.set(Math.sin(a) * q * 5, 0, -Math.cos(a) * q * 5); } }
+    const up = c.hair === 'afro' ? .075 : c.hair === 'fuego' ? .03 : 0;
+    if (c.extra === 'corona') { const b = mesh(new T.CylinderGeometry(.108, .1, .05, 26, 1, true), '#ffc21a', H); b.position.y = .145 + up; b.material.side = T.DoubleSide; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + .22, k = mesh(new T.ConeGeometry(.026, .075, 8), '#ffc21a', H); k.position.set(Math.cos(a) * .102, .2 + up, Math.sin(a) * .102); sph(.013, c.glove, Math.cos(a) * .104, .242 + up, Math.sin(a) * .104, 1, 1, 1, false); } }
+    if (c.extra === 'orejas') for (const s of [-1, 1]) { const k = mesh(new T.ConeGeometry(.05, .11, 14), hc, H); k.position.set(s * .085, .165 + up, -.005); k.rotation.z = -s * .38; k.scale.z = .55; const q = mesh(new T.ConeGeometry(.028, .066, 12), '#ff9ec4', H, false); q.position.set(s * .085, .157 + up, .021); q.rotation.z = -s * .38; q.scale.z = .4; }
+    if (c.extra === 'antifaz') { for (const s of [-1, 1]) { const g = sph(.05, c.glove, s * .05, .01, .1, 1.15, .78, .42, false); g.rotation.y = s * .3; const t = mesh(new T.ConeGeometry(.02, .06, 10), c.glove, H, false); t.position.set(s * .108, .045, .088); t.rotation.z = -s * .9; } sph(.02, c.glove, 0, .008, .125, 1.4, .8, .4, false); }
     if (c.extra === 'gafas') { for (const s of [-1, 1]) { const g = mesh(new T.TorusGeometry(.037, .008, 8, 24), c.glove, H, false); g.position.set(s * .05, .008, .13); g.rotation.y = s * .18; } const b = mesh(new T.CylinderGeometry(.006, .006, .03), c.glove, H, false); b.rotation.z = Math.PI / 2; b.position.set(0, .014, .137); }
     if (c.extra === 'cascos') { const b = mesh(new T.TorusGeometry(c.hair === 'afro' ? .2 : .158, .014, 10, 30, Math.PI), c.glove, H); b.position.y = .01; for (const s of [-1, 1]) sph(.05, c.glove, s * .15, -.005, 0, .6, 1, 1); }
     if (hat) { const k = mesh(new T.SphereGeometry(.153, 26, 14, 0, Math.PI * 2, 0, 1.45), c.glove, H); k.position.y = .03; k.rotation.x = -.12; k.material.side = T.DoubleSide; const b = mesh(new T.CylinderGeometry(.12, .12, .018, 24), c.glove, H); b.position.set(0, .075, .15); b.scale.z = 1.15; b.rotation.x = .1; }
   }
 
-  pose(p, x = 0, y = 0) {
-    const o = solve(p, this.d), g = this.root; this.joints = o;
+  /** away: de espaldas, conservando la derecha en su sitio (para correr hacia el fondo). */
+  pose(p, x = 0, y = 0, away = false) {
+    const o = solve(p, this.d); if (away) { const seen = new Set(); for (const k in o) { const v = o[k]; if (Array.isArray(v) && !seen.has(v)) { seen.add(v); v[2] *= -1; } } for (const k of ['shDir', 'hipDir', 'headX']) o[k] = o[k].map(q => -q); }
+    const g = this.root; this.joints = o;
     g.position.set(x, y - o.low, 0);
     for (const k in this.parts) { const s = this.parts[k], a = v1.set(...o[s.a]), b = v2.set(...o[s.b]); s.m.position.copy(a); s.m.quaternion.setFromUnitVectors(Y, b.sub(a).normalize()); }
     const basis = (obj, X, U) => { const u = V(U).normalize(), z = V(X).cross(u).normalize(), xx = u.clone().cross(z); obj.quaternion.setFromRotationMatrix(m4.makeBasis(xx, u, z)); };

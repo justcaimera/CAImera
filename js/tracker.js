@@ -23,10 +23,10 @@ export function loadModel(onP) {
 export const cam = document.createElement('video'); cam.muted = true; cam.playsInline = true;
 let stream;
 export const camOn = () => !!stream?.active;
-export async function startCam() {
+export async function startCam(lite = false) {
   if (camOn()) return;
   if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), { name: 'NotAllowedError' });
-  stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 30 }, facingMode: 'user' } });
+  stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: lite ? 640 : 960 }, height: { ideal: lite ? 360 : 540 }, frameRate: { ideal: 30 }, facingMode: 'user' } });
   cam.srcObject = stream; await cam.play();
 }
 export function stopCam() { stream?.getTracks().forEach(t => t.stop()); stream = null; cam.srcObject = null; }

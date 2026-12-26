@@ -113,6 +113,32 @@ function space() {
   return { g, sun: ['#fff4e2', 3.2, [-3.4, 5.4, 4.8]], amb: ['#c9c4ff', '#6a5a99', 1.35], tick(t) { planet.rotation.y = t * .04; p2.rotation.y = t * .07; } };
 }
 
-export const SCENES = { rayos: ['Rayos', rays], teatro: ['Teatro', theatre], ciudad: ['Azotea', city], playa: ['Playa', beach], bosque: ['Bosque', forest], espacio: ['Espacio', space] };
+function neon() { // sol de líneas, montañas y suelo de rejilla
+  const { g, put, floor, sky } = kit(); sky(grad([0, '#0b0626'], [.5, '#3a0b5e'], [.74, '#c2207f'], [1, '#c2207f']));
+  const grid = tex(256, 256, (q, w, h) => { fill(q, w, h, '#160a38'); for (const [l, a] of [[26, .12], [12, .3], [4, 1]]) { q.fillStyle = `rgba(60,235,255,${a})`; q.fillRect(128 - l / 2, 0, l, h); q.fillRect(0, 128 - l / 2, w, l); } }, 50, 43); const fl = floor(grid);
+  const sun = tex(512, 512, (q, w, h) => { const l = q.createLinearGradient(0, 0, 0, h); l.addColorStop(0, '#ffe45c'); l.addColorStop(.6, '#ff5a8c'); l.addColorStop(1, '#ff2fb0'); q.fillStyle = l; q.beginPath(); q.arc(256, 256, 250, 0, 7); q.fill(); q.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 7; i++) q.fillRect(0, 250 + i * 36, w, 5 + i * 3.4); });
+  put(new T.PlaneGeometry(17, 17), flat({ map: glow('rgba(255,90,170,.8)'), transparent: true, depthWrite: false }), 0, 7, -44.5, { cast: false, recv: false, sc: 2 }); put(new T.PlaneGeometry(15, 15), flat({ map: sun, transparent: true }), 0, 7, -44, { cast: false, recv: false });
+  for (const [z, c, e, n, hh] of [[-34, '#2a0d57', '#ff4fc0', 16, 5], [-22, '#170836', '#3cebff', 11, 3.2]]) for (const s of [-1, 1]) for (let i = 0; i < n / 2; i++) { const h = hh * R(.6, 1.2), k = new T.ConeGeometry(h * .95, h, 4), x = s * (6 + i * 4 + R(-1, 1)); put(k, lam({ color: c, flatShading: true }), x, h / 2 - .1, z + R(-2, 2), { rot: [0, R(0, 1), 0] }).add(new T.LineSegments(new T.EdgesGeometry(k), new T.LineBasicMaterial({ color: e, fog: false }))); }
+  const bars = []; for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const m = flat({ color: '#fff' }); bars.push([put(new T.BoxGeometry(.24, 1, .24), m, s * (2.7 + i * .5), .5, -3.2 - i * .75), i]); }
+  put(new T.CylinderGeometry(2.05, 2.15, .02, 60), lam({ color: '#25104f' }), 0, .002, 0, { cast: false }); const ring = put(new T.TorusGeometry(2.1, .035, 10, 80), flat({ color: '#ff4fc0' }), 0, .03, 0, { cast: false, rot: [Math.PI / 2, 0, 0] });
+  return { g, sun: ['#ffd0f0', 2.3, [-3, 6, 5]], amb: ['#c9b6ff', '#5a2a9a', 1.7], fog: ['#4a1070', 16, 60], tick(t, k) { fl.material.map.offset.y = t * .25 % 1; bars.forEach(([b, i]) => { const h = .5 + 1.7 * Math.abs(Math.sin(t * (1.6 + i * .3) + i)) + k * .8; b.scale.y = h; b.position.y = h / 2; b.material.color.setHSL(.5 + i * .075, 1, .6); }); ring.material.color.setHSL(.9, 1, .58 + k * .25); } };
+}
+
+function candy() {
+  const { g, put, floor, sky } = kit(); sky(grad([0, '#8fd8ff'], [.5, '#ffd3ec'], [.74, '#fff1c9'], [1, '#fff1c9']));
+  floor(tex(512, 512, (q, w, h) => { fill(q, w, h, '#ff9fc6'); for (let i = 0; i < 170; i++) { q.save(); q.translate(rnd() * w, rnd() * h); q.rotate(rnd() * 6.3); q.fillStyle = pick(['#fff', '#ffe45c', '#7fe0d4', '#8f7bff', '#ff5a7a']); q.fillRect(-9, -3, 18, 6); q.restore(); } grain(q, w, h, 5000, ['#fff', '#b03a70'], .15); }, 14, 12));
+  const swirl = (a, b) => tex(256, 256, (q, w, h) => { fill(q, w, h, a); q.strokeStyle = b; q.lineWidth = 17; q.beginPath(); for (let i = 0; i < 400; i++) { const r = i * .34, k = i * .062; q.lineTo(128 + Math.cos(k) * r, 128 + Math.sin(k) * r); } q.stroke(); });
+  const stripe = (a, b) => tex(64, 64, (q, w, h) => { fill(q, w, h, a); q.fillStyle = b; q.beginPath(); q.moveTo(0, 0); q.lineTo(32, 0); q.lineTo(64, 32); q.lineTo(64, 64); q.lineTo(0, 0); q.fill(); q.beginPath(); q.moveTo(0, 32); q.lineTo(32, 64); q.lineTo(0, 64); q.fill(); }, 2, 8);
+  const white = lam({ color: '#fff7f0' }), pops = [];
+  for (const [x, z, h, a, b] of [[-3.3, -2.6, 2.1, '#ff5a7a', '#fff'], [3.4, -3, 2.5, '#7a5cff', '#ffe45c'], [-5.6, -6, 3.4, '#19c2b5', '#fff'], [5.9, -6.6, 3.8, '#ff8a3c', '#fff3c0'], [-9, -11, 5, '#ff5fa2', '#ffe45c'], [9.4, -12, 5.4, '#3a9bff', '#fff']]) { const r = h * .27; put(new T.CylinderGeometry(.05 * h / 2, .05 * h / 2, h, 12), white, x, h / 2, z); pops.push(put(new T.CylinderGeometry(r, r, .16, 40), [lam({ color: a }), lam({ map: swirl(a, b) }), lam({ map: swirl(a, b) })], x, h + r * .7, z, { rot: [Math.PI / 2, 0, 0] })); }
+  const cane = lam({ map: stripe('#ffffff', '#ff3d5c') }), cv = new T.CatmullRomCurve3([[0, 0], [0, 1.6], [.05, 2], [.35, 2.3], [.7, 2.1], [.75, 1.75]].map(([x, y]) => new T.Vector3(x, y, 0))), cg = new T.TubeGeometry(cv, 40, .1, 12); for (const [x, z, s] of [[-2.5, -4.6, 1], [2.3, -4.9, -1], [-7.2, -8.6, 1.7], [7.4, -9.2, -1.7]]) put(cg, cane, x, 0, z, { sc: [s, Math.abs(s), Math.abs(s)] });
+  const cols = ['#ff9ec4', '#8fe3d6', '#ffe07a', '#b7a5ff', '#ff8f7a']; for (let i = 0; i < 26; i++) { const x = R(3, 15) * (i % 2 ? 1 : -1), s = R(.22, .6), z = R(-15, -3.4); put(ball, lam({ color: pick(cols) }), x, s * .75, z, { sc: [s, s * .85, s] }); }
+  for (const [x, z, s, c] of [[-14, -27, 7, '#ffb3d4'], [2, -33, 9, '#bfe9ff'], [16, -28, 7.6, '#ffd59c']]) { put(ball, lam({ color: c }), x, 0, z, { sc: [s, s * .7, s * .6] }); put(ball, lam({ color: '#fff' }), x, s * .32, z + .1, { sc: [s * .62, s * .45, s * .45] }); put(ball, lam({ color: '#ff3d5c' }), x, s * .8, z, { sc: s * .09 }); }
+  const cloud = flat({ color: '#ffffff' }), cl = []; for (let i = 0; i < 5; i++) { const q = new T.Group(); q.position.set(-20 + i * 10, R(9, 14), -38); g.add(q); for (let k = 0; k < 5; k++) put(ball, cloud, k * 1.2 - 2.4, R(-.2, .4), 0, { sc: R(.8, 1.4), cast: false, recv: false, to: q }); cl.push(q); }
+  return { g, sun: ['#fff4dd', 2.7, [-3, 6, 5]], amb: ['#ffffff', '#ffb6d3', 1.8], fog: ['#ffe3ef', 18, 70], tick(t, k) { pops.forEach((p, i) => { p.rotation.y = Math.sin(t * .8 + i) * .5; p.scale.setScalar(1 + k * .05); }); cl.forEach((c, i) => { c.position.x += Math.sin(t * .1 + i) * .003; }); } };
+}
+
+export const SCENES = { rayos: ['Rayos', rays], teatro: ['Teatro', theatre], ciudad: ['Azotea', city], playa: ['Playa', beach], bosque: ['Bosque', forest], espacio: ['Espacio', space], neon: ['Neón', neon], dulces: ['Dulces', candy] };
 const built = {};
 export function getScene(id) { if (!built[id]) { seed = 7 + Object.keys(SCENES).indexOf(id) * 1000; built[id] = SCENES[id][1](); } return built[id]; }
+export { kit, tex, lam, flat, fill, grain, grad, ball };

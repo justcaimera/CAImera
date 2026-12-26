@@ -34,7 +34,7 @@ export function fromMediaPipe(res, aspect, who = 0) {
   });
   const mid = (a, b, k) => (im[a][k] + im[b][k]) / 2;
   const sx = mid(11, 12, 'x') * aspect, sy = mid(11, 12, 'y'), hx = mid(23, 24, 'x') * aspect, hy = mid(23, 24, 'y');
-  return { p, v, hx: aspect - hx, foot: Math.max(im[27].y, im[28].y), scale: Math.max(0.03, Math.hypot(sx - hx, sy - hy)), img: im };
+  return { p, v, hx: aspect - hx, hy, sx: aspect - sx, sy, foot: Math.max(im[27].y, im[28].y), scale: Math.max(0.03, Math.hypot(sx - hx, sy - hy)), img: im };
 }
 
 export const LEGS = [J.knL, J.knR, J.anL, J.anR];

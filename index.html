@@ -19,10 +19,10 @@
   <aside class="priv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 21 5v6.5c0 5.4-3.7 9.3-9 11-5.3-1.7-9-5.6-9-11V5z"/><path d="m7.6 12 3.1 3.2 5.8-6.2"/></svg><p><b>Tus imágenes no se guardan ni se envían</b>La cámara se analiza al momento en tu equipo. Al grabar un baile solo se guardan los movimientos, nunca el vídeo, y no salen de tu navegador.</p></aside>
   <button class="mode" id="goDance"><b>Baile</b><span>Graba una coreografía y rétate a seguirla</span></button>
   <div class="two">
-    <button class="mode off" disabled><b>Carrera</b><span>Próximamente</span></button>
-    <button class="mode off" disabled><b>Fiesta</b><span>Próximamente</span></button>
+    <button class="mode m2" id="goRace"><b>Carrera</b><span>Corre, salta y agáchate</span></button>
+    <button class="mode m3" id="goParty"><b>Fiesta</b><span>Tres minijuegos al azar</span></button>
   </div>
-  <div class="row"><button class="btn" id="goChar">Personaje</button><button class="btn" id="goBg">Fondo</button><button class="btn ghost" id="full">Pantalla completa</button><claude-share></claude-share></div>
+  <div class="row"><button class="btn" id="goChar">Personaje</button><button class="btn" id="goBg">Fondo</button><button class="btn" id="goPrizes">Premios</button><button class="btn" id="goCfg">Ajustes</button><claude-share></claude-share></div>
 </section>
 
 <section id="char" class="scr side panel">
@@ -38,15 +38,37 @@
   <footer><button class="btn main" id="bgOk">Listo</button></footer>
 </section>
 
+<section id="prizes" class="scr side panel">
+  <header><button class="btn ghost" data-go="home">Volver</button><h2>Premios</h2><strong id="pzTotal"></strong></header>
+  <div class="body"><p><b id="pzNext"></b> Las estrellas se ganan en los bailes incluidos, en Carrera y en Fiesta. Cuenta tu mejor resultado en cada uno.</p><ul id="pzList"></ul></div>
+</section>
+
+<section id="cfg" class="scr side panel">
+  <header><button class="btn ghost" data-go="home">Volver</button><h2>Ajustes</h2></header>
+  <div class="body">
+    <p class="msg" id="cfgMsg" role="status"></p>
+    <fieldset><legend>Cámara</legend><p>Una prueba de 12 segundos mide el retraso de tu cámara y comprueba la luz y la distancia. <span id="cLag"></span></p><div class="row"><button class="btn" id="cCal">Calibrar</button><button class="btn ghost" id="cLagX">Quitar calibración</button></div></fieldset>
+    <fieldset><legend>Manejar los menús</legend><div class="chips" id="cHand"></div><p class="note">Con la mano, la cámara sigue encendida en los menús. Las imágenes tampoco se guardan ni se envían.</p></fieldset>
+    <fieldset><legend>Efectos</legend><div class="chips" id="cLite"></div><p class="note">El modo ligero quita sombras y resolución para que vaya más fluido en equipos lentos.</p></fieldset>
+    <fieldset><legend>Copia de seguridad</legend><p>Guarda en un archivo tus personajes, bailes, récords y premios. No contiene imágenes.</p><div class="row"><button class="btn" id="cSave">Guardar copia</button><button class="btn ghost" id="cLoad">Recuperar copia</button><input type="file" id="cFile" accept=".json,application/json" hidden></div></fieldset>
+    <div class="row"><button class="btn ghost" id="full">Pantalla completa</button></div>
+  </div>
+</section>
+
+<section id="calib" class="scr">
+  <p id="calMsg" role="status"></p><div class="count" id="calNum"></div><button class="btn" id="calStop">Cancelar</button><div class="track"><i id="calFill"></i></div>
+  <div class="modal" id="calBox" hidden><div class="prepBox"><h2>Resultado</h2><ul id="calList"></ul><div class="row"><button class="btn main" id="calOk">Listo</button><button class="btn ghost" id="calAgain">Repetir</button></div></div></div>
+</section>
+
 <section id="dance" class="scr side panel">
   <header><button class="btn ghost" data-go="home">Volver</button><h2>Coreografías</h2><button class="btn ghost" id="goBg2">Fondo</button></header>
-  <div class="body"><button class="newc" id="goRec"><i aria-hidden="true"></i><span><b>Grabar coreografía</b>Baila delante de la cámara y tu personaje lo aprenderá</span></button><ul id="list"></ul><p id="memo" class="note" hidden>Este navegador no permite guardar: las coreografías se perderán al cerrar la página.</p></div>
+  <div class="body"><button class="newc" id="goRec"><i aria-hidden="true"></i><span><b>Grabar coreografía</b>Baila delante de la cámara y tu personaje lo aprenderá</span></button><p class="msg" id="listMsg" role="alert"></p><ul id="list"></ul><p id="memo" class="note" hidden>Este navegador no permite guardar: las coreografías se perderán al cerrar la página.</p></div>
 </section>
 
 <section id="who" class="scr side panel">
-  <header><button class="btn ghost" data-go="dance">Volver</button><h2>¿Quién baila?</h2></header>
-  <div class="body"><div class="chips" id="whoN"></div><div id="whoSlots"></div><p class="msg" id="whoMsg" role="alert"></p><p id="whoHint"></p><div class="picks" id="whoPick"></div></div>
-  <footer><button class="btn main" id="whoGo">¡A bailar!</button></footer>
+  <header><button class="btn ghost" id="whoBack">Volver</button><h2>¿Quién juega?</h2></header>
+  <div class="body"><div class="chips" id="whoN"></div><fieldset id="whoRule"><legend>Puntuación</legend><div class="chips" id="whoRuleC"></div></fieldset><div id="whoSlots"></div><fieldset><legend id="whoLvT">Dificultad</legend><div class="chips" id="whoLv"></div></fieldset><p class="msg" id="whoMsg" role="alert"></p><p id="whoHint"></p><div class="picks" id="whoPick"></div></div>
+  <footer><button class="btn main" id="whoGo">¡A jugar!</button></footer>
 </section>
 
 <section id="setup" class="scr side panel">
@@ -80,11 +102,11 @@
 
 <section id="review" class="scr">
   <div class="rvTop panel">
-    <label>Nombre<input id="rvName" maxlength="32" autocomplete="off"></label>
-    <div class="fld"><span>Color</span><div class="sw" id="rvTheme"></div></div>
+    <label class="solo">Nombre<input id="rvName" maxlength="32" autocomplete="off"></label>
+    <div class="fld solo"><span>Color</span><div class="sw" id="rvTheme"></div></div>
     <div class="fld"><span>Pasos señalados</span><div class="chips" id="rvDens"></div></div>
-    <label>Empieza en <output id="o0"></output><input type="range" id="t0" step=".1" min="0"></label>
-    <label>Termina en <output id="o1"></output><input type="range" id="t1" step=".1" min="0"></label>
+    <label class="solo">Empieza en <output id="o0"></output><input type="range" id="t0" step=".1" min="0"></label>
+    <label class="solo">Termina en <output id="o1"></output><input type="range" id="t1" step=".1" min="0"></label>
     <div class="row"><button class="btn main" id="rvSave">Guardar</button><button class="btn ghost" id="rvDrop">Descartar</button></div>
     <p class="msg" id="rvMsg" role="status"></p>
   </div>
@@ -94,7 +116,9 @@
 <section id="game" class="scr">
   <div class="score"><b id="gName"></b><strong id="gScore">0</strong><div class="stars" id="gStars"></div></div>
   <div id="multi" hidden></div>
+  <div id="prac" hidden><p id="pInfo" role="status"></p><div class="chips" id="pRate"></div><div class="row"><button class="btn ghost" id="pPrev">Anterior</button><button class="btn ghost" id="pNext">Siguiente</button></div></div>
   <button class="btn" id="gPause">Pausa</button>
+  <div id="ptCard" hidden></div>
   <div id="feed" aria-live="polite"></div>
   <p class="wait" id="gWait" role="status"></p>
   <div class="count" id="count"></div>
@@ -105,10 +129,11 @@
 
 <section id="end" class="scr side panel">
   <header><h2 id="eTitle"></h2></header>
-  <div class="body"><p class="lead" id="eName"></p><div class="stars big" id="eStars"></div><strong class="total" id="eScore"></strong><ol id="eRank"></ol><p id="eBest"></p><div id="eRows"></div></div>
-  <footer><button class="btn main" id="eAgain">Otra vez</button><button class="btn ghost" data-go="dance">Más bailes</button></footer>
+  <div class="body"><p class="lead" id="eName"></p><div class="stars big" id="eStars"></div><strong class="total" id="eScore"></strong><ol id="eRank"></ol><div id="ePrize"></div><p id="eBest"></p><p id="eTip"></p><div id="eRows"></div><p class="note" id="eSlow">El juego va lento en este equipo. Prueba el modo ligero, en Ajustes.</p></div>
+  <footer><button class="btn main" id="eAgain">Otra vez</button><button class="btn" id="ePrac">Practicar los fallos</button><button class="btn ghost" id="eMore">Más bailes</button><button class="btn ghost" id="eHand"></button></footer>
 </section>
 
+<div id="hand" hidden aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10V3.5a1.5 1.5 0 0 1 3 0V10V5a1.5 1.5 0 0 1 3 0v9c0 4.5-2.5 8-6.5 8-3 0-4.5-1.5-6-4L3 13.5a1.6 1.6 0 0 1 2.6-1.7L9 15z"/></svg></div>
 <div id="ytBox" hidden><div id="yt"></div></div>
 <canvas id="pip" hidden aria-label="Tu cámara"></canvas>
 <noscript>Este juego necesita JavaScript.</noscript>

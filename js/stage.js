@@ -12,7 +12,7 @@ export class Stage {
     const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(devicePixelRatio, 1.75));
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(30, 1, .1, 160);
-    this.shift = [0, 0, 1]; this.want = [0, 0, 1]; this.time = 0; this.pulse = 0;
+    this.shift = [0, 0, 1]; this.want = [0, 0, 1]; this.time = 0; this.pulse = 0; this.gap = 1.15; this.view = null;
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
     this.amb = new T.HemisphereLight('#ffffff', '#ffc9b8', 1.7); const s = this.sun = new T.DirectionalLight('#ffffff', 2.4); s.castShadow = true; s.shadow.mapSize.set(2048, 2048);
     Object.assign(s.shadow.camera, { left: -8, right: 8, top: 7, bottom: -5, near: .5, far: 26 }); s.shadow.bias = -.0006; s.shadow.normalBias = .02; s.shadow.radius = 3; this.scene.add(this.amb, s, s.target);
@@ -39,8 +39,20 @@ export class Stage {
   theme(n) { const [a, b, c] = THEMES[n] || THEMES.coral; this.u.a.value.set(a); this.u.b.value.set(b); this.floorU.a.value.set(c); this.cols = [a, c]; this.bg?.theme?.(a, c); document.documentElement.style.setProperty('--tema', a); document.documentElement.style.setProperty('--tema2', c); }
   /** De 1 a 4 personajes, de izquierda a derecha. */
   setCast(chars) { this.count = chars.length; this.cast.forEach((a, i) => { const on = i < chars.length; a.root.visible = this.shadows[i].visible = on; if (on) { const k = JSON.stringify(chars[i]); if (a.key !== k) { a.build(chars[i]); a.key = k; } } }); }
-  slotX(i) { return (i - (this.count - 1) / 2) * 1.15; }
+  slotX(i) { return (i - (this.count - 1) / 2) * this.gap; }
   pose(p, x, y) { for (let i = 0; i < this.count; i++) this.cast[i].pose(p, x + this.slotX(i), y); }
+  runner(i, p, x, y, z) { this.cast[i].pose(p, x, y, true); this.cast[i].root.position.z = z; }
+  /** Mundo propio de un juego (la pista de Carrera) en lugar del fondo elegido; null lo quita. */
+  world(w, view = null) {
+    if (this.own) { this.scene.remove(this.own.g); this.own.g.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } }); this.own = null; } this.view = view;
+    if (!w) return this.background(this.bgId); this.own = w; this.bg.g.visible = false; for (const m of this.burstBits) m.visible = false; this.scene.add(w.g); this.light(w);
+  }
+  /** Objetos sueltos de un minijuego. */
+  extra(g) { if (this.add) this.scene.remove(this.add); this.add = g; if (g) this.scene.add(g); }
+  light(b) { const [c, i, p] = b.sun, [a, d, k] = b.amb; this.sun.color.set(c); this.sun.intensity = i; this.sun.position.set(...p); this.amb.color.set(a); this.amb.groundColor.set(d); this.amb.intensity = k; this.scene.fog = b.fog ? new T.Fog(...b.fog) : null; }
+  poseOne(i, p, x = 0, y = 0) { this.cast[i].pose(p, x + this.slotX(i), y); }
+  /** Modo ligero: sin sombras, menos resolución y menos confeti. */
+  setLite(on) { this.lite = on; this.r.setPixelRatio(on ? 1 : Math.min(devicePixelRatio, 1.75)); this.sun.castShadow = !on; this.size(); }
   /** Retrato de un personaje, dibujado con el mismo renderizador. */
   portrait(ch, pose, size = 168) {
     if (!this.ps) { this.ps = new T.Scene(); this.ps.add(new T.HemisphereLight('#ffffff', '#ffd9cc', 1.9)); const l = new T.DirectionalLight('#ffffff', 2.2); l.position.set(-2, 3, 5); this.ps.add(l); this.pa = new Avatar(); this.ps.add(this.pa.root); this.pc = new T.PerspectiveCamera(20, 1, .1, 20); }
@@ -50,8 +62,7 @@ export class Stage {
   }
   background(id) {
     if (!SCENES[id]) id = 'rayos'; if (this.bg) this.bg.g.visible = false; const b = this.bg = getScene(id); this.bgId = id; if (!b.g.parent) this.scene.add(b.g); b.g.visible = true;
-    for (const m of this.burstBits) m.visible = !!b.rays; const [c, i, p] = b.sun, [a, d, k] = b.amb; this.sun.color.set(c); this.sun.intensity = i; this.sun.position.set(...p); this.amb.color.set(a); this.amb.groundColor.set(d); this.amb.intensity = k;
-    this.scene.fog = b.fog ? new T.Fog(...b.fog) : null; b.theme?.(...this.cols);
+    for (const m of this.burstBits) m.visible = !!b.rays; this.light(b); b.theme?.(...this.cols);
   }
   /** Miniatura de un fondo; se dibuja y se restaura en el mismo fotograma. */
   thumb(id, w = 320, h = 180) {
@@ -61,14 +72,14 @@ export class Stage {
   size() { const c = this.r.domElement, w = c.clientWidth || 1, h = c.clientHeight || 1; this.w = w; this.h = h; this.r.setSize(w, h, false); this.cam.aspect = w / h; }
   /** x,y: fracción de pantalla que se desplaza el personaje; z: tamaño relativo. */
   frame(x, y, z) { this.want = [x, y, z]; }
-  burst(n = 60) { let k = 0; for (const b of this.bits) { if (b.y > -1 || k++ >= n) continue; Object.assign(b, { x: (Math.random() - .5) * 2.4, y: .6 + Math.random(), z: (Math.random() - .3) * 1.2, vx: (Math.random() - .5) * 2.2, vy: 2 + Math.random() * 2.6, r: Math.random() * 6 }); } }
+  burst(n = 60) { if (this.lite) n = Math.ceil(n / 4); let k = 0; for (const b of this.bits) { if (b.y > -1 || k++ >= n) continue; Object.assign(b, { x: (Math.random() - .5) * 2.4, y: .6 + Math.random(), z: (Math.random() - .3) * 1.2, vx: (Math.random() - .5) * 2.2, vy: 2 + Math.random() * 2.6, r: Math.random() * 6 }); } }
   render(dt, beat = 0) {
     this.time += dt; this.pulse += (beat - this.pulse) * Math.min(1, dt * 14); this.u.t.value = this.time; this.u.k.value = this.pulse * this.pulse;
     const e = Math.min(1, dt * 5); this.shift = this.shift.map((v, i) => v + (this.want[i] - v) * e);
     const [sx, sy, z] = this.shift, narrow = Math.max(1, .62 / this.cam.aspect); // en pantallas estrechas, más lejos
-    const need = this.count > 1 ? ((this.count - 1) * 1.15 + 1.9) / (.536 * this.cam.aspect) : 0, D = Math.max(5.3 * narrow / z, need); this.cam.position.set(Math.sin(this.time * .3) * .42, 1.25 + Math.sin(this.time * .21) * .06, D); this.cam.lookAt(0, .98, 0);
-    this.cam.setViewOffset(this.w, this.h, -sx * this.w, -sy * this.h, this.w, this.h); this.cam.updateProjectionMatrix();
-    this.bg.tick?.(this.time, this.pulse); this.cast.forEach((a, i) => { if (!a.root.visible) return; const p = a.root.position, air = Math.max(0, p.y + (a.joints?.low || 0)); this.shadows[i].position.x = p.x; this.shadows[i].scale.setScalar((1 - Math.min(.6, air)) * (a.char.kid ? .75 : 1)); });
+    const need = this.count > 1 ? ((this.count - 1) * this.gap + 1.9) / (.536 * this.cam.aspect) : 0, D = Math.max(5.3 * narrow / z, need); if (this.view) { const { pos, look } = this.view; this.cam.position.set(pos[0], pos[1], pos[2] * Math.max(1, 1.15 / this.cam.aspect)); this.cam.lookAt(...look); } else { this.cam.position.set(Math.sin(this.time * .3) * .42, 1.25 + Math.sin(this.time * .21) * .06, D); this.cam.lookAt(0, .98, 0); }
+    this.cam.fov = this.view ? 46 : 30; this.cam.setViewOffset(this.w, this.h, this.view ? 0 : -sx * this.w, this.view ? 0 : -sy * this.h, this.w, this.h); this.cam.updateProjectionMatrix();
+    this.bg.tick?.(this.time, this.pulse); this.cast.forEach((a, i) => { if (!a.root.visible) return; const p = a.root.position, air = Math.max(0, p.y + (a.joints?.low || 0)); this.shadows[i].position.x = p.x; this.shadows[i].position.z = p.z; this.shadows[i].scale.setScalar((1 - Math.min(.6, air)) * (a.char.kid ? .75 : 1)); });
     this.bits.forEach((b, i) => { if (b.y > -1) { b.vy -= 5 * dt; b.vy = Math.max(-1.1, b.vy); b.x += b.vx * dt; b.vx *= .985; b.y += b.vy * dt; b.r += dt * 5; } M.compose(PV.set(b.x || 0, b.y, b.z || 0), Q.setFromEuler(E.set(b.r || 0, (b.r || 0) * .7, 0)), ONE); this.conf.setMatrixAt(i, M); }); this.conf.instanceMatrix.needsUpdate = true;
     this.r.render(this.scene, this.cam);
   }

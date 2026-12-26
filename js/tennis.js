@@ -67,7 +67,7 @@ const pock = v => { beep(0, 240, .3 * v, .07); beep(0, 760, .12 * v, .04); };
 export function tennisMode(x) {
   const what = { id: 'tenis', mode: 'tenis', name: 'Tenis', sport: true, sides: true };
   async function start() {
-    const ps = x.players(), n = ps.length, coop = n === 2 && x.rule() === 'equipo', pool = x.chars().filter(c => !ps.includes(c) && !!c.model === !!ps[0].model).sort(() => Math.random() - .5), cpu = k => pool[k] || ps[0];
+    const ps = x.players(), n = ps.length, coop = n === 2 && x.rule() === 'equipo', pool = x.chars().filter(c => !ps.includes(c) && !!c.model === !!ps[0].model && c.style === ps[0].style).sort(() => Math.random() - .5), cpu = k => pool[k] || ps[0];
     // cast: primero el lado de cerca y luego el de lejos
     const near = n === 1 ? 1 : n === 2 && !coop ? 1 : 2, cast = n === 1 ? [ps[0], cpu(0)] : n === 2 ? (coop ? [...ps, cpu(0), cpu(1)] : ps) : n === 3 ? [...ps, cpu(0)] : ps, hum = ps.map((_, i) => i), dbl = near === 2, vsCpu = n === 1 || coop;
     const lvs = x.levels(), sc = new Score(), clock = new Player(null, { lead: 3.5, ticks: true }), w = world();

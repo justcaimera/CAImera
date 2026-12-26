@@ -112,23 +112,24 @@ function gallery(box, active, cb, only = () => true) { box.replaceChildren(...ch
 const lastOf = {}; // último personaje usado de cada estilo
 let picT; function setChar(k, v) { char[k] = v; saveChars(); if (k !== 'name') stage.setCast([char]); clearTimeout(picT); picT = setTimeout(charGallery, 350); }
 function useChar(c) { char = c; players[0] = c.id; ls.set('players', players); stage.setCast([char]); charForm(); }
-function charGallery() { if (screen === 'char') { const real = !!char.model; chips($('charKind'), [[true, 'Realistas'], [false, 'Infantiles']], real, v => { if (v === !!char.model) return; lastOf[real] = char.id; useChar(chars.find(c => c.id === lastOf[v]) || chars.find(c => !!c.model === v)); $('charPick').scrollLeft = 0; }); gallery($('charPick'), char.id, useChar, c => !!c.model === real); } $('delChar').hidden = !!char.preset || chars.length < 2; }
-$('newChar').onclick = () => { const c = { ...randomChar('Personaje ' + (chars.filter(x => !x.preset).length + 1)), id: 'p' + Date.now(), kind: 'Propio' }; chars.unshift(c); saveChars(); useChar(c); $('charPick').scrollLeft = 0; };
+const styleOf = c => c.model ? 'real' : c.style === 'anim' ? 'anim' : 'toy';
+function charGallery() { if (screen === 'char') { const now = styleOf(char); chips($('charKind'), [['real', 'Realistas'], ['anim', 'Animación'], ['toy', 'Infantiles']], now, v => { if (v === styleOf(char)) return; lastOf[now] = char.id; useChar(chars.find(c => c.id === lastOf[v]) || chars.find(c => styleOf(c) === v)); $('charPick').scrollLeft = 0; }); gallery($('charPick'), char.id, useChar, c => styleOf(c) === now); } $('delChar').hidden = !!char.preset || chars.length < 2; }
+$('newChar').onclick = () => { const c = { ...randomChar('Personaje ' + (chars.filter(x => !x.preset).length + 1), styleOf(char) === 'toy' ? '' : 'anim'), id: 'p' + Date.now(), kind: 'Propio' }; chars.unshift(c); saveChars(); useChar(c); $('charPick').scrollLeft = 0; };
 $('delChar').onclick = () => { const b = $('delChar'); if (b.textContent !== '¿Seguro?') { b.textContent = '¿Seguro?'; setTimeout(() => { b.textContent = 'Borrar'; }, 2500); return; } b.textContent = 'Borrar'; chars = chars.filter(c => c !== char); saveChars(); players = players.map(id => byId(id).id); useChar(byId(players[0])); };
 function charForm() {
   const F = $('charForm'), out = [], name = el('input', { id: 'cname', maxLength: 16, value: char.name, autocomplete: 'off', placeholder: 'Escribe tu nombre' });
   name.oninput = () => setChar('name', name.value); out.push(el('label', {}, 'Nombre', name));
   const sl = el('div', { className: 'grid2' });
   for (const [k, t] of [['height', 'Altura'], ...(char.model ? [] : [['build', 'Complexión'], ['shoulders', 'Hombros'], ['hips', 'Caderas']])]) { const r = el('input', { type: 'range', min: 0, max: 1, step: .05, value: char[k], id: 'c-' + k }); r.oninput = () => setChar(k, +r.value); sl.append(el('label', {}, t, r)); }
-  if (char.model) { F.replaceChildren(...out, sl, el('p', { className: 'note', textContent: 'La cara, el pelo y la ropa de las personas realistas vienen con el modelo. Para cambiarlo todo, elige un personaje infantil.' + (GFX.real ? '' : ' Tienes puesto el modo ligero, que las dibuja como muñecos: puedes quitarlo en Ajustes.') })); charGallery(); return; }
+  if (char.model) { F.replaceChildren(...out, sl, el('p', { className: 'note', textContent: 'La cara, el pelo y la ropa de las personas realistas vienen con el modelo. Para cambiarlo todo, elige un personaje de Animación o Infantil.' + (GFX.real ? '' : ' Tienes puesto el modo ligero, que las dibuja como muñecos: puedes quitarlo en Ajustes.') })); charGallery(); return; }
   const colors = (k, t, list) => { const b = el('div', { className: 'sw' }); swatches(b, list.map(c => [c, c]), char[k], v => setChar(k, v), t); out.push(el('fieldset', {}, el('legend', { textContent: t }), b)); };
   const opts = (k, t, o) => { const b = el('div', { className: 'chips' }); chips(b, Object.entries(o).map(([v, n]) => [v, n, locked(k, v)]), char[k], v => setChar(k, v)); out.push(el('fieldset', {}, el('legend', { textContent: t }), b)); };
-  const age = el('div', { className: 'chips' }); chips(age, [[true, 'Infantil'], [false, 'Adulto']], !!char.kid, v => setChar('kid', v)); out.push(el('fieldset', {}, el('legend', { textContent: 'Edad' }), age));
-  out.push(sl); colors('skin', 'Piel', OPTIONS.skin); opts('hair', 'Peinado', OPTIONS.hair); colors('hairColor', 'Color de pelo', OPTIONS.hairColor);
+  const age = el('div', { className: 'chips' }); chips(age, [[true, char.style ? 'Niño o niña' : 'Infantil'], [false, 'Adulto']], !!char.kid, v => setChar('kid', v)); out.push(el('fieldset', {}, el('legend', { textContent: 'Edad' }), age));
+  out.push(sl); colors('skin', 'Piel', OPTIONS.skin); if (char.style) colors('eyes', 'Ojos', OPTIONS.eyes); opts('hair', 'Peinado', OPTIONS.hair); colors('hairColor', 'Color de pelo', OPTIONS.hairColor);
   opts('top', 'Parte de arriba', OPTIONS.top); colors('topColor', 'Color de arriba', OPTIONS.cloth); opts('bottom', 'Parte de abajo', OPTIONS.bottom); colors('bottomColor', 'Color de abajo', OPTIONS.cloth);
   colors('shoes', 'Zapatillas', OPTIONS.cloth); opts('extra', 'Complemento', OPTIONS.extra); colors('glove', 'Color del complemento', OPTIONS.cloth); F.replaceChildren(...out); charGallery();
 }
-$('random').onclick = () => { if (char.model) { const o = chars.filter(c => c.model && c !== char); useChar(o[Math.floor(Math.random() * o.length)]); stage.burst(30); return; } Object.assign(char, randomChar(char.name)); saveChars(); stage.setCast([char]); charForm(); stage.burst(30); };
+$('random').onclick = () => { if (char.model) { const o = chars.filter(c => c.model && c !== char); useChar(o[Math.floor(Math.random() * o.length)]); stage.burst(30); return; } Object.assign(char, randomChar(char.name, char.style)); saveChars(); stage.setCast([char]); charForm(); stage.burst(30); };
 
 // ---------- lista de coreografías
 let choreos = [], listed = 0;

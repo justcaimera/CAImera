@@ -45,6 +45,12 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 | `js/ytsearch.js`, `js/config.js` | Buscador de YouTube y su clave |
 | `js/picto.js` | Figuras del siguiente paso |
 | `js/avatar.js` | Personajes 3D |
+| `js/anim.js` | Personajes de estilo Animación |
+| `js/club.js` | Torneo, reto del día y perfiles |
+| `js/probe.js` | Prueba de movimientos y guía inicial |
+| `js/voice.js` | Voz que avisa y anima |
+| `js/edit.js` | Corrección de pasos grabados |
+| `js/install.js`, `sw.js` | Instalación y juego sin conexión |
 | `js/rig.js`, `models/` | Personas realistas: esqueleto y modelos |
 | `js/stage.js`, `js/scenes.js` | Escenario, luces y fondos |
 | `js/music.js` | Ritmos sintetizados y reloj de audio |
@@ -59,6 +65,9 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 - [x] Deportes: Tenis, Boxeo, Bolos, Portero, Béisbol, Baloncesto y Golf
 - [x] Aventura, Muros y Retos con vídeo
 - [x] Entrenamiento funcional y Estiramientos, de pie o en silla
+- [x] Torneo, reto del día y progreso de cada jugador
+- [x] Envío de coreografías en un archivo, sin vídeo ni imágenes
+- [x] Personajes realistas, de animación e infantiles
 
 ## Créditos y aviso legal
 

@@ -23,7 +23,7 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 | Archivo | Contenido |
 | --- | --- |
 | `js/main.js` | Pantallas, grabación, repaso y partida |
-| `js/tracker.js` | Cámara y detección de pose |
+| `js/tracker.js`, `js/detector.js` | Cámara y detección de pose, en un hilo aparte para no frenar el dibujo |
 | `js/body.js` | Esqueleto común y cinemática |
 | `js/choreo.js` | Limpieza de la grabación, detección de pasos y puntuación |
 | `js/dances.js` | Bailes incluidos |

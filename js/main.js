@@ -279,7 +279,7 @@ $('vid').onchange = async () => {
   let buffer = null, aud = { kind: 'none' }; try { buffer = await decode(file); aud = { kind: 'blob', blob: toWav(buffer, 240) }; /* nunca el vídeo */ } catch { /* vídeo sin sonido */ }
   $('busyTitle').textContent = 'Aprendiendo los pasos del vídeo'; $('busyStop').hidden = false; const S = [], max = Math.min(240, v.duration);
   await v.play(); let halt = false; $('busyStop').onclick = () => { halt = true; };
-  await new Promise(ok => { let cost = 0; const go = () => { const a = performance.now(), t = v.currentTime, f = trk.detect(v); if (f !== undefined) { S.push({ t, f: f[0] || null }); cost += (performance.now() - a - cost) * .2; v.playbackRate = Math.min(1, Math.max(.25, 45 / cost)); } // en equipos lentos, el vídeo va más despacio
+  await new Promise(ok => { let cost = 0; const go = async () => { const a = performance.now(), t = v.currentTime, f = await trk.analyze(v).catch(() => null); if (f) { S.push({ t, f: f[0] || null }); cost += (performance.now() - a - cost) * .2; v.playbackRate = Math.min(1, Math.max(.25, 45 / cost)); } // en equipos lentos, el vídeo va más despacio
     $('busyBar').value = v.currentTime / max; if (v.ended || halt || v.currentTime >= max) ok(); else requestAnimationFrame(go); }; go(); });
   const d = Math.min(max, v.currentTime); v.pause(); $('busyStop').hidden = true; URL.revokeObjectURL(v.src); if (d < 3) return fail('El vídeo debe durar al menos 3 segundos.'); finishTake(S, d, aud, buffer);
 };
@@ -540,7 +540,7 @@ function loop(now) {
   requestAnimationFrame(loop); if (front?.isConnected && !front.classList.contains('out')) { prev = now; return; } // detrás de la portada no se dibuja nada
   const real = (now - prev) / 1000, dt = Math.min(.1, real); prev = now; idle += dt;
   const paused = screen === 'game' && !$('paused').hidden, menu = hand.on && (paused || !['game', 'rec', 'prep', 'busy', 'calib'].includes(screen));
-  if (trk.camOn() && (onFrame || menu)) { const at = performance.now(), f = trk.detect(); if (f !== undefined) { lagS = .08 + (performance.now() - at) / 1000; if (f.length || now - liveAt > 400) live = f; if (f.length) liveAt = now; if (menu) hand.see(f, trk.cam.videoWidth / trk.cam.videoHeight); else onFrame?.(f); } }
+  if (trk.camOn() && (onFrame || menu)) { const f = trk.detect(); if (f !== undefined) { lagS = .08 + trk.delay() / 1000; if (f.length || now - liveAt > 400) live = f; if (f.length) liveAt = now; if (menu) hand.see(f, trk.cam.videoWidth / trk.cam.videoHeight); else onFrame?.(f); } }
   hand.step(dt, menu); if (!pip.hidden) drawPip();
   const calm = MENU.includes(screen); if (calm && now - drawn < 30) return; const sdt = Math.min(.1, (now - drawn) / 1000); drawn = now; stage.rhythm(calm); // en los menús bastan 30 imágenes por segundo
   let c = demo, t = idle % demo.duration;

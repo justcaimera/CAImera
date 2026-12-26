@@ -37,7 +37,8 @@ function part(bpm, seq, every, bounceK = 9, side = 0) {
     const a = full(keys[c].k), z = full(keys[c + 1].k), d = Math.min(1.5, keys[c + 1].b - keys[c].b);
     let u = Math.min(1, Math.max(0, (b - (keys[c + 1].b - d)) / d)); u = u * u * (3 - 2 * u);
     const L = (q, w) => Array.isArray(q) ? Array.from({ length: Math.max(q.length, w.length) }, (_, r) => (q[r] || 0) * (1 - u) + (w[r] || 0) * u) : q * (1 - u) + w * u;
-    const k = {}; for (const q in a) k[q] = L(a[q], z[q]);
+    const k = {}; for (const q in a) k[q] = L(a[q], z[q]); // el antebrazo y el tronco llegan un poco después que el brazo y las piernas
+    let w = Math.min(1, Math.max(0, (b - .11 - (keys[c + 1].b - d)) / d)); if (keys[c + 1].b - d < .001 || c === 0) w = u; else w = w * w * (3 - 2 * w); for (const q of ['aR', 'aL']) k[q][1] = (a[q][1] || 0) * (1 - w) + (z[q][1] || 0) * w; k.lean = a.lean * (1 - w) + z.lean * w;
     const bounce = bounceK * (0.5 + 0.5 * Math.cos(b * Math.PI * 2)); // rebote de rodillas al ritmo
     for (const S of ['lR', 'lL']) { k[S][0] += bounce; k[S][1] -= bounce * 0.8; }
     P.set(poseFromAngles(k), i * NJ * 3); X[i] = k.x; G[i] = k.g; O[i] = k.off;
@@ -48,6 +49,16 @@ function dance(id, name, level, track, theme, every, ...seqs) {
   const pair = seqs.some(s => s.includes('>')), ps = seqs.map((s, i) => part(TRACKS[track].bpm, s, every, 9, pair ? i % 2 ? -1 : 1 : 0)), dur = Math.min(...ps.map(p => p.duration));
   return { ...ps[0], duration: dur, parts: ps.slice(1), id, name, level, audioStart: 0, theme, audio: { kind: 'track', id: track }, demo: true, ...(pair ? { cross: true } : {}) };
 }
+/** Bailes de personas reales: captura de movimiento de la Universidad Carnegie Mellon (mocap.cs.cmu.edu), de uso libre. Los prepara tools/mocap.py. */
+let stepsP; const steps = () => stepsP ||= fetch(new URL(`../moves/pasos.json${new URL(import.meta.url).search}`, import.meta.url)).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+async function real(id, name, level, track, theme) {
+  const r = await fetch(new URL(`../moves/${id}.bin${new URL(import.meta.url).search}`, import.meta.url)); if (!r.ok) throw new Error(r.status); const b = await r.arrayBuffer(), n = new DataView(b).getInt32(0, true), q = new Int16Array(b.slice(4)); let at = 0;
+  const take = (len, k) => { const o = new Float32Array(len); for (let i = 0; i < len; i++) o[i] = q[at++] / k; return o; }, k = { n, P: take(n * NJ * 3, 25000), X: take(n, 10000), Y: take(n, 10000), G: take(n, 10000), legs: true, duration: n / FPS };
+  const list = (await steps())[id], still = Object.fromEntries(list.map(([t, ...v]) => [t, v])), mv = list.map(([t], i) => ({ t, gold: i === list.length - 1 || i === list.length >> 1 }));
+  return { ...k, still, moves: mv, id, name, level, audioStart: 0, theme, audio: { kind: 'track', id: track }, demo: true, real: true };
+}
+/** Si no se pueden descargar, el juego sigue con los demás bailes. */
+export const realDances = () => Promise.all([['sesenta', 'Años 60', 'Fácil', 'twist', 'sol'], ['charleston', 'Charlestón', 'Normal', 'swing', 'turquesa'], ['india', 'Danza india', 'Difícil', 'raga', 'rosa']].map(a => real(...a).catch(e => (console.info('Baile', a[0], e.message), null)))).then(l => l.filter(Boolean));
 /** Serie suelta de posturas, sin rebote; la usa Fiesta. */
 export const sequence = (bpm, seq, every) => part(bpm, seq, every, 0);
 /** Posturas con nombre para el editor de pasos. */

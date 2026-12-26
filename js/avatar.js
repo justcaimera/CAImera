@@ -4,7 +4,9 @@ import { solve } from './body.js';
 import { locked } from './prizes.js';
 import { GFX, fx } from './gfx.js';
 import { PEOPLE, Rig, loadPerson } from './rig.js';
-import { buildAnim, orient, blink } from './anim.js';
+import { buildAnim, orient, express } from './anim.js';
+import { Life } from './life.js';
+import { hang, swing } from './sway.js';
 
 export const OPTIONS = {
   skin: ['#ffe0c7', '#f3c19c', '#dea077', '#c17f55', '#99603c', '#704127', '#4b2a1a', '#7ad1ff'],
@@ -55,8 +57,10 @@ outline.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#inclu
 
 const Y = new T.Vector3(0, 1, 0), v1 = new T.Vector3(), v2 = new T.Vector3(), m4 = new T.Matrix4(), V = a => new T.Vector3(...a);
 
+const SKIRT = { len: .3, max: .28, k: 170, c: 13, back: false, hang: .7 };
 export class Avatar {
-  constructor() { this.root = new T.Group(); this.turn = 0; }
+  /** live: se mueve en el escenario, con peso e inercia; si no, es un retrato quieto. */
+  constructor(live = false) { this.root = new T.Group(); this.turn = 0; this.life = live ? new Life() : null; }
   /** Las personas realistas se descargan aparte: hasta que llegan, no se dibuja nada. En modo ligero se usa el muñeco. */
   build(c) {
     const me = ++this.turn; this.rig?.dispose(); this.rig = null; this.toy({ ...c, ...(c.model ? LOOKS[c.model] : {}) }); this.char = c; this.waiting = false; if (!c.model || !GFX.real) return; this.root.clear(); this.waiting = true;
@@ -65,7 +69,7 @@ export class Avatar {
 
   toy(c) {
     this.root.traverse(o => { o.geometry?.dispose(); if (o.material && o.material !== outline && o.material !== fires) o.material.dispose(); });
-    this.root.clear(); this.char = c; this.eyes = null;
+    this.root.clear(); this.char = c; this.eyes = this.fingers = this.mouth = this.sway = null;
     const kid = c.kid, h = (.9 + c.height * .2) * (kid ? .66 : 1), fat = (.84 + c.build * .5) * (kid ? .84 : 1), wide = kid ? .76 : 1, mats = {};
     const mat = col => { const k = col === c.skin && mat.k !== 'metal' ? 'skin' : mat.k; return mats[k + col] ||= GFX.real ? real(col, k) : new T.MeshToonMaterial({ color: col, gradientMap: ramp }); }; mat.k = 'cloth';
     const d = this.d = { torso: .47 * h, shoulder: (.15 + c.shoulders * .06 + c.build * .015) * wide, hip: (.075 + c.hips * .035 + c.build * .01) * wide, upArm: .26 * h, foreArm: .24 * h, hand: .05, thigh: .42 * h, shin: .42 * h, foot: kid ? .1 : .13, ankle: kid ? .062 : .075, neck: kid ? .05 : .075, head: .13 };
@@ -101,7 +105,7 @@ export class Avatar {
     if (c.top === 'lentejuelas') { const q = this.shiny(tc); body.material = q; for (const s of ['L', 'R']) S['us' + s].m.material = q; }
     if (c.extra === 'alas') this.wings(c, mesh, L);
     const pel = mesh(lathe([[.0001, -.09], [hp * .55, -.085], [hp * .92, -.02], [hp, L * .08], [hp * .97, L * .2], [.0001, L * .2]]), bc, this.torso); pel.scale.z = .74 + c.build * .1;
-    if (c.bottom === 'falda') { const k = mesh(lathe([[hp * .9, L * .02], [hp * 1.6, -.235], [hp * 1.72, -.225], [hp * 1.72, -.2], [hp * 1.12, L * .05], [hp * .98, L * .2]]), bc, this.torso); k.scale.z = .85; }
+    if (c.bottom === 'falda') { const k = mesh(lathe([[hp * .9, L * .02], [hp * 1.6, -.235], [hp * 1.72, -.225], [hp * 1.72, -.2], [hp * 1.12, L * .05], [hp * .98, L * .2]]), bc, this.torso); k.scale.z = .85; hang(this, this.torso, [0, L * .1, 0], [k], SKIRT); }
     if (c.top === 'sudadera') { const hood = mesh(new T.TorusGeometry(.075, .032, 10, 24), tc, this.torso); hood.position.set(0, L * 1.02, -.015); hood.rotation.x = Math.PI / 2 - .25; }
     seg('nk', 'chest', 'neck', d.neck + .03, .044 * F, .042 * F, skin);
     mat.k = 'hair'; this.buildHead(c, mesh, mat);
@@ -128,11 +132,11 @@ export class Avatar {
     if (c.hair === 'rapado') cap(.1335, .012, -.002, 1.35);
     if (c.hair === 'corto') { cap(.142, .015, -.004, 1.55); if (!hat) for (let i = 0; i < 5; i++) sph(.042, hc, -.07 + i * .036, .118 + Math.sin(i / 4 * 3.14) * .018, .062); }
     if (c.hair === 'afro') { sph(.165, hc, 0, hat ? .02 : .075, -.045, 1.12, hat ? .85 : 1, .95); for (const s of [-1, 1]) sph(.08, hc, s * .125, .02, -.035); }
-    if (c.hair === 'largo') { cap(.143, .014, -.004, 1.55); sph(.13, hc, 0, -.09, -.065, 1.08, 1.5, .55); for (const s of [-1, 1]) sph(.045, hc, s * .118, -.085, .012, .8, 2.6, 1); }
-    if (c.hair === 'coleta') { cap(.142, .014, -.004, 1.55); sph(.04, c.glove, 0, .1, -.13); sph(.06, hc, 0, .05, -.2, .9, 1.7, .9); sph(.045, hc, 0, -.07, -.215, .8, 1.6, .8); }
+    if (c.hair === 'largo') { cap(.143, .014, -.004, 1.55); const b = [sph(.13, hc, 0, -.09, -.065, 1.08, 1.5, .55)]; for (const s of [-1, 1]) b.push(sph(.045, hc, s * .118, -.085, .012, .8, 2.6, 1)); hang(this, H, [0, .03, -.05], b, { max: .4, len: .3 }); }
+    if (c.hair === 'coleta') { cap(.142, .014, -.004, 1.55); sph(.04, c.glove, 0, .1, -.13); hang(this, H, [0, .1, -.15], [sph(.06, hc, 0, .05, -.2, .9, 1.7, .9), sph(.045, hc, 0, -.07, -.215, .8, 1.6, .8)], { len: .22, k: 120, c: 8 }); }
     if (c.hair === 'monos') { cap(.142, .014, -.004, 1.55); for (const s of [-1, 1]) sph(.066, hc, s * .105, .145, -.03); }
     if (c.hair === 'cresta') { cap(.133, .012, -.002, 1.3); if (!hat) for (let i = 0; i < 6; i++) { const a = -.5 + i * .42; sph(.045, hc, 0, Math.cos(a) * .165, Math.sin(-a) * .15 + .01, .55, 1.25, 1.1); } }
-    if (c.hair === 'trenzas') { cap(.142, .014, -.004, 1.55); for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) sph(.04 - i * .003, hc, s * (.128 + i * .006), -.06 - i * .052, -.02, 1, .95, 1); sph(.022, c.glove, s * .152, -.31, -.02); } }
+    if (c.hair === 'trenzas') { cap(.142, .014, -.004, 1.55); for (const s of [-1, 1]) { const b = []; for (let i = 0; i < 5; i++) b.push(sph(.04 - i * .003, hc, s * (.128 + i * .006), -.06 - i * .052, -.02, 1, .95, 1)); b.push(sph(.022, c.glove, s * .152, -.31, -.02)); hang(this, H, [s * .125, -.03, -.02], b, { len: .26, max: .6, k: 110, c: 8 }); } }
     if (c.hair === 'fuego') { cap(.14, .014, -.004, 1.5); this.fire(mesh); }
     this.extras(c, mesh, mat, sph);
   }
@@ -148,14 +152,15 @@ export class Avatar {
   }
 
   /** away: de espaldas, conservando la derecha en su sitio (para correr hacia el fondo). */
-  pose(p, x = 0, y = 0, away = false) {
-    this.args = [p, x, y, away]; const o = solve(p, this.d); if (away) { const seen = new Set(); for (const k in o) { const v = o[k]; if (Array.isArray(v) && !seen.has(v)) { seen.add(v); v[2] *= -1; } } for (const k of ['shDir', 'hipDir', 'headX']) o[k] = o[k].map(q => -q); }
-    const g = this.root; this.joints = o; if (this.rig) { o.low = this.rig.pose(o, away); g.position.set(x, y - o.low, 0); return; }
-    g.position.set(x, y - o.low, 0);
+  pose(p, x = 0, y = 0, away = false, z = 0, grip = true) {
+    this.args = [p, x, y, away, z, grip]; const life = this.life, o = solve(life ? life.filter(p, x) : p, this.d); if (away) { const seen = new Set(); for (const k in o) { const v = o[k]; if (Array.isArray(v) && !seen.has(v)) { seen.add(v); v[2] *= -1; } } for (const k of ['shDir', 'hipDir', 'headX']) o[k] = o[k].map(q => -q); }
+    if (life) { const s = life.apply(o, this.d, x, y, z, grip); x += s[0]; z += s[1]; }
+    const g = this.root, dt = life?.dt || 0; this.joints = o; if (this.rig) { o.low = this.rig.pose(o, away, life); g.position.set(x, y - o.low, z); this.rig.sway(dt); return; }
+    g.position.set(x, y - o.low, z);
     for (const k in this.parts) { const s = this.parts[k], a = v1.set(...o[s.a]), b = v2.set(...o[s.b]); s.m.position.copy(a); if (s.o) { orient(s, o, away); continue; } s.m.quaternion.setFromUnitVectors(Y, b.sub(a).normalize()); }
-    if (this.eyes) blink(this);
+    if (this.eyes) express(this, life);
     const basis = (obj, X, U) => { const u = V(U).normalize(), z = V(X).cross(u).normalize(), xx = u.clone().cross(z); obj.quaternion.setFromRotationMatrix(m4.makeBasis(xx, u, z)); };
     basis(this.torso, o.shDir.map((q, i) => q + o.hipDir[i] * .6), o.up); this.torso.position.set(...o.pelvis);
-    basis(this.head, o.headX, o.headY); this.head.position.set(...o.head);
+    basis(this.head, o.headX, o.headY); this.head.position.set(...o.head); if (life) { this.torso.scale.set(1 + life.breath * .006, 1, 1 + life.breath * .016); swing(this, dt); }
   }
 }

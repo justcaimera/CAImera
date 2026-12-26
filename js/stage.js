@@ -34,7 +34,7 @@ export class Stage {
         #include <colorspace_fragment>
         }` })); floor.rotation.x = -Math.PI / 2; this.burstBits = [back, floor]; this.scene.add(back, floor);
     this.shadows = [0, 1, 2, 3].map(() => { const m = new T.Mesh(new T.PlaneGeometry(1.15, .85), new T.MeshBasicMaterial({ map: soft(), transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .014; this.scene.add(m); return m; });
-    this.cast = [0, 1, 2, 3].map(() => { const a = new Avatar(); this.scene.add(a.root); return a; }); this.avatar = this.cast[0]; this.setCast([DEFAULT_CHAR]);
+    this.cast = [0, 1, 2, 3].map(() => { const a = new Avatar(true); this.scene.add(a.root); return a; }); this.avatar = this.cast[0]; this.setCast([DEFAULT_CHAR]);
     const N = this.N = 140; this.conf = new T.InstancedMesh(new T.PlaneGeometry(.05, .08), new T.MeshBasicMaterial({ side: T.DoubleSide }), N); this.bits = [];
     const cs = ['#ffd23f', '#ffffff', '#19d3c5', '#ff5fa2', '#2f6bff']; for (let i = 0; i < N; i++) { this.conf.setColorAt(i, new T.Color(cs[i % 5])); this.bits.push({ y: -9 }); } this.conf.frustumCulled = false; this.scene.add(this.conf);
     this.theme('coral'); this.background('rayos'); new ResizeObserver(() => this.size()).observe(canvas); this.size();
@@ -52,18 +52,20 @@ export class Stage {
   /** Personaje suelto en un mundo propio; away: de espaldas. */
   stand(i, p, x, y, z, away) {
     const q = this.at[i], k = 1 - Math.exp(-(this.step || 0) / .035); if (!q || Math.hypot(x - q[0], y - q[1], z - q[2]) > .7) this.at[i] = [x, y, z]; else { q[0] += (x - q[0]) * k; q[1] += (y - q[1]) * k; q[2] += (z - q[2]) * k; }
-    [x, y, z] = this.at[i]; this.cast[i].pose(p, x, y, away); this.cast[i].root.position.z = z; // sin tirones, aunque la cámara vaya más despacio que la pantalla
+    [x, y, z] = this.at[i]; this.cast[i].pose(p, x, y, away, z, !this.adrift); // sin tirones, aunque la cámara vaya más despacio que la pantalla
   }
-  runner(i, p, x, y, z) { this.cast[i].pose(p, x, y, true); this.cast[i].root.position.z = z; }
+  /** El suelo se mueve bajo los pies (pistas, nieve, vuelo): no se agarran. */
+  runner(i, p, x, y, z) { this.cast[i].pose(p, x, y, true, z, false); }
   /** Mundo propio de un juego (la pista de Carrera) en lugar del fondo elegido; null lo quita. */
   world(w, view = null) {
+    this.adrift = !!w?.adrift; for (const a of this.cast) a.life.reset();
     if (this.own) { this.scene.remove(this.own.g); this.own.g.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } }); this.own = null; } this.view = view;
     if (!w) return this.background(this.bgId); this.own = w; this.bg.g.visible = false; for (const m of this.burstBits) m.visible = false; this.scene.add(w.g); this.light(w);
   }
   /** Objetos sueltos de un minijuego. */
   extra(g) { if (this.add) this.scene.remove(this.add); this.add = g; if (g) this.scene.add(g); }
   light(b) { const [c, i, p] = b.sun, [a, d, k] = b.amb; this.sun.color.set(c); this.sun.intensity = i; this.sun.position.set(...p); this.amb.color.set(a); this.amb.groundColor.set(d); this.amb.intensity = k; this.scene.fog = b.fog ? new T.Fog(...b.fog) : null; this.look = { exposure: .86, ...b.look }; if (GFX.real) { this.sun.intensity = i * 1.25; this.amb.intensity = k * .2; b.env ||= environment(this.r, b); this.scene.environment = b.env; this.scene.environmentIntensity = .4; } else this.scene.environment = null; }
-  poseOne(i, p, x = 0, y = 0, g = 1) { const [X, z] = this.place(x, g, this.slotX(i)); this.cast[i].pose(p, X, y); this.cast[i].root.position.z = z; }
+  poseOne(i, p, x = 0, y = 0, g = 1) { const [X, z] = this.place(x, g, this.slotX(i)); this.cast[i].pose(p, X, y, false, z); }
   /** 'auto' baja la calidad si no llega a 50 imágenes por segundo; 'alto' la mantiene; 'lite' usa el dibujo sencillo, sin sombras ni procesado. */
   setQuality(q) {
     const lite = q === 'lite' || !this.gfx.ok, was = GFX.real; this.auto = q === 'auto'; this.lite = q === 'lite'; GFX.real = !lite; this.sun.castShadow = q !== 'lite'; this.sun.shadow.radius = lite ? 3 : 5; this.level(3); this.tried = 0;

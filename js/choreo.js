@@ -206,6 +206,8 @@ export function judge(k, T, prevT, history, L = LEVELS.normal) {
   // si el baile se desplaza, también cuenta (poco) moverse por la habitación
   const st = L.walk && stepOf(k, T, prevT), at = t => { let q = null; for (const h of history) if (h.g && (!q || Math.abs(h.t - t) < Math.abs(q.t - t))) q = h; return q && Math.abs(q.t - t) < .3 ? q : null; }, A = st && at(st.from + bestLag), B = st && at(T + bestLag);
   if (A && B) { const deep = st.name === 'Adelante' || st.name === 'Atrás', want = deep ? st.dg : st.dx, got = deep ? Math.log(B.g / A.g) : B.x - A.x, m = Math.max(0, Math.min(1, got / want / .6)); best *= 1 - L.walk * (1 - m); if (m < .4 && best >= .45) tip = { part: 'sitio', group: 7, text: deep ? `Da un paso ${want > 0 ? 'adelante' : 'atrás'}` : `Muévete a la ${want > 0 ? 'derecha' : 'izquierda'}` }; }
+  // en los bailes reales se descuenta lo que sacaría en este paso alguien que no se mueve
+  const still = k.still?.[T]?.[L === LEVELS.facil ? 0 : L === LEVELS.dificil ? 2 : 1] || 0; if (still > .3 && best < 1) best = Math.max(0, best - (still - .3) * Math.min(1, (1 - best) / (1 - still)));
   return { s: best, tip, lag: bestLag };
 }
 /** Compara una postura quieta con la del jugador. ref: postura buscada; f: { p, v }. Devuelve { s: 0..1, tip }. */

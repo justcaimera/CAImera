@@ -101,4 +101,8 @@ Las imágenes de la cámara no se guardan ni se envían: se analizan al momento 
 
 En `models/`: personas de [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT), convertidas a un formato más ligero.
 
+En `moves/`: tres bailes grabados a personas reales, preparados con `tools/mocap.py`. *The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.* Conversión a BVH de Bruce Hahne ([cgspeed.com](https://github.com/una-dinosauria/cmu-mocap)).
+
+`js/life.js` da peso a los personajes (pies fijos, cadera, caídas, respiración y mirada), `js/sway.js` mueve el pelo y las faldas, y `js/detail.js` lee las manos y la cara si se activa en Ajustes. Nada de eso cambia la puntuación.
+
 En `vendor/`: [Three.js](https://threejs.org) (MIT) y [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) con su modelo Pose Landmarker (Apache 2.0).

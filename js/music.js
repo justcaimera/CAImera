@@ -18,11 +18,12 @@ export const TRACKS = {
   latino: { name: 'Latino', bpm: 104, root: 57, prog: [0, 5, -2, 0] },
   funk: { name: 'Funk', bpm: 112, root: 52, prog: [0, 0, 5, 3] },
   rock: { name: 'Rock', bpm: 136, root: 52, prog: [0, 3, 5, 0] },
+  raga: { name: 'India', bpm: 100 }, swing: { name: 'Charlestón', bpm: 124 }, twist: { name: 'Años 60', bpm: 126 },
 };
 const hz = m => 440 * 2 ** ((m - 69) / 12), cache = {};
 
 export async function renderTrack(id, secs) {
-  const key = id + secs; if (cache[key]) return cache[key];
+  const key = id + secs; if (cache[key]) return cache[key]; if (TUNES[id]) { const a = await renderTune(id), n = Math.ceil(secs * a.sampleRate), b = audio().createBuffer(a.numberOfChannels, n, a.sampleRate); for (let k = 0; k < a.numberOfChannels; k++) for (let o = 0; o < n; o += a.length) b.getChannelData(k).set(a.getChannelData(k).subarray(0, Math.min(a.length, n - o)), o); return cache[key] = b; }
   const T = TRACKS[id], sr = 32000, c = new OfflineAudioContext(2, Math.ceil(secs * sr), sr), S = 60 / T.bpm / 4;
   const master = c.createDynamicsCompressor(); master.connect(c.destination);
   const noise = c.createBuffer(1, sr / 2, sr), nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
@@ -56,6 +57,9 @@ export async function renderTrack(id, secs) {
 /** Una sintonía para cada juego. Patrones de 16 semicorcheas (x suena); mel: grados de la escala, dos compases. */
 const B = (bpm, root, prog, kick, snare, hat, bass, chord, lead, mel, o = {}) => ({ bpm, root, prog, kick, snare, hat, bass, chord, lead, mel, ...o }), F4 = 'x...x...x...x...', S2 = '....x.......x...', H8 = 'x.x.x.x.x.x.x.x.', OFF = '..x...x...x...x.', N = '................';
 export const TUNES = {
+  raga: B(100, 57, [0, 0, 1, 0], 'x..x..x.x..x..x.', '..x..x....x..x.x', 'x.xxx.xxx.xxx.xx', 'x.......x.......', 'x...............', 'pluck', '0.1.2.4.5.4.2.1.0.1.2.1.0.......', { swing: 0 }),
+  swing: B(124, 60, [0, -3, 5, 7], 'x.......x.......', S2, 'x...x.x.x...x.x.', 'x...x...x...x...', '....x..x....x..x', 'organ', '4.4.5.4.2.4.7...5.5.4.2.1.2.4...', { swing: .3 }),
+  twist: B(126, 57, [0, 5, 0, 7], 'x...x...x...x...', S2, H8, 'x.x.x.x.x.x.x.x.', '..x...x...x...x.', 'square', '0.2.4.5.6.5.4.2.0.2.4.5.4.2.0...'),
   tenis: B(122, 60, [0, 5, -3, 7], F4, S2, H8, 'x..x..x...x.x...', '....x.....x.....', 'marimba', '4.2.4.5...4.2...1.2.4...2.1.0...'),
   boxeo: B(142, 52, [0, 0, 3, -2], 'x..x..x.x..x..x.', S2, 'x.x.x.x.x.x.x.x.', 'x.xxx.xxx.xxx.x.', 'x.......x.......', 'saw', '0...3.0...4.3...0...3.0.5.4.3...', { minor: 1 }),
   bolos: B(126, 57, [0, 0, 5, 7], 'x.......x.......', S2, 'x..xx..xx..xx..x', 'x...x...x...x...', '......x.......x.', 'organ', '0..2.4..5..4.2..0..2.4..7..5.4..', { swing: .3 }),

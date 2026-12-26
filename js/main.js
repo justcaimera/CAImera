@@ -1,7 +1,7 @@
 import { solve, legsVisible, armsVisible, assign, REST } from './body.js';
 import { Walk, magOf } from './walk.js';
 import { FPS, buildTake, sliceTake, poseAt, rootAt, findMoves, judge, rankOf, RANKS, LEVELS, comboOf, maxRaw, stepOf } from './choreo.js';
-import { builtins, poseList } from './dances.js';
+import { builtins, realDances, poseList } from './dances.js';
 import { hand } from './hand.js';
 import * as cal from './calib.js';
 import { exportFile, importFile, exportDance } from './backup.js';
@@ -60,7 +60,7 @@ const byId = id => chars.find(c => c.id === id) || chars[0];
 let players = (ls.get('players', null) || [chars[0].id]).slice(0, 4).map(id => byId(id).id), char = byId(players[0]);
 const boot = window.cover || { step() {}, done() {} }; boot.step(.72, 'Montando el escenario');
 let screen = '', live = [], liveAt = 0, onFrame = null, lagS = .08; // retraso de cámara y análisis, en segundos
-const dances = builtins(), demo = dances[0];
+const dances = builtins(), demo = dances[0]; dances.splice(3, 0, ...await realDances());
 let levels = [0, 1, 2, 3].map(i => { const v = ls.get('levels', [])[i]; return LEVELS[v] ? v : 'auto'; }), rule = ls.get('rule', 'duelo'), playing = ''; const LVN = { auto: 'Automática', ...Object.fromEntries(Object.entries(LEVELS).map(([k, l]) => [k, l.name])) };
 const cfg = { lag: 0, lite: false, ...ls.get('cfg', {}) }, saveCfg = () => ls.set('cfg', cfg), lag = () => lagS + cfg.lag; voice.setVoice(cfg.voice !== false);
 cfg.gfx ||= cfg.lite ? 'lite' : 'auto'; stage.setQuality(cfg.gfx);
@@ -170,7 +170,7 @@ async function renderList() {
       const d = el('button', { className: 'btn ghost', textContent: 'Borrar' }); sure(d, async () => { await deleteChoreo(c.id); renderList(); }); more.append(d);
     }
     const best = Object.keys(LVN).filter(k => bestOf(c, k)).map(k => `${LVN[k]} ${bestOf(c, k)}`).join(', ');
-    return el('li', {}, pic, el('div', {}, el('div', { className: 'nm' }, el('h3', { textContent: c.name }), c.demo ? favBtn('b.' + c.id, c.name) : ''), el('span', { textContent: [c.level, mmss(c.duration), `${c.moves.length} pasos`, voices > 1 && `${voices} coreografías a la vez`].filter(Boolean).join(', ') + (best ? `. Récord: ${best}` : '') }), row, more));
+    return el('li', {}, pic, el('div', {}, el('div', { className: 'nm' }, el('h3', { textContent: c.name }), c.demo ? favBtn('b.' + c.id, c.name) : ''), el('span', { textContent: [c.level, ...(c.real ? ['Bailarines reales'] : []), mmss(c.duration), `${c.moves.length} pasos`, voices > 1 && `${voices} coreografías a la vez`].filter(Boolean).join(', ') + (best ? `. Récord: ${best}` : '') }), row, more));
   }));
 }
 /** Un baile en un archivo: solo los movimientos y qué canción lleva. */
@@ -616,9 +616,15 @@ function prizesUI() {
 $('goCfg').onclick = () => { $('cfgMsg').textContent = ''; show('cfg'); cfgUI(); };
 function cfgUI() {
   chips($('cLite'), [['auto', 'Automáticos'], ['alto', 'Realistas'], ['lite', 'Modo ligero']], cfg.gfx, v => { cfg.gfx = v; cfg.lite = v === 'lite'; saveCfg(); stage.setQuality(v); });
-  chips($('cVoice'), [[true, 'Con voz'], [false, 'Sin voz']], cfg.voice !== false, v => { cfg.voice = v; saveCfg(); voice.setVoice(v); if (v) voice.say('¡Así sonará!', { now: true }); }); $('cVoiceF').hidden = !voice.canTalk(); offUI();
+  chips($('cVoice'), [[true, 'Con voz'], [false, 'Sin voz']], cfg.voice !== false, v => { cfg.voice = v; saveCfg(); voice.setVoice(v); if (v) voice.say('¡Así sonará!', { now: true }); }); $('cVoiceF').hidden = !voice.canTalk(); offUI(); fineUI();
   $('cLag').textContent = cfg.cal ? `Retraso medido: ${Math.round((.08 + cfg.lag) * 1000)} ms.` : 'Todavía sin calibrar.'; $('cLagX').hidden = !cfg.cal;
 }
+/** Manos y cara: descarga los detectores al activarlo. */
+function fineUI(note = '') {
+  $('cFineT').textContent = note || (cfg.fine ? 'Activado. Mejor con un solo jugador, cerca de la cámara y con buena luz.' : 'Tu personaje abre y cierra las manos, sonríe y parpadea contigo. Solo con un jugador; gasta más y descarga unos 12 MB.');
+  chips($('cFine'), [[false, 'No'], [true, 'Sí']], !!cfg.fine, async v => { cfg.fine = v; saveCfg(); trk.setDetail(v); fineUI(v ? 'Descargando…' : ''); if (!v) return; try { await trk.loadDetail(p => { if (cfg.fine) $('cFineT').textContent = `Descargando… ${Math.round(p * 100)} %`; }); if (cfg.fine) fineUI(); } catch (e) { cfg.fine = false; saveCfg(); trk.setDetail(false); fineUI(/navegador/.test(e.message) ? e.message : 'No se ha podido descargar. Revisa la conexión y prueba otra vez.'); } });
+}
+if (cfg.fine) { trk.setDetail(true); setTimeout(() => trk.loadDetail().catch(() => {}), 4000); }
 function offUI() { $('cOff').hidden = !inst.canOffline(); $('cInst').hidden = !inst.canInstall(); $('cOffT').textContent = ls.get('offline', false) ? 'Ya está descargado para jugar sin conexión.' : 'Descarga unos 27 MB para jugar sin conexión. Las canciones de YouTube seguirán necesitando internet.'; $('cDown').textContent = ls.get('offline', false) ? 'Descargar de nuevo' : 'Descargar'; $('cHow').hidden = inst.canInstall() || inst.installed(); }
 inst.watch(() => { if (screen === 'cfg') offUI(); }); $('cInst').onclick = () => inst.install();
 $('cDown').onclick = async () => { const b = $('cDown'); b.disabled = true; try { await inst.fetchAll(p => { b.textContent = `${Math.round(p * 100)} %`; }); ls.set('offline', true); } catch { $('cfgMsg').textContent = 'No se ha podido descargar todo. Revisa la conexión y prueba otra vez.'; } b.disabled = false; offUI(); };
@@ -674,9 +680,9 @@ function loop(now) {
   requestAnimationFrame(loop); if (front?.isConnected && !front.classList.contains('out')) { prev = now; return; } // detrás de la portada no se dibuja nada
   const real = (now - prev) / 1000, dt = Math.min(.1, real); prev = now; idle += dt;
   const pm = screen === 'game' && !$('paused').hidden, menu = hand.on && (pm || !['game', 'rec', 'prep', 'busy', 'calib', 'probe'].includes(screen));
-  if (trk.camOn() && (onFrame || menu)) { const f = trk.detect(); if (f !== undefined) { lagS = .08 + trk.delay() / 1000; if (f.length || now - liveAt > 400) live = f; if (f.length) liveAt = now; if (menu) hand.see(f, trk.cam.videoWidth / trk.cam.videoHeight); else onFrame?.(f); } }
+  if (trk.camOn() && (onFrame || menu)) { const f = trk.detect(); if (f !== undefined) { if (cfg.fine && screen === 'game' || screen === 'probe') { if (f.length === 1) trk.lookCloser(f[0]); } lagS = .08 + trk.delay() / 1000; if (f.length || now - liveAt > 400) live = f; if (f.length) liveAt = now; if (menu) hand.see(f, trk.cam.videoWidth / trk.cam.videoHeight); else onFrame?.(f); } }
   if (screen === 'game' && G?.cam) watchCam(now, pm); const paused = pm || screen === 'game' && !!G?.held;
-  hand.step(dt, menu); if (!pip.hidden) drawPip();
+  hand.step(dt, menu); if (!pip.hidden) drawPip(); stage.cast[0].life.live = cfg.fine && (screen === 'game' && G?.ps?.length === 1 || screen === 'probe') ? trk.detail : null;
   const calm = MENU.includes(screen); if (calm && now - drawn < 30) return; const sdt = Math.min(.1, (now - drawn) / 1000); drawn = now; stage.rhythm(calm); // en los menús bastan 30 imágenes por segundo
   let c = demo, t = idle % demo.duration;
   if (screen === 'rec') recTick?.(); if (screen === 'retoEd') MODES.reto.tick();

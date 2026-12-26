@@ -1,6 +1,6 @@
 import { solve, legsVisible, armsVisible, assign, REST } from './body.js';
 import { Walk } from './walk.js';
-import { FPS, buildTake, sliceTake, poseAt, rootAt, findMoves, judge, rankOf, RANKS, LEVELS, comboOf, maxRaw } from './choreo.js';
+import { FPS, buildTake, sliceTake, poseAt, rootAt, findMoves, judge, rankOf, RANKS, LEVELS, comboOf, maxRaw, stepOf } from './choreo.js';
 import { builtins } from './dances.js';
 import { hand } from './hand.js';
 import * as cal from './calib.js';
@@ -27,6 +27,9 @@ import { SCENES } from './scenes.js';
 import { OPTIONS, DEFAULT_CHAR, PRESETS, randomChar } from './avatar.js';
 import { face } from './rig.js';
 import { GFX } from './gfx.js';
+import { probe } from './probe.js';
+import * as voice from './voice.js';
+import * as inst from './install.js';
 
 const $ = id => document.getElementById(id), el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
 const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
@@ -42,7 +45,7 @@ const boot = window.cover || { step() {}, done() {} }; boot.step(.72, 'Montando 
 let screen = '', live = [], liveAt = 0, onFrame = null, lagS = .08; // retraso de cámara y análisis, en segundos
 const dances = builtins(), demo = dances[0];
 let levels = [0, 1, 2, 3].map(i => LEVELS[ls.get('levels', [])[i]] ? ls.get('levels', [])[i] : 'normal'), rule = ls.get('rule', 'duelo');
-const cfg = { lag: 0, lite: false, ...ls.get('cfg', {}) }, saveCfg = () => ls.set('cfg', cfg), lag = () => lagS + cfg.lag;
+const cfg = { lag: 0, lite: false, ...ls.get('cfg', {}) }, saveCfg = () => ls.set('cfg', cfg), lag = () => lagS + cfg.lag; voice.setVoice(cfg.voice !== false);
 cfg.gfx ||= cfg.lite ? 'lite' : 'auto'; stage.setQuality(cfg.gfx);
 // récords por baile y dificultad; los de versiones anteriores cuentan como «Normal»
 const bests = ls.get('bests', {}), bestOf = (c, k) => bests[c.id]?.[k] || (k === 'normal' && (c.id === 'demo' ? ls.get('demoBest', 0) : c.best)) || 0;
@@ -62,12 +65,12 @@ for (const e of ['fullscreenchange', 'webkitfullscreenchange']) D.addEventListen
 $('goSnd').onclick = () => { heard = true; unlock(); cfg.music = cfg.music === false; saveCfg(); music(); };
 addEventListener('pointerdown', () => { if (!heard) { heard = true; music(); } }, { capture: true }); addEventListener('keydown', () => { if (!heard) { heard = true; music(); } });
 let G = null; // partida en curso
-const LAYOUT = { home: [.19, .02, 1], char: [.24, .02, 1.1], dance: [.24, .02, 1], cat: [.24, .02, 1], retos: [.24, .02, 1], retoEd: [.34, .02, .7], about: [.24, .02, 1], who: [.24, .02, 1], bgs: [.24, .02, 1], setup: [.24, .02, 1], end: [.24, .02, 1], review: [.14, -.17, .68], game: [-.05, -.05, .9], prizes: [.24, .02, 1], cfg: [.24, .02, 1], calib: [0, -.02, .85], prep: [0, 0, 1], rec: [0, 0, 1], busy: [0, 0, 1] };
+const LAYOUT = { home: [.19, .02, 1], char: [.24, .02, 1.1], dance: [.24, .02, 1], cat: [.24, .02, 1], retos: [.24, .02, 1], retoEd: [.34, .02, .7], about: [.24, .02, 1], who: [.24, .02, 1], bgs: [.24, .02, 1], setup: [.24, .02, 1], end: [.24, .02, 1], review: [.14, -.17, .68], game: [-.05, -.05, .9], prizes: [.24, .02, 1], cfg: [.24, .02, 1], calib: [0, -.02, .85], probe: [.24, .02, .95], prep: [0, 0, 1], rec: [0, 0, 1], busy: [0, 0, 1] };
 function show(n) {
   if (n !== 'game' && stage.own) stage.world(null);
   screen = n; document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === n)); layout();
-  const where = { prep: 'prep', rec: 'rec', game: 'game', calib: 'game' }[n] || (hand.on && 'menu'); pip.className = where || ''; pip.hidden = !where;
-  if (n === 'prep') $('slotPrep').append(pip); else if (pip.parentNode !== document.body) document.body.append(pip);
+  voice.hush(); const where = { prep: 'prep', probe: 'prep', rec: 'rec', game: 'game', calib: 'game' }[n] || (hand.on && 'menu'); pip.className = where || ''; pip.hidden = !where;
+  if (n === 'prep' || n === 'probe') $(n === 'prep' ? 'slotPrep' : 'slotPr').append(pip); else if (pip.parentNode !== document.body) document.body.append(pip);
   if (['home', 'dance', 'cat', 'retos', 'retoEd', 'about', 'char', 'end', 'bgs', 'who', 'prizes', 'cfg'].includes(n)) { onFrame = null; if (!hand.on) { trk.stopCam(); live = []; } }
   if (!['game', 'end'].includes(n)) stage.setCast([char]);
   music(); if (n === 'dance') { renderList(); tabs($('dTabs'), 'bailar'); } if (n === 'home') homeUI();
@@ -401,6 +404,7 @@ function danceTick(t) {
   $('gWait').textContent = waitText(G.player); $('count').textContent = t < 0 && t > -3 && !G.prac ? Math.ceil(-t) : '';
   for (const tr of G.tracks) {
     const wait = Math.max(...tr.ps.map(p => LEVELS[p.lv].late)) + .15;
+    { const m = tr.k.moves[tr.i], lead = 1.5; if (tr === G.tracks[0] && m && !G.prac && tr.told !== tr.i && t > m.t - lead) { tr.told = tr.i; const st = stepOf(tr.k, m.t, tr.i ? tr.k.moves[tr.i - 1].t : 0); if (st && t < m.t) voice.say(st.name, { now: true }); } }
     while (tr.i < tr.k.moves.length && t > tr.k.moves[tr.i].t + wait && (!G.prac || tr.i <= G.prac.to)) {
       const m = tr.k.moves[tr.i], from = tr.i ? tr.k.moves[tr.i - 1].t : 0; tr.i++; const party = Math.max(...tr.ps.map(p => score(p, tr, m, from))); if (party) stage.burst(party);
       if (G.ps.length > 1 && tr === G.tracks[0] && G.ps.every(p => p.pts >= .55)) { G.sync++; if (rule === 'equipo') $('feed').replaceChildren(el('span', { className: 'perfect small', textContent: '¡TODOS A UNA!' })); }
@@ -483,7 +487,7 @@ const pause = on => {
 $('gPause').onclick = () => pause(true); $('gOn').onclick = () => pause(false);
 $('gAgain').onclick = () => { audio().resume(); if (G.prac) { $('paused').hidden = true; G.prac.at = G.prac.tries = 0; pracPlay(2); } else G.again(); }; const leave = to => { G.player.stop(); audio().resume(); show(to); }; $('gOut').onclick = () => leave(homeOf(G.c || G.what)); $('gHome').onclick = () => leave('home');
 $('eAgain').onclick = () => startPlay(G.c || G.what); $('eMore').onclick = () => show(homeOf(G.c || G.what));
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (screen === 'game') pause($('paused').hidden); else if (screen === 'prep') prepEnd?.(false); else if (screen === 'calib') calEnd(); else if (screen === 'bgs') show(bgsFrom); else if (screen === 'retoEd') MODES.reto.close(); else if (screen === 'retos') openCat('accion'); else if (['char', 'dance', 'prizes', 'cfg', 'cat', 'about'].includes(screen)) show('home'); else if (screen === 'who') $('whoBack').click(); else if (screen === 'end') $('eMore').click(); else if (screen === 'setup') show('dance'); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (screen === 'game') pause($('paused').hidden); else if (screen === 'prep') prepEnd?.(false); else if (screen === 'calib') calEnd(); else if (screen === 'probe') pr.close(); else if (screen === 'bgs') show(bgsFrom); else if (screen === 'retoEd') MODES.reto.close(); else if (screen === 'retos') openCat('accion'); else if (['char', 'dance', 'prizes', 'cfg', 'cat', 'about'].includes(screen)) show('home'); else if (screen === 'who') $('whoBack').click(); else if (screen === 'end') $('eMore').click(); else if (screen === 'setup') show('dance'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); music(); });
 
 // ---------- premios
@@ -497,8 +501,12 @@ function prizesUI() {
 $('goCfg').onclick = () => { $('cfgMsg').textContent = ''; show('cfg'); cfgUI(); };
 function cfgUI() {
   chips($('cLite'), [['auto', 'Automáticos'], ['alto', 'Realistas'], ['lite', 'Modo ligero']], cfg.gfx, v => { cfg.gfx = v; cfg.lite = v === 'lite'; saveCfg(); stage.setQuality(v); });
+  chips($('cVoice'), [[true, 'Con voz'], [false, 'Sin voz']], cfg.voice !== false, v => { cfg.voice = v; saveCfg(); voice.setVoice(v); if (v) voice.say('¡Así sonará!', { now: true }); }); $('cVoiceF').hidden = !voice.canTalk(); offUI();
   $('cLag').textContent = cfg.cal ? `Retraso medido: ${Math.round((.08 + cfg.lag) * 1000)} ms.` : 'Todavía sin calibrar.'; $('cLagX').hidden = !cfg.cal;
 }
+function offUI() { $('cOff').hidden = !inst.canOffline(); $('cInst').hidden = !inst.canInstall(); $('cOffT').textContent = ls.get('offline', false) ? 'Ya está descargado para jugar sin conexión.' : 'Descarga unos 27 MB para jugar sin conexión. Las canciones de YouTube seguirán necesitando internet.'; $('cDown').textContent = ls.get('offline', false) ? 'Descargar de nuevo' : 'Descargar'; $('cHow').hidden = inst.canInstall() || inst.installed(); }
+inst.watch(() => { if (screen === 'cfg') offUI(); }); $('cInst').onclick = () => inst.install();
+$('cDown').onclick = async () => { const b = $('cDown'); b.disabled = true; try { await inst.fetchAll(p => { b.textContent = `${Math.round(p * 100)} %`; }); ls.set('offline', true); } catch { $('cfgMsg').textContent = 'No se ha podido descargar todo. Revisa la conexión y prueba otra vez.'; } b.disabled = false; offUI(); };
 let toastT; const toast = (t, ms = 6000) => { $('toast').textContent = t; clearTimeout(toastT); if (t && ms) toastT = setTimeout(() => { $('toast').textContent = ''; }, ms); };
 async function handOn(v) {
   if (!v) { hand.set(false); trk.stopCam(); live = []; pip.hidden = true; toast('Control con la mano apagado.', 3000); return handUI(); }
@@ -512,6 +520,17 @@ $('cSave').onclick = async () => { const b = $('cSave'); b.disabled = true; try 
 $('cLoad').onclick = () => $('cFile').click();
 $('cFile').onchange = async () => { const f = $('cFile').files[0]; $('cFile').value = ''; if (!f) return; try { const r = await importFile(f); $('cfgMsg').textContent = `Recuperados ${r.choreos} bailes y ${r.chars} personajes. Recargando…`; setTimeout(() => location.reload(), 1600); } catch { $('cfgMsg').textContent = 'Ese archivo no es una copia de Just cAImera o está dañado. No se ha cambiado nada.'; } };
 $('cLagX').onclick = () => { cfg.lag = 0; cfg.cal = false; saveCfg(); cfgUI(); };
+const pr = probe(toolbox);
+$('cTest').onclick = async () => { if (!await prep('Colócate para la prueba', { to: 'cfg' })) { show('cfg'); return cfgUI(); } const see = pr.open(false, () => { onFrame = null; show('cfg'); cfgUI(); }); onFrame = see; };
+/** Guía de la primera partida: cinco movimientos y al menú. */
+async function guide() { unlock(); ls.set('guided', true); $('hello').hidden = true; if (!await prep('Vamos a probar la cámara', { to: 'guia' })) return show('home'); onFrame = pr.open(true, () => { onFrame = null; show('home'); toast('¡Listo! Elige una actividad.'); }); }
+$('heGo').onclick = $('cGuide').onclick = guide; $('heNo').onclick = () => { ls.set('guided', true); $('hello').hidden = true; };
+// voz
+const words = n => (n?.nodeType === 1 ? (n.firstElementChild || n) : n)?.textContent?.trim() || '', ORDER = /SALTA|AGÁCHATE|IZQUIERDA|DERECHA|GOLPEA|PEGA|BRAZOS|CORRE|QUIETO|BAILA/i, CHEER = /^(gold|perfect|super)/; let doneSaid = -9;
+new MutationObserver(ms => {
+  if (screen !== 'game' || !G) return; for (const m of ms) for (const n of m.addedNodes) { if (n.nodeName !== 'SPAN') continue; const t = n.textContent.trim(); if (!t || t.length > 40) continue; if (ORDER.test(t)) voice.say(t, { now: true }); else if (CHEER.test(n.className)) voice.say(t, { gap: n.className === 'gold' ? 2 : 8 }); }
+}).observe($('game'), { childList: true, subtree: true });
+new MutationObserver(() => { const t = $('gWait').textContent; if (screen === 'game' && t && ['funcional', 'estirar', 'party'].includes(G?.what?.id)) voice.say(t, { now: true }); }).observe($('gWait'), { childList: true, characterData: true, subtree: true });
 let K = null;
 $('cCal').onclick = async () => { if (!await prep('Colócate para calibrar', { to: 'cfg' })) { show('cfg'); return cfgUI(); } calib(); };
 function calib() {
@@ -539,27 +558,28 @@ let prev = performance.now(), idle = 0, drawn = 0; const front = document.getEle
 function loop(now) {
   requestAnimationFrame(loop); if (front?.isConnected && !front.classList.contains('out')) { prev = now; return; } // detrás de la portada no se dibuja nada
   const real = (now - prev) / 1000, dt = Math.min(.1, real); prev = now; idle += dt;
-  const paused = screen === 'game' && !$('paused').hidden, menu = hand.on && (paused || !['game', 'rec', 'prep', 'busy', 'calib'].includes(screen));
+  const paused = screen === 'game' && !$('paused').hidden, menu = hand.on && (paused || !['game', 'rec', 'prep', 'busy', 'calib', 'probe'].includes(screen));
   if (trk.camOn() && (onFrame || menu)) { const f = trk.detect(); if (f !== undefined) { lagS = .08 + trk.delay() / 1000; if (f.length || now - liveAt > 400) live = f; if (f.length) liveAt = now; if (menu) hand.see(f, trk.cam.videoWidth / trk.cam.videoHeight); else onFrame?.(f); } }
   hand.step(dt, menu); if (!pip.hidden) drawPip();
   const calm = MENU.includes(screen); if (calm && now - drawn < 30) return; const sdt = Math.min(.1, (now - drawn) / 1000); drawn = now; stage.rhythm(calm); // en los menús bastan 30 imágenes por segundo
   let c = demo, t = idle % demo.duration;
   if (screen === 'rec') recTick?.(); if (screen === 'retoEd') MODES.reto.tick();
   if (screen === 'review' && draft) { c = draft; t = rv.time(); if (t > draft.duration + .3 || rv.ended) { rvPlay(); t = 0; } let k = -1; draft.moves.forEach((m, i) => { if (m.t <= t + .1) k = i; }); [...$('rvMoves').children].forEach((l, i) => l.classList.toggle('now', i === k)); }
-  if (screen === 'calib' && K) { if (!K.off) calTick(); const q = K?.off ? 0 : Math.max(0, K.player.time()); stage.pose(cal.guide(q), 0, 0); }
+  if (screen === 'probe') pr.tick(dt); else if (screen === 'calib' && K) { if (!K.off) calTick(); const q = K?.off ? 0 : Math.max(0, K.player.time()); stage.pose(cal.guide(q), 0, 0); }
   else if (screen === 'game' && G) {
-    if (!paused) { if (real < .5) G.slow += (real - G.slow) * .02; G.tick(G.player.time(), dt); }
+    if (!paused) for (const p of G.ps) { p.walk.step(dt); if (p.last) { if (!p.view) p.view = Float32Array.from(p.last); else { const k = 1 - Math.exp(-dt / .045); for (let q = 0; q < p.view.length; q++) p.view[q] += (p.last[q] - p.view[q]) * k; } } } // el dibujo va más fluido que la cámara
+    stage.step = paused ? 0 : dt; if (!paused) { if (real < .5) G.slow += (real - G.slow) * .02; G.tick(G.player.time(), dt); }
     if (screen === 'game' && G.tracks) { t = G.player.time(); G.ps.forEach((p, i) => { const [x, y, g] = rootAt(p.tr.k, t); stage.poseOne(i, poseAt(p.tr.k, t), x, y, g); }); }
   } else { const [x, y, g] = rootAt(c, t); stage.pose(screen === 'char' || screen === 'prizes' ? REST : poseAt(c, t), screen === 'char' ? 0 : x, screen === 'char' ? 0 : y, screen === 'char' || screen === 'prizes' ? 1 : g); }
   if (screen !== 'rec') { const own = screen === 'review' ? draft : screen === 'game' ? G?.c : null; stage.render(paused ? 0 : sdt, own && own.audio.kind !== 'yt' ? bass() : .5 + .5 * Math.cos(idle * 12.36)); }
 }
 // si la página se recargó al conceder la cámara, se vuelve donde estaba
-const back = ls.get('resume', null); ls.set('resume', null); show('home'); eHandUI();
-if (back && Date.now() - back.at < 60000) { if (back.to === 'setup') { setupUI(); show('setup'); } else if (back.to === 'cfg') $('goCfg').click(); else if (back.to === 'dance') show('dance'); else if (MODES[back.id]) startPlay(MODES[back.id].what); else renderList().then(() => { const c = [...choreos, ...retos()].find(q => q.id === back.id); if (c) startPlay(c); }); }
+const back = ls.get('resume', null); ls.set('resume', null); show('home'); eHandUI(); inst.start(new URL(import.meta.url).searchParams.get('v'));
+if (back && Date.now() - back.at < 60000) { if (back.to === 'guia') guide(); else if (back.to === 'setup') { setupUI(); show('setup'); } else if (back.to === 'cfg') $('goCfg').click(); else if (back.to === 'dance') show('dance'); else if (MODES[back.id]) startPlay(MODES[back.id].what); else renderList().then(() => { const c = [...choreos, ...retos()].find(q => q.id === back.id); if (c) startPlay(c); }); }
 // portada: espera al personaje y a las letras, y deja ver el juego cuando ya se ha dibujado una vez
 (async () => {
   const wait = (p, ms) => Promise.race([p, new Promise(ok => setTimeout(ok, ms))]); boot.step(.8, `Llamando a ${char.name || 'tu personaje'}`);
   await wait(Promise.all(stage.cast.map(a => a.ready)), 20000); boot.step(.93, 'Encendiendo los focos'); await wait(document.fonts?.ready, 4000);
-  stage.render(0, 0); requestAnimationFrame(loop); await new Promise(ok => setTimeout(ok, 60)); boot.done(!!back, () => { heard = true; unlock(); music(); });
+  stage.render(0, 0); requestAnimationFrame(loop); await new Promise(ok => setTimeout(ok, 60)); boot.done(!!back, () => { heard = true; unlock(); music(); if (!ls.get('guided', false) && !ls.get('last', null) && !Object.keys(bests).length) { $('hello').hidden = false; $('heGo').focus({ preventScroll: true }); } });
 })();
-export const _test = { get G() { return G; }, get K() { return K; }, get draft() { return draft; }, get screen() { return screen; }, see: f => { live = f; onFrame?.(f); }, begin, party: ids => MODES.party.start(ids), modes: MODES, rule: v => { rule = v; }, calib, finishTake, results, demo, dances, stage, solve, hand, show, startPlay, cfg, openCat, openWho };
+export const _test = { get G() { return G; }, get K() { return K; }, get draft() { return draft; }, get screen() { return screen; }, see: f => { live = f; onFrame?.(f); }, begin, party: ids => MODES.party.start(ids), modes: MODES, rule: v => { rule = v; }, calib, finishTake, results, demo, dances, stage, solve, hand, show, startPlay, cfg, openCat, openWho, pr, guide };

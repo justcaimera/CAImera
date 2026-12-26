@@ -1,0 +1,5 @@
+{
+  "name": "Just cAImera", "short_name": "Just cAImera", "description": "Baila, haz deporte y juega con el cuerpo delante de la cámara.", "lang": "es",
+  "id": "./", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#2b0b1e", "theme_color": "#ff4f45", "categories": ["games", "fitness"],
+  "icons": [{ "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "img/icon.png", "sizes": "512x512", "type": "image/png" }, { "src": "img/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }]
+}

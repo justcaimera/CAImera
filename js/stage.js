@@ -41,7 +41,7 @@ export class Stage {
   }
   theme(n) { const [a, b, c] = THEMES[n] || THEMES.coral; this.u.a.value.set(a); this.u.b.value.set(b); this.floorU.a.value.set(c); this.cols = [a, c]; this.bg?.theme?.(a, c); document.documentElement.style.setProperty('--tema', a); document.documentElement.style.setProperty('--tema2', c); }
   /** De 1 a 4 personajes, de izquierda a derecha. */
-  setCast(chars) { this.count = chars.length; this.cast.forEach((a, i) => { const on = i < chars.length; a.root.visible = this.shadows[i].visible = on; if (on) { const k = JSON.stringify(chars[i]); if (a.key !== k) { a.build(chars[i]); a.key = k; } } }); }
+  setCast(chars) { this.at = []; this.count = chars.length; this.cast.forEach((a, i) => { const on = i < chars.length; a.root.visible = this.shadows[i].visible = on; if (on) { const k = JSON.stringify(chars[i]); if (a.key !== k) { a.build(chars[i]); a.key = k; } } }); }
   slotX(i) { return (i - (this.count - 1) / 2) * this.gap; }
   pose(p, x, y, g = 1) { for (let i = 0; i < this.count; i++) this.poseOne(i, p, x, y, g); }
   /** Coloca a un personaje según se ha movido: x en metros, g lo grande que se ve (1.3 = un 30 % más cerca). Siempre queda dentro de la pantalla. */
@@ -50,7 +50,10 @@ export class Stage {
     const half = .268 * this.cam.aspect * D / q * (1 - 2 * Math.abs(this.want[0])), lim = Math.max(.2, Math.min(many ? .9 : 1.8, half - Math.abs(slot) - .45)); return [slot + ease(x, lim), D * (1 - 1 / q)];
   }
   /** Personaje suelto en un mundo propio; away: de espaldas. */
-  stand(i, p, x, y, z, away) { this.cast[i].pose(p, x, y, away); this.cast[i].root.position.z = z; }
+  stand(i, p, x, y, z, away) {
+    const q = this.at[i], k = 1 - Math.exp(-(this.step || 0) / .035); if (!q || Math.hypot(x - q[0], y - q[1], z - q[2]) > .7) this.at[i] = [x, y, z]; else { q[0] += (x - q[0]) * k; q[1] += (y - q[1]) * k; q[2] += (z - q[2]) * k; }
+    [x, y, z] = this.at[i]; this.cast[i].pose(p, x, y, away); this.cast[i].root.position.z = z; // sin tirones, aunque la cámara vaya más despacio que la pantalla
+  }
   runner(i, p, x, y, z) { this.cast[i].pose(p, x, y, true); this.cast[i].root.position.z = z; }
   /** Mundo propio de un juego (la pista de Carrera) en lugar del fondo elegido; null lo quita. */
   world(w, view = null) {

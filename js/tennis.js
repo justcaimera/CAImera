@@ -115,7 +115,7 @@ export function tennisMode(x) {
       // personajes: corren hacia su sitio y golpean
       pl.forEach((q, i) => {
         const d = q.to - q.x, v = clamp(d * 4.5, -3.6, 3.6); q.x += v * dt; q.v += (Math.abs(v) - q.v) * Math.min(1, dt * 10); q.ph += dt * (4 + q.v * 3.2); if (Math.abs(d) < .02) q.v *= .8; const p = G.ps[i], lift = 0; let pose;
-        const live = q.human && p.last && performance.now() - p.lastAt < 900; if (live) { pose = p.last; if (q.v > .5) { const r = poseFromAngles(runLegs(q.v, q.ph)); pose = Float32Array.from(p.last); for (let j = 33; j < 63; j++) pose[j] = r[j]; } } else pose = cpuPose(t - q.hitAt, q.kind, q.v, q.ph);
+        const live = q.human && p.last && performance.now() - p.lastAt < 900; if (live) { pose = p.view || p.last; if (q.v > .5) { const r = poseFromAngles(runLegs(q.v, q.ph)); pose = Float32Array.from(pose); for (let j = 33; j < 63; j++) pose[j] = r[j]; } } else pose = cpuPose(t - q.hitAt, q.kind, q.v, q.ph);
         x.stage.stand(i, pose, q.x, lift, q.z, !q.side); hold(rks[i], x.stage.cast[i], q.human ? q.hand : 1);
       });
       const R = .085; ball.visible = spot.visible = !!pos; if (pos) { ball.position.set(...pos); ball.scale.setScalar(pos[2] < -5 ? R * 1.25 : R); spot.position.set(pos[0], .012, pos[2]); spot.scale.setScalar(.6 + Math.min(1, pos[1] * .3)); trail.unshift(pos); trail.length = Math.min(trail.length, 15); } else trail.length = 0;

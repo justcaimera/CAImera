@@ -24,7 +24,7 @@ export function challengeMode(x) {
     function tick(t) {
       if (G.player.error) { const m = G.player.error.message; G.player.stop(); x.who(c, m); return; } const w = G.player.waiting; if (w || G.w) { x.$('gWait').textContent = w ? 'Esperando al vídeo…' : ''; G.w = w; } if (over && t > over) return finish(); A.bar(t / (c.acts.at(-1).t + 2)); const W = bar.clientWidth, v = W / 5.2, lag = x.lag() + .3;
       E.forEach((b, q) => { const d = c.acts[q].t - t, on = d > -.5 && d < 5.5; b.style.display = on ? '' : 'none'; if (on) b.style.transform = `translateX(${70 + d * v}px) translateX(-50%) scale(${Math.abs(d) < .2 ? 1.15 : 1})`; });
-      const near = c.acts.find(a => Math.abs(a.t - t) < .45); ps.forEach((p, j) => x.stage.poseOne(j, near ? POSES[near.k] : A.live(p), p.walk.x, near?.k === 'jump' ? .25 : 0, p.walk.g));
+      const near = c.acts.find(a => Math.abs(a.t - t) < .45); ps.forEach((p, j) => x.stage.poseOne(j, near ? POSES[near.k] : A.live(p), p.walk.vx, near?.k === 'jump' ? .25 : 0, p.walk.vg));
       while (!over && i < N && t > c.acts[i].t + lag) { const a = c.acts[i++]; for (const p of ps) { const ok = ACTIONS[a.k].at(p.m, t) > a.t - WIN[p.lv]; if (ok) { p.ok++; p.run++; p.top = Math.max(p.top, p.run); say(p, p.run > 4 ? 'perfect' : 'super', p.run > 4 ? `¡${p.run} SEGUIDOS!` : '¡BIEN!'); } else { p.run = 0; say(p, 'miss', 'Fallo', ACTIONS[a.k].name); } card(p, p.ok, `de ${N}`); } ps.some(p => p.run) ? sfx.hit(Math.min(7, ps[0].run), .4) : 0; if (i >= N) over = t + 1.6; }
       if (!over && G.player.ended) over = t;
     }

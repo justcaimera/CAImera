@@ -77,7 +77,7 @@ export function partyMode(x) {
     }
     function tick(t) {
       if (r < 0) next(t); if (screenOver) return; const d = GAMES[ids[r]], q = t - T0;
-      G.ps.forEach((p, i) => { const up = p.m.air ? Math.max(0, p.m.rise) * .55 : 0, k = p.last || REST; const go = ids[r] !== 'comba' && p.walk; x.stage.poseOne(i, k, go ? go.x : 0, up, go ? go.g : 1); const at = p.av.root.position; p.x = at.x; p.z = at.z; });
+      G.ps.forEach((p, i) => { const up = p.m.air ? Math.max(0, p.m.rise) * .55 : 0, k = p.view || p.last || REST; const go = ids[r] !== 'comba' && p.walk; x.stage.poseOne(i, k, go ? go.vx : 0, up, go ? go.vg : 1); const at = p.av.root.position; p.x = at.x; p.z = at.z; });
       x.$('count').textContent = q < 0 && q > -3 ? Math.ceil(-q) : ''; if (phase === 'intro' && q > -3 && !G.beeps?.has(Math.ceil(q))) { (G.beeps ||= new Set()).add(Math.ceil(q)); beep(0, 660); }
       if (phase === 'intro' && q >= 0) { phase = 'play'; G.beeps = null; x.$('gWait').textContent = ''; beep(0, 990); if (ids[r] !== 'estatuas') setMusic(true); }
       if (phase === 'play') { play(q); x.$('gFill').style.transform = `scaleX(${Math.min(1, q / d.secs)})`; }

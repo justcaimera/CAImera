@@ -17,7 +17,7 @@ export function open(x, what, again, o) {
   if (o.world) x.stage.world(o.world, o.view); x.$('game').dataset.n = n; x.$('game').dataset.sport = what.id; x.$('multi').hidden = false; x.$('gScore').hidden = x.$('gStars').hidden = true; x.$('gName').textContent = o.name || what.name; x.$('gWait').textContent = o.wait || '';
   G.ps.forEach((p, i) => { p.i = i; p.m = new Moves(); p.av = x.stage.cast[i]; p.pts = 0; });
   return Object.assign(o.api = {
-    G, n, ps: G.ps, clock, live: (p, idle = REST) => p.last && performance.now() - p.lastAt < 900 ? p.last : idle,
+    G, n, ps: G.ps, clock, live: (p, idle = REST) => p.last && performance.now() - p.lastAt < 900 ? p.view || p.last : idle,
     say: (p, k, s, em) => x.feed(p, x.el('span', { className: k, textContent: s }), em ? x.el('em', { textContent: em }) : ''), big: (s, em) => x.$('feed').replaceChildren(x.el('span', { className: 'gold', textContent: s }), em ? x.el('em', { textContent: em }) : ''),
     bar: k => { x.$('gFill').style.transform = `scaleX(${clamp(k, 0, 1)})`; }, card: (p, a, b) => { p.sc.textContent = a; p.st.textContent = b; }, hint: s => { G.keep = !!s; x.$('gWait').textContent = s; },
     /** Mano del personaje en el mundo. */

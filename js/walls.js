@@ -84,7 +84,7 @@ export function wallMode(x) {
       const ref = refs[cur]; if (!over && ref) { card(pics[cur], Math.max(0, Math.min(1, (at[cur] - t) / spanOf(cur)))); x.$('gFill').style.transform = `scaleX(${cur / TOTAL})`; const left = at[cur] - t; for (const s of [2, 1]) if (left < s * .5 && !G['b' + cur + s]) { G['b' + cur + s] = 1; beep(0, 520, .05, .05); } }
       const V = FAR / (over ? 4 : spanOf(cur)); dist += V * dt; w.move(dist);
       for (const p of ps) {
-        const live = p.last && performance.now() - p.lastAt < 900, hurt = t - p.hurt, pose = hurt < .8 ? STUN : live ? p.last : REST; if (ref && live && p.lives > 0) { const f = fitPose(ref, { p: p.last, v: p.vis || new Float32Array(21).fill(1) }, LEVELS[p.lv]); p.fit = f.s; } else p.fit = 0;
+        const live = p.last && performance.now() - p.lastAt < 900, hurt = t - p.hurt, pose = hurt < .8 ? STUN : live ? p.view || p.last : REST; if (ref && live && p.lives > 0) { const f = fitPose(ref, { p: p.last, v: p.vis || new Float32Array(21).fill(1) }, LEVELS[p.lv]); p.fit = f.s; } else p.fit = 0;
         const out = p.lives <= 0 ? Math.min(1, Math.max(0, (t - p.outAt - .7) * 1.4)) : 0; x.stage.stand(p.i, pose, w.X(p.i), hurt < .8 ? .12 * Math.sin(hurt * Math.PI / .8) : -out * 3, hurt < .8 ? .35 * Math.sin(hurt * Math.PI / .8) : 0, true); x.stage.shadows[p.i].visible = out < .3;
         // cada carril alterna dos muros: el que llega y el siguiente
         for (const i of [cur - 1, cur, cur + 1]) { if (i < 0 || i >= TOTAL) continue; const q = p.walls[i % 2]; if (i === cur + 1 && q.n === i - 2 && t < at[i - 2] + .5) continue; if (i === cur - 1 && q.n !== i) continue; if (q.n !== i) { if (p.lives <= 0) { q.g.visible = false; continue; } q.draw(i, refs[i], x.stage.cast[p.i].d); q.hit = false; }

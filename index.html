@@ -9,8 +9,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/icon.png">
-<link rel="stylesheet" href="css/style.css?v=eb2800fd">
-<script type="importmap">{"imports":{"./js/adventure.js":"./js/adventure.js?v=eb2800fd","./js/arena.js":"./js/arena.js?v=eb2800fd","./js/avatar.js":"./js/avatar.js?v=eb2800fd","./js/backup.js":"./js/backup.js?v=eb2800fd","./js/body.js":"./js/body.js?v=eb2800fd","./js/calib.js":"./js/calib.js?v=eb2800fd","./js/challenge.js":"./js/challenge.js?v=eb2800fd","./js/choreo.js":"./js/choreo.js?v=eb2800fd","./js/config.js":"./js/config.js?v=eb2800fd","./js/dances.js":"./js/dances.js?v=eb2800fd","./js/games.js":"./js/games.js?v=eb2800fd","./js/gfx.js":"./js/gfx.js?v=eb2800fd","./js/hand.js":"./js/hand.js?v=eb2800fd","./js/main.js":"./js/main.js?v=eb2800fd","./js/motion.js":"./js/motion.js?v=eb2800fd","./js/moves.js":"./js/moves.js?v=eb2800fd","./js/music.js":"./js/music.js?v=eb2800fd","./js/party.js":"./js/party.js?v=eb2800fd","./js/picto.js":"./js/picto.js?v=eb2800fd","./js/prizes.js":"./js/prizes.js?v=eb2800fd","./js/race.js":"./js/race.js?v=eb2800fd","./js/rig.js":"./js/rig.js?v=eb2800fd","./js/scenes.js":"./js/scenes.js?v=eb2800fd","./js/sports.js":"./js/sports.js?v=eb2800fd","./js/stage.js":"./js/stage.js?v=eb2800fd","./js/store.js":"./js/store.js?v=eb2800fd","./js/swing.js":"./js/swing.js?v=eb2800fd","./js/tennis.js":"./js/tennis.js?v=eb2800fd","./js/tracker.js":"./js/tracker.js?v=eb2800fd","./js/turns.js":"./js/turns.js?v=eb2800fd","./js/walls.js":"./js/walls.js?v=eb2800fd","./js/wellness.js":"./js/wellness.js?v=eb2800fd","./js/youtube.js":"./js/youtube.js?v=eb2800fd","./js/ytsearch.js":"./js/ytsearch.js?v=eb2800fd"}}</script>
+<link rel="stylesheet" href="css/style.css?v=ae339d90">
+<script type="importmap">{"imports":{"./js/adventure.js":"./js/adventure.js?v=ae339d90","./js/arena.js":"./js/arena.js?v=ae339d90","./js/avatar.js":"./js/avatar.js?v=ae339d90","./js/backup.js":"./js/backup.js?v=ae339d90","./js/body.js":"./js/body.js?v=ae339d90","./js/calib.js":"./js/calib.js?v=ae339d90","./js/challenge.js":"./js/challenge.js?v=ae339d90","./js/choreo.js":"./js/choreo.js?v=ae339d90","./js/config.js":"./js/config.js?v=ae339d90","./js/dances.js":"./js/dances.js?v=ae339d90","./js/games.js":"./js/games.js?v=ae339d90","./js/gfx.js":"./js/gfx.js?v=ae339d90","./js/hand.js":"./js/hand.js?v=ae339d90","./js/main.js":"./js/main.js?v=ae339d90","./js/motion.js":"./js/motion.js?v=ae339d90","./js/moves.js":"./js/moves.js?v=ae339d90","./js/music.js":"./js/music.js?v=ae339d90","./js/party.js":"./js/party.js?v=ae339d90","./js/picto.js":"./js/picto.js?v=ae339d90","./js/prizes.js":"./js/prizes.js?v=ae339d90","./js/race.js":"./js/race.js?v=ae339d90","./js/rig.js":"./js/rig.js?v=ae339d90","./js/scenes.js":"./js/scenes.js?v=ae339d90","./js/sports.js":"./js/sports.js?v=ae339d90","./js/stage.js":"./js/stage.js?v=ae339d90","./js/store.js":"./js/store.js?v=ae339d90","./js/swing.js":"./js/swing.js?v=ae339d90","./js/tennis.js":"./js/tennis.js?v=ae339d90","./js/tracker.js":"./js/tracker.js?v=ae339d90","./js/turns.js":"./js/turns.js?v=ae339d90","./js/walls.js":"./js/walls.js?v=ae339d90","./js/wellness.js":"./js/wellness.js?v=ae339d90","./js/youtube.js":"./js/youtube.js?v=ae339d90","./js/ytsearch.js":"./js/ytsearch.js?v=ae339d90"}}</script>
 <link rel="preload" as="image" href="img/cover.webp" media="(min-aspect-ratio: 1/1)" fetchpriority="high">
 <link rel="preload" as="image" href="img/cover-m.webp" media="(max-aspect-ratio: 1/1)" fetchpriority="high">
 </head>
@@ -26,7 +26,7 @@
 <script>
 // Portada de carga. Va aquí, sin módulos, para que se vea antes de que llegue el resto del juego.
 (() => {
-  const V = 'eb2800fd';
+  const V = 'ae339d90';
   // los personajes bailan mientras carga; hasta que llega el vídeo se ve su primer fotograma
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { const v = document.getElementById('cvVid'), m = matchMedia('(max-aspect-ratio: 1/1)').matches ? '-m' : ''; v.muted = true; v.onplaying = () => { v.classList.add('on'); }; v.src = `img/cover${m}.${v.canPlayType('video/mp4; codecs="avc1.640028"') ? 'mp4' : 'webm'}`; v.play?.().catch(() => {}); }
   const $ = i => document.getElementById(i), C = $('cover'); let goal = .04, at = 0, over = false, raf = 0;
@@ -161,13 +161,15 @@
 <section id="setup" class="scr side panel">
   <header><button class="btn ghost" data-go="dance">Volver</button><h2>Nueva coreografía</h2></header>
   <div class="body">
-    <fieldset><legend>Música</legend><div class="chips" id="music"></div>
+    <fieldset><legend>Música</legend>
+      <button type="button" id="ytGo" aria-pressed="false"><svg viewBox="0 0 68 48" aria-hidden="true"><path fill="#fff" d="M66.500 7.700a8.500 8.500 0 0 0-6-6C55.200.300 34 .300 34 .300S12.800.300 7.500 1.700a8.500 8.500 0 0 0-6 6C.100 13 .100 24 .100 24s0 11 1.400 16.300a8.500 8.500 0 0 0 6 6C12.800 47.700 34 47.700 34 47.700s21.200 0 26.500-1.400a8.500 8.500 0 0 0 6-6C67.900 35 67.900 24 67.900 24s0-11-1.400-16.300z"/><path fill="#f00033" d="M27 34.200 45 24 27 13.800z"/></svg><span><b>YouTube</b><small>Busca cualquier canción y báilala</small></span></button>
       <div id="ytField" hidden>
         <label for="ytLink">Busca una canción en YouTube</label>
         <div class="find"><input type="search" id="ytLink" autocomplete="off" enterkeyhint="search" placeholder="Canción o artista, o pega un enlace"><button type="button" class="btn small" id="ytFind">Buscar</button></div>
         <p class="note" id="ytMsg" role="status"></p>
         <div id="ytPick" hidden></div><div id="ytList"></div>
         <p class="note">Sonará con el reproductor de YouTube, que se verá en pequeño. Puede haber anuncios. YouTube sabrá qué buscas y qué vídeo pones, pero nunca verá tu cámara. Se aplican las <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">condiciones de YouTube</a> y la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">privacidad de Google</a>.</p></div>
+      <p class="or">O elige otra música</p><div class="chips" id="music"></div>
       <input type="file" id="song" accept="audio/*" hidden><p class="note" id="songNote"></p></fieldset>
     <fieldset><legend>Duración</legend><div class="chips" id="secs"></div></fieldset>
     <p>Aléjate hasta que se te vea de la cabeza a los pies, con buena luz. La grabación empieza sola cuando estés en posición.</p>
@@ -246,6 +248,6 @@
 <canvas id="pip" hidden aria-label="Tu cámara"></canvas>
 <noscript>Este juego necesita JavaScript.</noscript>
 <div id="no3d" role="alert" hidden><div><h2>No se puede mostrar el juego</h2><p>Este navegador no tiene activados los gráficos 3D (WebGL). Actualiza el navegador, activa la aceleración por hardware en sus ajustes y reinícialo, o prueba con Chrome o Edge.</p></div></div>
-<script type="module" src="js/main.js?v=eb2800fd"></script>
+<script type="module" src="js/main.js?v=ae339d90"></script>
 </body>
 </html>

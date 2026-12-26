@@ -206,9 +206,10 @@ const play = (aud, buffer, o) => aud.kind === 'yt' ? new YTPlayer(aud, o) : new 
 const waitText = p => p.waiting ? (p.stuck ? 'Si el vídeo no arranca, pulsa ▶ en él.' : 'Esperando al vídeo…') : '';
 
 // ---------- grabar
-const setup = { music: 'disco', secs: 30, file: null };
+const setup = { music: 'yt', secs: 30, file: null };
+$('ytGo').onclick = () => { setup.music = 'yt'; setupUI(); if (!ytSel && matchMedia('(hover: hover)').matches) $('ytLink').focus(); };
 function setupUI() {
-  chips($('music'), [...Object.entries(TRACKS).map(([k, t]) => [k, t.name]), ['file', 'Mi canción'], ['yt', 'YouTube'], ['none', 'Sin música']], setup.music, v => { setup.music = v; if (v === 'file') $('song').click(); note(); });
+  chips($('music'), [...Object.entries(TRACKS).map(([k, t]) => [k, t.name]), ['file', 'Mi canción'], ['none', 'Sin música']], setup.music, v => { setup.music = v; if (v === 'file') $('song').click(); note(); });
   chips($('secs'), [[15, '15 s'], [30, '30 s'], [45, '45 s'], [60, '1 min'], [120, '2 min'], [240, '4 min']], setup.secs, v => { setup.secs = v; }); note();
 }
 // buscador de YouTube: la misma casilla admite un texto o un enlace
@@ -230,7 +231,7 @@ async function ytSearch() {
 $('ytFind').onclick = ytSearch; $('ytLink').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ytSearch(); } };
 const keyNote = () => { $('ytKeyNote').textContent = yts.ownKey() ? 'Clave guardada en este navegador.' : yts.hasKey() ? 'El juego ya tiene una clave. Pon la tuya solo si quieres usar otra.' : 'Sin clave: puedes seguir pegando enlaces.'; };
 $('ytKey').value = yts.ownKey(); $('ytKey').onchange = () => { yts.setKey($('ytKey').value); keyNote(); }; keyNote();
-const note = () => { $('ytField').hidden = setup.music !== 'yt'; $('songNote').textContent = setup.music !== 'file' ? '' : setup.file ? `Canción: ${setup.file.name}. Si es más corta, la grabación acaba con ella.` : 'Elige un archivo de audio de tu equipo.'; };
+const note = () => { const yt = setup.music === 'yt'; $('ytField').hidden = !yt; $('ytGo').setAttribute('aria-pressed', yt); $('songNote').textContent = setup.music !== 'file' ? '' : setup.file ? `Canción: ${setup.file.name}. Si es más corta, la grabación acaba con ella.` : 'Elige un archivo de audio de tu equipo.'; };
 $('song').onchange = () => { setup.file = $('song').files[0] || setup.file; note(); };
 $('goRec').onclick = () => { unlock(); $('setupMsg').textContent = ''; setupUI(); show('setup'); };
 let samples = [], recPlayer = null, take = null;

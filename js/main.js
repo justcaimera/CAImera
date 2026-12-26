@@ -273,7 +273,6 @@ $('ytKey').value = yts.ownKey(); $('ytKey').onchange = () => { yts.setKey($('ytK
 const note = () => { const yt = setup.music === 'yt'; $('ytField').hidden = !yt; $('ytGo').setAttribute('aria-expanded', yt); $('ytGo').setAttribute('aria-pressed', yt); $('songNote').textContent = setup.music !== 'file' ? '' : setup.file ? `Canción: ${setup.file.name}. Si es más corta, la grabación acaba con ella.` : 'Elige un archivo de audio de tu equipo.'; secsUI(); };
 $('song').onchange = () => { setup.file = $('song').files[0] || setup.file; note(); };
 $('goRec').onclick = () => { unlock(); $('setupMsg').textContent = ''; if (setup.music === 'yt' && !ytSel) setup.music = 'disco'; setupUI(); show('setup'); };
-$('ytNew').onclick = () => { $('goRec').click(); if (setup.music !== 'yt') $('ytGo').click(); };
 let samples = [], recPlayer = null, take = null;
 
 // los avisos salen al final del panel: se desplaza hasta ellos

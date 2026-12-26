@@ -263,7 +263,6 @@ html,body{overflow:hidden;height:100%}#home{overflow:hidden}
 /* Créditos: un solo desplegable con autoría, privacidad y aviso legal */
 #creds{align-self:flex-start}#creds summary{min-height:44px;gap:14px}#creds[open]{z-index:5}.cbox{display:none}#creds[open] .cbox{display:grid;gap:10px;position:absolute;left:-3px;bottom:calc(100% + 6px);width:min(420px,calc(100vw - 28px));padding:16px 18px;background:#fff;border:3px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--ink)}#creds .cbox p{position:static;margin:0;padding:0;border:0;background:none;border-radius:0}#creds .cp{display:flex;gap:10px}#creds .cp b{display:inline}#creds .cl{display:flex;flex-wrap:wrap;gap:4px 20px}#creds .cl a,#creds .cl button{border:0;background:none;padding:6px 0;min-height:44px;display:inline-flex;align-items:center;color:var(--ink);font:inherit;font-weight:800;text-decoration:underline}
 /* YouTube en Bailar, equipos y juegos nuevos */
-.newc.yt{background:#d9002c;color:#fff}.newc.yt:hover{background:#f00033}.newc.yt svg{width:52px;height:37px;flex:none}
 .pl[data-team]{position:relative}.pl[data-team="0"]{box-shadow:0 0 0 4px #e8232f}.pl[data-team="1"]{box-shadow:0 0 0 4px #2f6bff}
 #mirror{position:absolute;inset:0;width:100%;height:100%;z-index:0;background:var(--ink)}#game:has(>#mirror)>:not(#mirror){z-index:1}#game[data-sport=espejo]~#pip.game{display:none}
 #game[data-sport=fugas] .wait,#game[data-sport=espejo] .wait{padding:0 12%}

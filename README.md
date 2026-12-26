@@ -1,6 +1,4 @@
-# CAImera
-
-**¡Muévete!**
+# JustcAImera
 
 Juego de baile para el navegador que usa la cámara web como mando. Grabas una coreografía, tu personaje 3D la aprende y quien juega la imita para ganar puntos y estrellas.
 

@@ -1,0 +1,52 @@
+// Escenario: rayos de color, suelo que late con la música y confeti.
+import * as T from '../vendor/three.module.js';
+import { Avatar } from './avatar.js';
+
+export const THEMES = {
+  coral: ['#ff4f45', '#ff6d57', '#c92a35'], turquesa: ['#00a79d', '#17bdb0', '#00736f'], sol: ['#ffb400', '#ffc62e', '#e07a00'],
+  rosa: ['#f2387c', '#ff5b95', '#b3185a'], cielo: ['#2563ff', '#447bff', '#1537b0'], lima: ['#7cc400', '#92d61c', '#4b8500'],
+};
+export class Stage {
+  constructor(canvas) {
+    const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    r.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(30, 1, .1, 60);
+    this.shift = [0, 0, 1]; this.want = [0, 0, 1]; this.time = 0; this.pulse = 0;
+    this.scene.add(new T.HemisphereLight('#ffffff', '#ffc9b8', 1.7)); const s = new T.DirectionalLight('#ffffff', 2.4); s.position.set(-2, 4, 5); this.scene.add(s);
+    this.u = { a: { value: new T.Color() }, b: { value: new T.Color() }, t: { value: 0 }, k: { value: 0 } };
+    const col = 'uniform vec3 a,b; uniform float t,k; varying vec2 q;', vs = 'varying vec2 q; void main(){ q=uv-.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
+    const back = new T.Mesh(new T.PlaneGeometry(60, 60), new T.ShaderMaterial({ uniforms: this.u, vertexShader: vs, depthWrite: false,
+      fragmentShader: col + `void main(){ vec2 p=q*60.; float r=length(p), an=atan(p.y,p.x)/6.28318;
+        float ray=smoothstep(.47,.53,abs(fract(an*14.+t*.12)-.5)*2.);
+        vec3 c=mix(a,b,ray); c=mix(c,vec3(1.),exp(-r*.42)*(.16+k*.3)); gl_FragColor=vec4(c,1.);
+        #include <colorspace_fragment>
+        }` }));
+    back.position.set(0, 1.1, -9); this.scene.add(back);
+    this.floorU = { ...this.u, a: { value: new T.Color() }, b: this.u.b };
+    const floor = new T.Mesh(new T.CircleGeometry(2.1, 72), new T.ShaderMaterial({ uniforms: this.floorU, vertexShader: vs, transparent: true,
+      fragmentShader: col + `void main(){ float r=length(q)*2.; float w=step(.5,fract(r*4.-t*.35)); vec3 c=mix(a,b,w*(.25+k*.75)); c=mix(c,vec3(1.),step(.965,r)); gl_FragColor=vec4(c,1.);
+        #include <colorspace_fragment>
+        }` })); floor.rotation.x = -Math.PI / 2; this.scene.add(floor);
+    this.shadow = new T.Mesh(new T.CircleGeometry(.36, 32), new T.MeshBasicMaterial({ color: '#2b0b1e', transparent: true, opacity: .35 })); this.shadow.rotation.x = -Math.PI / 2; this.shadow.position.y = .004; this.scene.add(this.shadow);
+    this.avatar = new Avatar(); this.scene.add(this.avatar.root);
+    const N = this.N = 140; this.conf = new T.InstancedMesh(new T.PlaneGeometry(.05, .08), new T.MeshBasicMaterial({ side: T.DoubleSide }), N); this.bits = [];
+    const cs = ['#ffd23f', '#ffffff', '#19d3c5', '#ff5fa2', '#2f6bff']; for (let i = 0; i < N; i++) { this.conf.setColorAt(i, new T.Color(cs[i % 5])); this.bits.push({ y: -9 }); } this.conf.frustumCulled = false; this.scene.add(this.conf);
+    this.theme('coral'); new ResizeObserver(() => this.size()).observe(canvas); this.size();
+  }
+  theme(n) { const [a, b, c] = THEMES[n] || THEMES.coral; this.u.a.value.set(a); this.u.b.value.set(b); this.floorU.a.value.set(c); document.documentElement.style.setProperty('--tema', a); document.documentElement.style.setProperty('--tema2', c); }
+  size() { const c = this.r.domElement, w = c.clientWidth || 1, h = c.clientHeight || 1; this.w = w; this.h = h; this.r.setSize(w, h, false); this.cam.aspect = w / h; }
+  /** x,y: fracción de pantalla que se desplaza el personaje; z: tamaño relativo. */
+  frame(x, y, z) { this.want = [x, y, z]; }
+  burst(n = 60) { let k = 0; for (const b of this.bits) { if (b.y > -1 || k++ >= n) continue; Object.assign(b, { x: (Math.random() - .5) * 2.4, y: .6 + Math.random(), z: (Math.random() - .3) * 1.2, vx: (Math.random() - .5) * 2.2, vy: 2 + Math.random() * 2.6, r: Math.random() * 6 }); } }
+  render(dt, beat = 0) {
+    this.time += dt; this.pulse += (beat - this.pulse) * Math.min(1, dt * 14); this.u.t.value = this.time; this.u.k.value = this.pulse * this.pulse;
+    const e = Math.min(1, dt * 5); this.shift = this.shift.map((v, i) => v + (this.want[i] - v) * e);
+    const [sx, sy, z] = this.shift, narrow = Math.max(1, .62 / this.cam.aspect); // en pantallas estrechas, más lejos
+    const D = 5.3 * narrow / z; this.cam.position.set(Math.sin(this.time * .25) * .25, 1.25, D); this.cam.lookAt(0, .98, 0);
+    this.cam.setViewOffset(this.w, this.h, -sx * this.w, -sy * this.h, this.w, this.h); this.cam.updateProjectionMatrix();
+    const p = this.avatar.root.position; this.shadow.position.x = p.x; const air = Math.max(0, p.y + (this.avatar.joints?.low || 0)); this.shadow.scale.setScalar(1 - Math.min(.6, air));
+    this.bits.forEach((b, i) => { if (b.y > -1) { b.vy -= 5 * dt; b.vy = Math.max(-1.1, b.vy); b.x += b.vx * dt; b.vx *= .985; b.y += b.vy * dt; b.r += dt * 5; } M.compose(PV.set(b.x || 0, b.y, b.z || 0), Q.setFromEuler(E.set(b.r || 0, (b.r || 0) * .7, 0)), ONE); this.conf.setMatrixAt(i, M); }); this.conf.instanceMatrix.needsUpdate = true;
+    this.r.render(this.scene, this.cam);
+  }
+}
+const M = new T.Matrix4(), PV = new T.Vector3(), Q = new T.Quaternion(), E = new T.Euler(), ONE = new T.Vector3(1, 1, 1);

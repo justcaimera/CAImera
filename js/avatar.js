@@ -1,0 +1,102 @@
+// Personaje 3D personalizable, movido por las direcciones de los huesos grabados.
+import * as T from '../vendor/three.module.js';
+import { solve } from './body.js';
+
+export const OPTIONS = {
+  skin: ['#ffe0c7', '#f3c19c', '#dea077', '#c17f55', '#99603c', '#704127', '#4b2a1a', '#7ad1ff'],
+  hairColor: ['#1d1417', '#4a2a1a', '#8a4b22', '#d99a3d', '#f4dc8e', '#c7402b', '#ff5fa2', '#28c7bb'],
+  hair: { corto: 'Corto', largo: 'Largo', afro: 'Afro', coleta: 'Coleta', monos: 'Moños', cresta: 'Cresta', rapado: 'Rapado' },
+  top: { camiseta: 'Camiseta', sudadera: 'Sudadera', tirantes: 'Tirantes' },
+  bottom: { pantalon: 'Pantalón', corto: 'Corto', falda: 'Falda' },
+  extra: { nada: 'Nada', gafas: 'Gafas', cascos: 'Cascos', gorra: 'Gorra' },
+  cloth: ['#ffffff', '#ffd23f', '#ff5a4f', '#ff5fa2', '#19c2b5', '#2f6bff', '#7a3cff', '#2b0b1e'],
+};
+export const DEFAULT_CHAR = { name: '', skin: '#dea077', hair: 'afro', hairColor: '#1d1417', height: .5, build: .4, shoulders: .5, hips: .4, top: 'sudadera', topColor: '#ffd23f', bottom: 'pantalon', bottomColor: '#2f6bff', shoes: '#ffffff', glove: '#ff5fa2', extra: 'nada' };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+export const randomChar = name => ({ name, skin: pick(OPTIONS.skin), hair: pick(Object.keys(OPTIONS.hair)), hairColor: pick(OPTIONS.hairColor), height: Math.random(), build: Math.random(), shoulders: Math.random(), hips: Math.random(), top: pick(Object.keys(OPTIONS.top)), topColor: pick(OPTIONS.cloth), bottom: pick(Object.keys(OPTIONS.bottom)), bottomColor: pick(OPTIONS.cloth), shoes: pick(OPTIONS.cloth), glove: pick(OPTIONS.cloth.slice(1, 7)), extra: pick(Object.keys(OPTIONS.extra)) });
+
+const ramp = new T.DataTexture(new Uint8Array([150, 150, 150, 255, 215, 215, 215, 255, 255, 255, 255, 255]), 3, 1); ramp.magFilter = ramp.minFilter = T.NearestFilter; ramp.needsUpdate = true;
+const outline = new T.MeshBasicMaterial({ color: '#2b0b1e', side: T.BackSide });
+outline.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normalize(normal) * 0.011;'); };
+
+const Y = new T.Vector3(0, 1, 0), v1 = new T.Vector3(), v2 = new T.Vector3(), m4 = new T.Matrix4(), V = a => new T.Vector3(...a);
+
+export class Avatar {
+  constructor() { this.root = new T.Group(); }
+
+  build(c) {
+    this.root.traverse(o => { o.geometry?.dispose(); if (o.material && o.material !== outline) o.material.dispose(); });
+    this.root.clear(); this.char = c;
+    const h = .9 + c.height * .2, fat = .84 + c.build * .5, mats = {};
+    const mat = col => mats[col] ||= new T.MeshToonMaterial({ color: col, gradientMap: ramp });
+    const d = this.d = { torso: .47 * h, shoulder: .15 + c.shoulders * .06 + c.build * .015, hip: .075 + c.hips * .035 + c.build * .01, upArm: .26 * h, foreArm: .24 * h, hand: .05, thigh: .42 * h, shin: .42 * h, foot: .13, ankle: .075, neck: .075, head: .13 };
+    const mesh = (geo, col, parent = this.root, line = true) => { const m = new T.Mesh(geo, mat(col)); if (line) m.add(new T.Mesh(geo, outline)); parent.add(m); return m; };
+    const lathe = pts => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), 22);
+    // cápsula cónica de longitud L (origen en el extremo A, +Y hacia B)
+    const limb = (L, r0, r1) => {
+      const p = []; for (let i = 0; i <= 6; i++) { const a = -Math.PI / 2 + i / 6 * Math.PI / 2; p.push([Math.max(.0001, r0 * Math.cos(a)), r0 * Math.sin(a)]); }
+      for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; p.push([Math.max(.0001, r1 * Math.cos(a)), L + r1 * Math.sin(a)]); }
+      return lathe(p);
+    };
+    const S = this.parts = {}, seg = (n, a, b, L, r0, r1, col) => { S[n] = { a, b, m: mesh(limb(L, r0, r1), col) }; };
+    const { skin, topColor: tc, bottomColor: bc } = c, F = fat;
+    for (const s of ['L', 'R']) {
+      const long = c.top === 'sudadera';
+      seg('ua' + s, 'sh' + s, 'el' + s, d.upArm, .052 * F, .043 * F, long ? tc : skin);
+      seg('fa' + s, 'el' + s, 'wr' + s, d.foreArm, .043 * F, .034 * F, skin);
+      if (long) seg('fs' + s, 'el' + s, 'wr' + s, d.foreArm * .8, .05 * F, .05 * F, tc);
+      if (c.top === 'camiseta') seg('us' + s, 'sh' + s, 'el' + s, d.upArm * .5, .062 * F, .062 * F, tc);
+      seg('ha' + s, 'wr' + s, 'ha' + s, d.hand, .046, .052, s === 'R' ? c.glove : skin);
+      const pant = c.bottom === 'pantalon';
+      seg('th' + s, 'hip' + s, 'kn' + s, d.thigh, .082 * F, .058 * F, pant ? bc : skin);
+      seg('sn' + s, 'kn' + s, 'an' + s, d.shin, .055 * F, .04 * F, skin);
+      if (pant) seg('sp' + s, 'kn' + s, 'an' + s, d.shin * .82, .06 * F, .058 * F, bc);
+      if (c.bottom === 'corto') seg('ts' + s, 'hip' + s, 'kn' + s, d.thigh * .55, .092 * F, .084 * F, bc);
+      seg('ft' + s, 'an' + s, 'to' + s, d.foot, .058, .048, c.shoes);
+    }
+    // torso
+    const w = d.shoulder + .015, hp = d.hip + .075 * F, belly = Math.max(.105 * F + c.build * .05, hp * .82), L = d.torso;
+    this.torso = new T.Group(); this.root.add(this.torso);
+    const body = mesh(lathe([[.0001, L * .1], [hp * .8, L * .1], [hp * .97, L * .16], [belly, L * .42], [w * .84, L * .72], [w * .9, L * .86], [w * .74, L * .98], [.055, L * 1.05], [.0001, L * 1.06]]), tc, this.torso); body.scale.z = .66 + c.build * .12;
+    const pel = mesh(lathe([[.0001, -.09], [hp * .55, -.085], [hp * .92, -.02], [hp, L * .08], [hp * .97, L * .2], [.0001, L * .2]]), bc, this.torso); pel.scale.z = .74 + c.build * .1;
+    if (c.bottom === 'falda') { const k = mesh(lathe([[hp * .9, L * .02], [hp * 1.6, -.235], [hp * 1.72, -.225], [hp * 1.72, -.2], [hp * 1.12, L * .05], [hp * .98, L * .2]]), bc, this.torso); k.scale.z = .85; }
+    if (c.top === 'sudadera') { const hood = mesh(new T.TorusGeometry(.075, .032, 10, 24), tc, this.torso); hood.position.set(0, L * 1.02, -.015); hood.rotation.x = Math.PI / 2 - .25; }
+    seg('nk', 'chest', 'neck', d.neck + .03, .044 * F, .042 * F, skin);
+    this.buildHead(c, mesh, mat);
+    this.shadow = null;
+  }
+
+  buildHead(c, mesh, mat) {
+    const H = this.head = new T.Group(); this.root.add(H);
+    const sph = (r, col, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, line = true) => { const m = mesh(new T.SphereGeometry(r, 24, 18), col, H, line); m.position.set(x, y, z); m.scale.set(sx, sy, sz); return m; };
+    sph(.128, c.skin, 0, 0, 0, 1, 1.12, 1);
+    for (const s of [-1, 1]) {
+      sph(.028, c.skin, s * .127, -.01, 0);
+      sph(.0165, '#2b0b1e', s * .046, .008, .121, 1, 1.5, .5, false); sph(.0055, '#ffffff', s * .046 + .005, .018, .131, 1, 1, .5, false);
+      const b = sph(.02, c.hairColor, s * .048, .052, .113, 1.2, .3, .5, false); b.rotation.z = -s * .15;
+    }
+    sph(.013, c.skin, 0, -.02, .13, 1, .9, .8);
+    const mouth = mesh(new T.TorusGeometry(.034, .0065, 8, 18, Math.PI), '#2b0b1e', H, false); mouth.position.set(0, -.042, .116); mouth.rotation.set(-.25, 0, Math.PI);
+    const hc = c.hairColor, cap = (r, y, z, open) => { const m = mesh(new T.SphereGeometry(r, 26, 16, 0, Math.PI * 2, 0, open), hc, H); m.position.set(0, y, z); m.rotation.x = -.42; m.material.side = T.DoubleSide; return m; };
+    const hat = c.extra === 'gorra';
+    if (c.hair === 'rapado') cap(.1335, .012, -.002, 1.35);
+    if (c.hair === 'corto') { cap(.142, .015, -.004, 1.55); if (!hat) for (let i = 0; i < 5; i++) sph(.042, hc, -.07 + i * .036, .118 + Math.sin(i / 4 * 3.14) * .018, .062); }
+    if (c.hair === 'afro') { sph(.165, hc, 0, hat ? .02 : .075, -.045, 1.12, hat ? .85 : 1, .95); for (const s of [-1, 1]) sph(.08, hc, s * .125, .02, -.035); }
+    if (c.hair === 'largo') { cap(.143, .014, -.004, 1.55); sph(.13, hc, 0, -.09, -.065, 1.08, 1.5, .55); for (const s of [-1, 1]) sph(.045, hc, s * .118, -.085, .012, .8, 2.6, 1); }
+    if (c.hair === 'coleta') { cap(.142, .014, -.004, 1.55); sph(.04, c.glove, 0, .1, -.13); sph(.06, hc, 0, .05, -.2, .9, 1.7, .9); sph(.045, hc, 0, -.07, -.215, .8, 1.6, .8); }
+    if (c.hair === 'monos') { cap(.142, .014, -.004, 1.55); for (const s of [-1, 1]) sph(.066, hc, s * .105, .145, -.03); }
+    if (c.hair === 'cresta') { cap(.133, .012, -.002, 1.3); if (!hat) for (let i = 0; i < 6; i++) { const a = -.5 + i * .42; sph(.045, hc, 0, Math.cos(a) * .165, Math.sin(-a) * .15 + .01, .55, 1.25, 1.1); } }
+    if (c.extra === 'gafas') { for (const s of [-1, 1]) { const g = mesh(new T.TorusGeometry(.037, .008, 8, 24), c.glove, H, false); g.position.set(s * .05, .008, .13); g.rotation.y = s * .18; } const b = mesh(new T.CylinderGeometry(.006, .006, .03), c.glove, H, false); b.rotation.z = Math.PI / 2; b.position.set(0, .014, .137); }
+    if (c.extra === 'cascos') { const b = mesh(new T.TorusGeometry(c.hair === 'afro' ? .2 : .158, .014, 10, 30, Math.PI), c.glove, H); b.position.y = .01; for (const s of [-1, 1]) sph(.05, c.glove, s * .15, -.005, 0, .6, 1, 1); }
+    if (hat) { const k = mesh(new T.SphereGeometry(.153, 26, 14, 0, Math.PI * 2, 0, 1.45), c.glove, H); k.position.y = .03; k.rotation.x = -.12; k.material.side = T.DoubleSide; const b = mesh(new T.CylinderGeometry(.12, .12, .018, 24), c.glove, H); b.position.set(0, .075, .15); b.scale.z = 1.15; b.rotation.x = .1; }
+  }
+
+  pose(p, x = 0, y = 0) {
+    const o = solve(p, this.d), g = this.root; this.joints = o;
+    g.position.set(x, y - o.low, 0);
+    for (const k in this.parts) { const s = this.parts[k], a = v1.set(...o[s.a]), b = v2.set(...o[s.b]); s.m.position.copy(a); s.m.quaternion.setFromUnitVectors(Y, b.sub(a).normalize()); }
+    const basis = (obj, X, U) => { const u = V(U).normalize(), z = V(X).cross(u).normalize(), xx = u.clone().cross(z); obj.quaternion.setFromRotationMatrix(m4.makeBasis(xx, u, z)); };
+    basis(this.torso, o.shDir.map((q, i) => q + o.hipDir[i] * .6), o.up); this.torso.position.set(...o.pelvis);
+    basis(this.head, o.headX, o.headY); this.head.position.set(...o.head);
+  }
+}

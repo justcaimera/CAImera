@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>¡Muévete!</title>
+<meta name="claude:search" content="Videojuego de baile en español que usa la cámara web, al estilo de Just Dance. Se crea un personaje 3D, se graba una coreografía bailando ante la cámara y el personaje la reproduce para que otra persona la imite y consiga puntos y estrellas. Escenario de colores vivos con pictogramas del siguiente paso.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="stage" aria-label="Escenario con tu personaje"></canvas>
+
+<section id="home" class="scr side">
+  <h1>¡Muévete!</h1>
+  <p class="lead">Tu cuerpo es el mando. Ponte delante de la cámara y juega.</p>
+  <button class="mode" id="goDance"><b>Baile</b><span>Graba una coreografía y rétate a seguirla</span></button>
+  <div class="two">
+    <button class="mode off" disabled><b>Carrera</b><span>Próximamente</span></button>
+    <button class="mode off" disabled><b>Fiesta</b><span>Próximamente</span></button>
+  </div>
+  <div class="row"><button class="btn" id="goChar">Personalizar personaje</button><button class="btn ghost" id="full">Pantalla completa</button><claude-share></claude-share></div>
+</section>
+
+<section id="char" class="scr side panel">
+  <header><h2>Tu personaje</h2><button class="btn ghost" id="random">Sorpresa</button></header>
+  <div id="charForm" class="body"></div>
+  <footer><button class="btn main" data-go="home">Listo</button></footer>
+</section>
+
+<section id="dance" class="scr side panel">
+  <header><button class="btn ghost" data-go="home">Volver</button><h2>Coreografías</h2></header>
+  <div class="body"><button class="newc" id="goRec"><i aria-hidden="true"></i><span><b>Grabar coreografía</b>Baila delante de la cámara y tu personaje lo aprenderá</span></button><ul id="list"></ul><p id="memo" class="note" hidden>Este navegador no permite guardar: las coreografías se perderán al cerrar la página.</p></div>
+</section>
+
+<section id="setup" class="scr side panel">
+  <header><button class="btn ghost" data-go="dance">Volver</button><h2>Nueva coreografía</h2></header>
+  <div class="body">
+    <fieldset><legend>Música</legend><div class="chips" id="music"></div>
+      <input type="file" id="song" accept="audio/*" hidden><p class="note" id="songNote"></p></fieldset>
+    <fieldset><legend>Duración</legend><div class="chips" id="secs"></div></fieldset>
+    <p>Aléjate hasta que se te vea de la cabeza a los pies, con buena luz. La grabación empieza sola cuando estés en posición.</p>
+    <p class="msg" id="setupMsg" role="alert"></p>
+  </div>
+  <footer><button class="btn main" id="recGo">Ir a la cámara</button><button class="btn ghost" id="vidGo">Usar un vídeo</button><input type="file" id="vid" accept="video/*" hidden></footer>
+</section>
+
+<section id="prep" class="scr">
+  <div class="prepBox"><h2 id="prepTitle">Colócate</h2><div class="slot" id="slotPrep"></div>
+    <p id="prepMsg" role="status"></p><progress id="prepBar" max="1" value="0"></progress>
+    <div class="row"><button class="btn main" id="prepCam">Activar cámara</button><button class="btn" id="prepSkip" hidden>Empezar así</button><button class="btn ghost" id="prepBack">Cancelar</button></div>
+    <p class="note">La imagen se analiza en tu equipo: no se graba ni se envía.</p></div>
+</section>
+
+<section id="rec" class="scr">
+  <div class="recTop"><span class="live" id="recLive">Grabando</span><b id="recTime">0:00</b><button class="btn" id="recStop">Terminar</button></div>
+  <div class="recBar"><i id="recFill"></i></div>
+</section>
+
+<section id="busy" class="scr"><div class="prepBox small"><h2 id="busyTitle">Creando la coreografía</h2><progress id="busyBar" max="1"></progress><button class="btn ghost" id="busyStop" hidden>Terminar aquí</button></div></section>
+
+<section id="review" class="scr">
+  <div class="rvTop panel">
+    <label>Nombre<input id="rvName" maxlength="32" autocomplete="off"></label>
+    <div class="fld"><span>Color</span><div class="sw" id="rvTheme"></div></div>
+    <div class="fld"><span>Pasos señalados</span><div class="chips" id="rvDens"></div></div>
+    <label>Empieza en <output id="o0"></output><input type="range" id="t0" step=".1" min="0"></label>
+    <label>Termina en <output id="o1"></output><input type="range" id="t1" step=".1" min="0"></label>
+    <div class="row"><button class="btn main" id="rvSave">Guardar</button><button class="btn ghost" id="rvDrop">Descartar</button></div>
+    <p class="msg" id="rvMsg" role="status"></p>
+  </div>
+  <div class="rvBot"><div class="rvHead"><b id="rvCount"></b><span>Los pasos marcados como «Oro» valen doble. Toca una figura para verla en movimiento.</span><button class="btn" id="rvAdd">Añadir paso aquí</button></div><ol id="rvMoves"></ol></div>
+</section>
+
+<section id="game" class="scr">
+  <div class="score"><b id="gName"></b><strong id="gScore">0</strong><div class="stars" id="gStars"></div></div>
+  <button class="btn" id="gPause">Pausa</button>
+  <div id="feed" aria-live="polite"></div>
+  <div class="count" id="count"></div>
+  <canvas id="strip" aria-label="Próximos pasos"></canvas>
+  <div class="track"><i id="gFill"></i></div>
+  <div class="modal" id="paused" hidden><div class="prepBox small"><h2>Pausa</h2><button class="btn main" id="gOn">Seguir</button><button class="btn" id="gAgain">Empezar de nuevo</button><button class="btn ghost" id="gOut">Salir</button></div></div>
+</section>
+
+<section id="end" class="scr side panel">
+  <header><h2 id="eTitle"></h2></header>
+  <div class="body"><p class="lead" id="eName"></p><div class="stars big" id="eStars"></div><strong class="total" id="eScore"></strong><p id="eBest"></p><div id="eRows"></div></div>
+  <footer><button class="btn main" id="eAgain">Otra vez</button><button class="btn ghost" data-go="dance">Más bailes</button></footer>
+</section>
+
+<canvas id="pip" hidden aria-label="Tu cámara"></canvas>
+<noscript>Este juego necesita JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

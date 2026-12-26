@@ -1,4 +1,6 @@
-# JustcAImera
+<h1><img src="img/logo.svg" alt="Just cAImera" width="520"></h1>
+
+**[Jugar ahora](https://justcaimera.github.io/CAImera/)**
 
 Juego de baile para el navegador que usa la cámara web como mando. Grabas una coreografía, tu personaje 3D la aprende y quien juega la imita para ganar puntos y estrellas.
 

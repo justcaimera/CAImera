@@ -470,11 +470,16 @@ function results({ name, s, team, stars, best, tip = '', rows, prac = [], prizes
   if (solo) { starRow($('eStars'), n, true); $('eScore').textContent = unit(s, top); }
   if (rows) { const M = Math.max(1, ...rows.map(q => q[1])); $('eRows').replaceChildren(...rows.map(([t, v]) => { const b = el('i'); b.style.width = v / M * 100 + '%'; return el('div', {}, el('span', { textContent: t }), b, el('b', { textContent: v })); })); }
   $('ePrize').replaceChildren(...prizes.map(p => el('p', {}, el('b', { textContent: `¡Premio nuevo! ${p.name}` }), ` ${KIND[p.kind]}. ${p.kind === 'bg' ? 'Está en Fondo.' : 'Está en Personaje.'}`)));
-  if (prizes.length) thumbs = false; if (prizes.length) sfx.prize(); $('ePrac').hidden = !prac.length; $('ePrac').onclick = () => startPlay(G.c, [...new Set(prac)]); $('eMore').textContent = G.c ? 'Más bailes' : G.what?.mode === 'reto' ? 'Más retos' : `Más en ${CATS[catOf(G.what)][0]}`; stage.burst(prizes.length ? 140 : Math.max(many ? 60 : 0, n * 28));
+  if (prizes.length) thumbs = false; if (prizes.length) sfx.prize(); $('ePrac').hidden = !prac.length; $('ePrac').onclick = () => startPlay(G.c, [...new Set(prac)]); $('eMore').textContent = moreIn(); stage.burst(prizes.length ? 140 : Math.max(many ? 60 : 0, n * 28));
 }
-const pause = on => { if (!G || screen !== 'game') return; $('paused').hidden = !on; if (on) G.player.pause?.(); else G.player.resume?.(); };
+const moreIn = () => G.c ? 'Más bailes' : G.what?.mode === 'reto' ? 'Más retos' : `Más en ${CATS[catOf(G.what)][0]}`;
+const pause = on => {
+  if (!G || screen !== 'game') return; const was = !$('paused').hidden; $('paused').hidden = !on; if (!on) return G.player.resume?.(); G.player.pause?.(); if (was) return;
+  const w = G.c || G.what; $('pzImg').src = IMG(G.c ? 'baile' : w.mode === 'reto' ? 'reto' : w.id); $('pzName').textContent = w.name; $('gOut').lastChild.textContent = moreIn();
+  $('pzPts').textContent = G.prac ? 'Práctica' : (G.ps?.length === 1 ? 'Marcador: ' : '') + (G.ps || []).map(p => `${G.ps.length > 1 && p.ch?.name ? p.ch.name + ': ' : ''}${p.sc?.textContent || 0}`).join('   '); $('gOn').focus({ preventScroll: true });
+};
 $('gPause').onclick = () => pause(true); $('gOn').onclick = () => pause(false);
-$('gAgain').onclick = () => { audio().resume(); if (G.prac) { $('paused').hidden = true; G.prac.at = G.prac.tries = 0; pracPlay(2); } else G.again(); }; $('gOut').onclick = () => { G.player.stop(); audio().resume(); show(homeOf(G.c || G.what)); };
+$('gAgain').onclick = () => { audio().resume(); if (G.prac) { $('paused').hidden = true; G.prac.at = G.prac.tries = 0; pracPlay(2); } else G.again(); }; const leave = to => { G.player.stop(); audio().resume(); show(to); }; $('gOut').onclick = () => leave(homeOf(G.c || G.what)); $('gHome').onclick = () => leave('home');
 $('eAgain').onclick = () => startPlay(G.c || G.what); $('eMore').onclick = () => show(homeOf(G.c || G.what));
 addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (screen === 'game') pause($('paused').hidden); else if (screen === 'prep') prepEnd?.(false); else if (screen === 'calib') calEnd(); else if (screen === 'bgs') show(bgsFrom); else if (screen === 'retoEd') MODES.reto.close(); else if (screen === 'retos') openCat('accion'); else if (['char', 'dance', 'prizes', 'cfg', 'cat', 'about'].includes(screen)) show('home'); else if (screen === 'who') $('whoBack').click(); else if (screen === 'end') $('eMore').click(); else if (screen === 'setup') show('dance'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); music(); });

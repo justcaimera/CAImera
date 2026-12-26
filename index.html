@@ -9,8 +9,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/icon.png">
-<link rel="stylesheet" href="css/style.css?v=7e77cf85">
-<script type="importmap">{"imports":{"./js/adventure.js":"./js/adventure.js?v=7e77cf85","./js/arena.js":"./js/arena.js?v=7e77cf85","./js/avatar.js":"./js/avatar.js?v=7e77cf85","./js/backup.js":"./js/backup.js?v=7e77cf85","./js/body.js":"./js/body.js?v=7e77cf85","./js/calib.js":"./js/calib.js?v=7e77cf85","./js/challenge.js":"./js/challenge.js?v=7e77cf85","./js/choreo.js":"./js/choreo.js?v=7e77cf85","./js/config.js":"./js/config.js?v=7e77cf85","./js/dances.js":"./js/dances.js?v=7e77cf85","./js/games.js":"./js/games.js?v=7e77cf85","./js/gfx.js":"./js/gfx.js?v=7e77cf85","./js/hand.js":"./js/hand.js?v=7e77cf85","./js/main.js":"./js/main.js?v=7e77cf85","./js/motion.js":"./js/motion.js?v=7e77cf85","./js/moves.js":"./js/moves.js?v=7e77cf85","./js/music.js":"./js/music.js?v=7e77cf85","./js/party.js":"./js/party.js?v=7e77cf85","./js/picto.js":"./js/picto.js?v=7e77cf85","./js/prizes.js":"./js/prizes.js?v=7e77cf85","./js/race.js":"./js/race.js?v=7e77cf85","./js/rig.js":"./js/rig.js?v=7e77cf85","./js/scenes.js":"./js/scenes.js?v=7e77cf85","./js/sports.js":"./js/sports.js?v=7e77cf85","./js/stage.js":"./js/stage.js?v=7e77cf85","./js/store.js":"./js/store.js?v=7e77cf85","./js/swing.js":"./js/swing.js?v=7e77cf85","./js/tennis.js":"./js/tennis.js?v=7e77cf85","./js/tracker.js":"./js/tracker.js?v=7e77cf85","./js/turns.js":"./js/turns.js?v=7e77cf85","./js/walls.js":"./js/walls.js?v=7e77cf85","./js/wellness.js":"./js/wellness.js?v=7e77cf85","./js/youtube.js":"./js/youtube.js?v=7e77cf85","./js/ytsearch.js":"./js/ytsearch.js?v=7e77cf85"}}</script>
+<link rel="stylesheet" href="css/style.css?v=eb2800fd">
+<script type="importmap">{"imports":{"./js/adventure.js":"./js/adventure.js?v=eb2800fd","./js/arena.js":"./js/arena.js?v=eb2800fd","./js/avatar.js":"./js/avatar.js?v=eb2800fd","./js/backup.js":"./js/backup.js?v=eb2800fd","./js/body.js":"./js/body.js?v=eb2800fd","./js/calib.js":"./js/calib.js?v=eb2800fd","./js/challenge.js":"./js/challenge.js?v=eb2800fd","./js/choreo.js":"./js/choreo.js?v=eb2800fd","./js/config.js":"./js/config.js?v=eb2800fd","./js/dances.js":"./js/dances.js?v=eb2800fd","./js/games.js":"./js/games.js?v=eb2800fd","./js/gfx.js":"./js/gfx.js?v=eb2800fd","./js/hand.js":"./js/hand.js?v=eb2800fd","./js/main.js":"./js/main.js?v=eb2800fd","./js/motion.js":"./js/motion.js?v=eb2800fd","./js/moves.js":"./js/moves.js?v=eb2800fd","./js/music.js":"./js/music.js?v=eb2800fd","./js/party.js":"./js/party.js?v=eb2800fd","./js/picto.js":"./js/picto.js?v=eb2800fd","./js/prizes.js":"./js/prizes.js?v=eb2800fd","./js/race.js":"./js/race.js?v=eb2800fd","./js/rig.js":"./js/rig.js?v=eb2800fd","./js/scenes.js":"./js/scenes.js?v=eb2800fd","./js/sports.js":"./js/sports.js?v=eb2800fd","./js/stage.js":"./js/stage.js?v=eb2800fd","./js/store.js":"./js/store.js?v=eb2800fd","./js/swing.js":"./js/swing.js?v=eb2800fd","./js/tennis.js":"./js/tennis.js?v=eb2800fd","./js/tracker.js":"./js/tracker.js?v=eb2800fd","./js/turns.js":"./js/turns.js?v=eb2800fd","./js/walls.js":"./js/walls.js?v=eb2800fd","./js/wellness.js":"./js/wellness.js?v=eb2800fd","./js/youtube.js":"./js/youtube.js?v=eb2800fd","./js/ytsearch.js":"./js/ytsearch.js?v=eb2800fd"}}</script>
 <link rel="preload" as="image" href="img/cover.webp" media="(min-aspect-ratio: 1/1)" fetchpriority="high">
 <link rel="preload" as="image" href="img/cover-m.webp" media="(max-aspect-ratio: 1/1)" fetchpriority="high">
 </head>
@@ -26,7 +26,7 @@
 <script>
 // Portada de carga. Va aquí, sin módulos, para que se vea antes de que llegue el resto del juego.
 (() => {
-  const V = '7e77cf85';
+  const V = 'eb2800fd';
   // los personajes bailan mientras carga; hasta que llega el vídeo se ve su primer fotograma
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { const v = document.getElementById('cvVid'), m = matchMedia('(max-aspect-ratio: 1/1)').matches ? '-m' : ''; v.muted = true; v.onplaying = () => { v.classList.add('on'); }; v.src = `img/cover${m}.${v.canPlayType('video/mp4; codecs="avc1.640028"') ? 'mp4' : 'webm'}`; v.play?.().catch(() => {}); }
   const $ = i => document.getElementById(i), C = $('cover'); let goal = .04, at = 0, over = false, raf = 0;
@@ -217,7 +217,19 @@
   <div class="count" id="count"></div>
   <canvas id="strip" aria-label="Próximos pasos"></canvas>
   <div class="track"><i id="gFill"></i></div>
-  <div class="modal" id="paused" hidden><div class="prepBox small"><h2>Pausa</h2><button class="btn main" id="gOn">Seguir</button><button class="btn" id="gAgain">Empezar de nuevo</button><button class="btn ghost" id="gOut">Salir</button></div></div>
+  <div class="modal" id="paused" role="dialog" aria-modal="true" aria-labelledby="pzT" hidden>
+    <div class="pz">
+      <img class="lg" src="img/logo.svg" alt="" width="1318" height="486">
+      <div class="pzBan"><h2 id="pzT">Pausa</h2></div>
+      <div class="pzNow"><img id="pzImg" alt="" width="640" height="400"><div><b id="pzName"></b><span id="pzPts"></span></div></div>
+      <button class="pzB go1" id="gOn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.500v17l14-8.500z"/></svg><span>Seguir</span></button>
+      <div class="pzRow">
+        <button class="pzB b1" id="gAgain"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M19.500 12a7.500 7.500 0 1 1-2.400-5.500M18.500 2.500v5h-5"/></svg><span>Empezar de nuevo</span></button>
+        <button class="pzB b2" id="gOut"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg><span></span></button>
+        <button class="pzB b3" id="gHome"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500 1.500 11.500H4.500V21h5.500v-6h4v6h5.500v-9.500h3z"/></svg><span>Menú principal</span></button>
+      </div>
+    </div>
+  </div>
 </section>
 
 <section id="end" class="scr side panel">
@@ -234,6 +246,6 @@
 <canvas id="pip" hidden aria-label="Tu cámara"></canvas>
 <noscript>Este juego necesita JavaScript.</noscript>
 <div id="no3d" role="alert" hidden><div><h2>No se puede mostrar el juego</h2><p>Este navegador no tiene activados los gráficos 3D (WebGL). Actualiza el navegador, activa la aceleración por hardware en sus ajustes y reinícialo, o prueba con Chrome o Edge.</p></div></div>
-<script type="module" src="js/main.js?v=7e77cf85"></script>
+<script type="module" src="js/main.js?v=eb2800fd"></script>
 </body>
 </html>

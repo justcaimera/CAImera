@@ -9,8 +9,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/icon.png">
-<link rel="stylesheet" href="css/style.css?v=17168b96">
-<script type="importmap">{"imports":{"./js/adventure.js":"./js/adventure.js?v=17168b96","./js/arena.js":"./js/arena.js?v=17168b96","./js/avatar.js":"./js/avatar.js?v=17168b96","./js/backup.js":"./js/backup.js?v=17168b96","./js/body.js":"./js/body.js?v=17168b96","./js/calib.js":"./js/calib.js?v=17168b96","./js/challenge.js":"./js/challenge.js?v=17168b96","./js/choreo.js":"./js/choreo.js?v=17168b96","./js/config.js":"./js/config.js?v=17168b96","./js/dances.js":"./js/dances.js?v=17168b96","./js/games.js":"./js/games.js?v=17168b96","./js/gfx.js":"./js/gfx.js?v=17168b96","./js/hand.js":"./js/hand.js?v=17168b96","./js/main.js":"./js/main.js?v=17168b96","./js/motion.js":"./js/motion.js?v=17168b96","./js/moves.js":"./js/moves.js?v=17168b96","./js/music.js":"./js/music.js?v=17168b96","./js/party.js":"./js/party.js?v=17168b96","./js/picto.js":"./js/picto.js?v=17168b96","./js/prizes.js":"./js/prizes.js?v=17168b96","./js/race.js":"./js/race.js?v=17168b96","./js/rig.js":"./js/rig.js?v=17168b96","./js/scenes.js":"./js/scenes.js?v=17168b96","./js/sports.js":"./js/sports.js?v=17168b96","./js/stage.js":"./js/stage.js?v=17168b96","./js/store.js":"./js/store.js?v=17168b96","./js/swing.js":"./js/swing.js?v=17168b96","./js/tennis.js":"./js/tennis.js?v=17168b96","./js/tracker.js":"./js/tracker.js?v=17168b96","./js/turns.js":"./js/turns.js?v=17168b96","./js/walls.js":"./js/walls.js?v=17168b96","./js/wellness.js":"./js/wellness.js?v=17168b96","./js/youtube.js":"./js/youtube.js?v=17168b96","./js/ytsearch.js":"./js/ytsearch.js?v=17168b96"}}</script>
+<link rel="stylesheet" href="css/style.css?v=7e77cf85">
+<script type="importmap">{"imports":{"./js/adventure.js":"./js/adventure.js?v=7e77cf85","./js/arena.js":"./js/arena.js?v=7e77cf85","./js/avatar.js":"./js/avatar.js?v=7e77cf85","./js/backup.js":"./js/backup.js?v=7e77cf85","./js/body.js":"./js/body.js?v=7e77cf85","./js/calib.js":"./js/calib.js?v=7e77cf85","./js/challenge.js":"./js/challenge.js?v=7e77cf85","./js/choreo.js":"./js/choreo.js?v=7e77cf85","./js/config.js":"./js/config.js?v=7e77cf85","./js/dances.js":"./js/dances.js?v=7e77cf85","./js/games.js":"./js/games.js?v=7e77cf85","./js/gfx.js":"./js/gfx.js?v=7e77cf85","./js/hand.js":"./js/hand.js?v=7e77cf85","./js/main.js":"./js/main.js?v=7e77cf85","./js/motion.js":"./js/motion.js?v=7e77cf85","./js/moves.js":"./js/moves.js?v=7e77cf85","./js/music.js":"./js/music.js?v=7e77cf85","./js/party.js":"./js/party.js?v=7e77cf85","./js/picto.js":"./js/picto.js?v=7e77cf85","./js/prizes.js":"./js/prizes.js?v=7e77cf85","./js/race.js":"./js/race.js?v=7e77cf85","./js/rig.js":"./js/rig.js?v=7e77cf85","./js/scenes.js":"./js/scenes.js?v=7e77cf85","./js/sports.js":"./js/sports.js?v=7e77cf85","./js/stage.js":"./js/stage.js?v=7e77cf85","./js/store.js":"./js/store.js?v=7e77cf85","./js/swing.js":"./js/swing.js?v=7e77cf85","./js/tennis.js":"./js/tennis.js?v=7e77cf85","./js/tracker.js":"./js/tracker.js?v=7e77cf85","./js/turns.js":"./js/turns.js?v=7e77cf85","./js/walls.js":"./js/walls.js?v=7e77cf85","./js/wellness.js":"./js/wellness.js?v=7e77cf85","./js/youtube.js":"./js/youtube.js?v=7e77cf85","./js/ytsearch.js":"./js/ytsearch.js?v=7e77cf85"}}</script>
 <link rel="preload" as="image" href="img/cover.webp" media="(min-aspect-ratio: 1/1)" fetchpriority="high">
 <link rel="preload" as="image" href="img/cover-m.webp" media="(max-aspect-ratio: 1/1)" fetchpriority="high">
 </head>
@@ -26,7 +26,7 @@
 <script>
 // Portada de carga. Va aquí, sin módulos, para que se vea antes de que llegue el resto del juego.
 (() => {
-  const V = '17168b96';
+  const V = '7e77cf85';
   // los personajes bailan mientras carga; hasta que llega el vídeo se ve su primer fotograma
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { const v = document.getElementById('cvVid'), m = matchMedia('(max-aspect-ratio: 1/1)').matches ? '-m' : ''; v.muted = true; v.onplaying = () => { v.classList.add('on'); }; v.src = `img/cover${m}.${v.canPlayType('video/mp4; codecs="avc1.640028"') ? 'mp4' : 'webm'}`; v.play?.().catch(() => {}); }
   const $ = i => document.getElementById(i), C = $('cover'); let goal = .04, at = 0, over = false, raf = 0;
@@ -223,7 +223,7 @@
 <section id="end" class="scr side panel">
   <header><h2 id="eTitle"></h2></header>
   <div class="body"><p class="lead" id="eName"></p><div class="stars big" id="eStars"></div><strong class="total" id="eScore"></strong><ol id="eRank"></ol><div id="ePrize"></div><p id="eBest"></p><p id="eTip"></p><div id="eRows"></div><p class="note" id="eSlow">El juego va lento en este equipo. Prueba el modo ligero, en Ajustes.</p></div>
-  <footer><button class="btn main" id="eAgain">Otra vez</button><button class="btn" id="ePrac">Practicar los fallos</button><button class="btn ghost" id="eMore">Más bailes</button><button class="btn ghost" id="eHand"></button></footer>
+  <footer><button class="btn main" id="eAgain">Otra vez</button><button class="btn" id="eHome" data-go="home">Menú principal</button><button class="btn" id="ePrac">Practicar los fallos</button><button class="btn ghost" id="eMore">Más bailes</button><button class="btn ghost" id="eHand"></button></footer>
 </section>
 
 <button id="goSnd" hidden aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.500 21 2v14.500a3.500 3.500 0 1 1-2.500-3.300V7.600L11.500 9v9.500A3.500 3.500 0 1 1 9 15.200z"/><path class="no" d="M3 3l18 18"/></svg></button>
@@ -234,6 +234,6 @@
 <canvas id="pip" hidden aria-label="Tu cámara"></canvas>
 <noscript>Este juego necesita JavaScript.</noscript>
 <div id="no3d" role="alert" hidden><div><h2>No se puede mostrar el juego</h2><p>Este navegador no tiene activados los gráficos 3D (WebGL). Actualiza el navegador, activa la aceleración por hardware en sus ajustes y reinícialo, o prueba con Chrome o Edge.</p></div></div>
-<script type="module" src="js/main.js?v=17168b96"></script>
+<script type="module" src="js/main.js?v=7e77cf85"></script>
 </body>
 </html>

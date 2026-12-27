@@ -44,7 +44,7 @@ function photo(k, id, { far = 13, C = [0, 1.6, 6.5], y = 0, dim = 1, tint = '#ff
 export async function skylight(r, id) {
   const q = await fetch(url(id + '.luz')); if (!q.ok) throw new Error(q.status); const b = new Uint8Array(await q.arrayBuffer()), n = 128 * 64, f = new Uint16Array(n * 4), H = T.DataUtils.toHalfFloat; let sum = 0, W = 0; for (let i = 0; i < n; i++) { const w = Math.cos(((i >> 7) / 63 - .5) * PI), k = 2 ** (b[i * 4 + 3] - 128) / 255; W += w; sum += w * k * Math.min(2040, b[i * 4] + b[i * 4 + 1] + b[i * 4 + 2]) / 3; }
   const G = .62 * W / sum; for (let i = 0; i < n; i++) { const k = G * 2 ** (b[i * 4 + 3] - 128) / 255; for (let j = 0; j < 3; j++) f[i * 4 + j] = H(b[i * 4 + j] * k); f[i * 4 + 3] = H(1); }
-  const t = new T.DataTexture(f, 128, 64, T.RGBAFormat, T.HalfFloatType); t.mapping = T.EquirectangularReflectionMapping; t.magFilter = t.minFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; const g = new T.PMREMGenerator(r), e = g.fromEquirectangular(t).texture; g.dispose(); t.dispose(); return e;
+  const t = new T.DataTexture(f, 128, 64, T.RGBAFormat, T.HalfFloatType); t.mapping = T.EquirectangularReflectionMapping; t.magFilter = t.minFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; const g = new T.PMREMGenerator(r), e = g.fromEquirectangular(t); g.dispose(); t.dispose(); e.texture.dispose = () => e.dispose(); return e.texture;
 }
 
 // ---------- cosas vivas

@@ -144,7 +144,7 @@ export const SCENES = { ...PLACES, rayos: ['Rayos', rays], teatro: ['Teatro', th
 const built = {};
 export function getScene(id) { if (!built[id]) { seed = 7 + Math.max(0, Object.keys(SCENES).indexOf(id) - Object.keys(PLACES).length) * 1000; built[id] = SCENES[id][1](); } return built[id]; }
 /** Al cambiar de calidad, los fondos se vuelven a construir. */
-function drop(id) { const b = built[id]; b.dead = true; b.photo?.free(); b.g.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { for (const k of ['map', 'normalMap', 'emissiveMap']) m[k]?.dispose(); m.dispose(); } }); b.g.removeFromParent(); b.env?.dispose(); delete built[id]; }
+function drop(id) { const b = built[id]; b.dead = true; b.photo?.free(); b.g.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k]?.isTexture && !m[k].isRenderTargetTexture) m[k].dispose(); if (b.place) for (const k in m.uniforms || {}) { const t = m.uniforms[k].value; if (t?.isTexture && !t.isRenderTargetTexture) t.dispose(); } m.dispose(); } }); b.g.removeFromParent(); b.env?.dispose(); delete built[id]; }
 export function resetScenes() { for (const id in built) drop(id); }
 /** Las fotos ocupan mucha memoria gráfica: solo se conservan la del lugar actual y la del anterior. */
 export function trimScenes(now, before) { for (const id in built) if (built[id].place && id !== now && id !== before) drop(id); }

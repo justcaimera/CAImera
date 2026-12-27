@@ -76,7 +76,7 @@ export function environment(r, b) {
   s.add(new T.Mesh(geo, new T.ShaderMaterial({ side: T.BackSide, uniforms: { a: { value: sky }, b: { value: gr } }, vertexShader: 'varying float y; void main(){ y=normalize(position).y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying float y; uniform vec3 a,b; void main(){ vec3 c=mix(b*.45,a*.8,smoothstep(-.25,.35,y)); c+=a*.55*exp(-abs(y)*9.); gl_FragColor=vec4(c,1.); }' })));
   const box = (x, y, z, w, h, k, c) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
   const p = new T.Vector3(...b.sun[2]).normalize().multiplyScalar(12); box(p.x, p.y, p.z, 5, 5, 9, b.sun[0]); box(9, 6, 6, 3, 8, 3, '#ffffff'); box(-9, 3, -7, 2, 9, 2.4, '#ffffff');
-  const g = new T.PMREMGenerator(r), t = g.fromScene(s, .02).texture; g.dispose(); s.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); return t;
+  const g = new T.PMREMGenerator(r), e = g.fromScene(s, .02), t = e.texture; t.dispose = () => e.dispose(); g.dispose(); s.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); return t;
 }
 
 const VS = 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }', S = v => ({ value: v });

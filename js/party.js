@@ -73,7 +73,7 @@ export function partyMode(x) {
   async function start(only) {
     const tune = await renderLoop('party'), ids = Array.isArray(only) ? only : (() => { const a = Object.keys(GAMES).sort(() => Math.random() - .5); a.sort((p, q) => lastSet.includes(p) - lastSet.includes(q)); return a.slice(0, 3); })(); lastSet = ids;
     const cast = x.players(), INTRO = 4.5, OUT = 2.6, g = new T.Group(); let r = -1, T0 = 0, c = null, music = null, phase = '';
-    const clock = new Player(null, {}), G = x.match(cast, { kind: 'party', what, again: () => start(), person(p, f, t) { p.m.see(f, G.player.time() - x.lag(), EASE[p.lv]); p.seen = true; }, tick, player: { time: () => clock.time(), pause: () => clock.pause(), resume: () => clock.resume(), stop() { clock.stop(); music?.stop(); x.stage.extra(null); x.stage.gap = 1.15; card(null); } } });
+    const clock = x.clock(null, {}), G = x.match(cast, { kind: 'party', what, again: () => start(), person(p, f, t) { p.m.see(f, G.player.time() - x.lag(), EASE[p.lv] * (p.peque ? .85 : 1), clock.pace); p.seen = true; }, tick, player: { time: () => clock.time(), pause: () => clock.pause(), resume: () => clock.resume(), stop() { clock.stop(); music?.stop(); x.stage.extra(null); x.stage.gap = 1.15; card(null); } } });
     x.stage.gap = 1.6; if (x.tour()) x.stage.world(tent()); x.stage.extra(g); if (cast.length < 2) x.stage.frame(0, -.02, .8);
     G.ps.forEach((p, i) => { p.m = new Motion(); p.av = x.stage.cast[i]; p.sum3 = 0; }); G.ids = ids;
     const card = (pic, k = 0) => { const b = x.$('ptCard'); b.hidden = !pic; if (pic) { if (b.firstChild !== pic) b.replaceChildren(pic, x.el('i')); b.lastChild.style.transform = `scaleX(${k})`; } };

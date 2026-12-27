@@ -10,9 +10,10 @@ import { starsOf, earn } from './prizes.js';
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], EASE = { facil: .75, normal: 1, dificil: 1.2 }, FLAT = [-Math.PI / 2, 0, 0], BOX = new T.BoxGeometry(1, 1, 1), BALL = new T.SphereGeometry(1, 24, 18), COLS = ['#ffd23f', '#19c2b5', '#ff5fa2', '#7bdc4a'], es = (v, d = 1) => v.toFixed(d).replace('.', ',');
 /** Abre una partida con el reloj, la cámara y los avisos ya preparados. o: { world, view, music, lead, name, wait, tick, ready }. */
 export function open(x, what, again, o) {
-  const cast = x.players(), n = cast.length, clock = o.clock || new Player(o.music || null, { lead: o.lead || 3.5, ticks: true, loop: !!o.music }); let was = 0, closed = false;
+  const cast = x.players(), n = cast.length, mk = { lead: o.lead || 3.5, ticks: true, loop: !!o.music }, clock = o.clock || (o.beat ? new Player(o.music || null, mk) : x.clock(o.music || null, mk)); // beat: el juego va con la música y no se ralentiza
+  let was = 0, closed = false;
   const G = x.match(cast, { kind: 'sport', what, again, player: { time: () => clock.time(), pause: () => clock.pause(), resume: () => clock.resume(), get error() { return clock.error; }, get waiting() { return clock.waiting; }, get ended() { return clock.ended; }, stop() { clock.stop(); o.stop?.(); } },
-    person(p, f) { const t = clock.time() - x.lag(); p.vis = f.v; p.m?.see(f, t, EASE[p.lv]); o.person?.(p, f, t); },
+    person(p, f) { const t = clock.time() - x.lag(); p.vis = f.v; p.m?.see(f, t, EASE[p.lv] * (p.peque ? .85 : 1), clock.pace || 1); o.person?.(p, f, t); },
     tick(t) { const dt = clamp(t - was, 0, .25); was = t; x.$('count').textContent = t < 0 && t > -3 ? Math.ceil(-t) : ''; if (t > (o.hold || 0) && x.$('gWait').textContent && !G.keep) x.$('gWait').textContent = ''; if (!closed) o.tick(t, dt); } });
   if (o.world) x.stage.world(o.world, o.view); x.$('game').dataset.n = n; x.$('game').dataset.sport = what.id; x.$('multi').hidden = false; x.$('gScore').hidden = x.$('gStars').hidden = true; x.$('gName').textContent = o.name || what.name; x.$('gWait').textContent = o.wait || '';
   G.ps.forEach((p, i) => { p.i = i; p.m = new Moves(); p.av = x.stage.cast[i]; p.pts = 0; });

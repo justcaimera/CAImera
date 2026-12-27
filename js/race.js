@@ -1,30 +1,31 @@
 // Carrera: se corre en el sitio, se saltan vallas y se pasa agachado bajo las barras.
+import { say as speak } from './voice.js';
 import * as T from '../vendor/three.module.js';
 import { tex, lam, flat, fill } from './scenes.js';
 import { GFX, water, flame } from './gfx.js';
 import { venue, mat, ground, forest, slide, stone, rockGeo } from './venues.js';
 import { poseFromAngles } from './body.js';
 import { Motion } from './motion.js';
-import { renderLoop, Player, beep, sfx } from './music.js';
+import { renderLoop, beep, sfx } from './music.js';
 import { starsOf, earn } from './prizes.js';
 
 export const LEN = 260, LIMIT = 90;
-const SPEED = { facil: { auto: 3.6, k: .95, ease: .75, cpu: 5.1 }, normal: { auto: 2.6, k: 1.1, ease: 1, cpu: 6 }, dificil: { auto: 1.8, k: 1.2, ease: 1.1, cpu: 7 } };
+const SPEED = { facil: { auto: 3.6, k: .95, ease: .75, cpu: 5.1, warn: 1.9, late: .55 }, normal: { auto: 2.6, k: 1.1, ease: 1, cpu: 6, warn: 1.45, late: .4 }, dificil: { auto: 1.8, k: 1.2, ease: 1.1, cpu: 7, warn: 1.15, late: .32 } };
 /** Obstáculos iguales para todos: { d, kind }. */
 export function course() { const o = []; let last = ''; for (let d = 30; d < LEN - 14; d += 23 + Math.random() * 7) { let kind = Math.random() < .55 ? 'jump' : 'duck'; if (o.length > 1 && kind === last && o.at(-2).kind === kind) kind = kind === 'jump' ? 'duck' : 'jump'; last = kind; o.push({ d, kind }); } return o; }
 /** Corredor sin gráficos: avanza según la cadencia y las acciones. */
 export class Runner {
-  constructor(lv, cpu = false) { Object.assign(this, { cfg: SPEED[lv], cpu, d: 0, v: 0, stun: 0, boost: 0, next: 0, wait: null, m: new Motion(), jumpAt: -9, duckAt: -9, end: 0, phase: 0, ok: 0, bad: 0 }); }
+  constructor(lv, cpu = false) { Object.assign(this, { cfg: SPEED[lv], cpu, d: 0, v: 0, stun: 0, boost: 0, next: 0, wait: null, m: new Motion(), jumpAt: -9, duckAt: -9, hopJ: -9, hopD: -9, end: 0, phase: 0, ok: 0, bad: 0 }); }
   /** Devuelve 'ok', 'bad', 'end' o ''. */
   step(t, dt, obs) {
     if (this.end) { this.v = Math.max(0, this.v - dt * 5); this.d += this.v * dt; this.phase += dt * this.v * 1.5; return ''; }
     const c = this.cfg; let ev = '', want = this.cpu ? c.cpu + Math.sin(t * .5 + this.cpu * 2) * .7 : c.auto + c.k * Math.min(5.5, this.m.cadence(t)); if (this.stun > t) want *= .3; else if (this.boost > t) want += 1.4;
     this.v += (want - this.v) * Math.min(1, dt * 3.5); this.d += this.v * dt; this.phase += dt * (2.5 + this.v * 1.35);
-    if (!this.cpu) { this.jumpAt = this.m.jumpAt; this.duckAt = this.m.duckAt; }
+    if (!this.cpu) { this.jumpAt = Math.max(this.m.jumpAt, this.hopJ); this.duckAt = Math.max(this.m.duckAt, this.hopD); }
     const o = obs[this.next]; if (o && this.cpu && !o['c' + this.cpu] && o.d - this.d < this.v * .28) { o['c' + this.cpu] = 1; if (Math.random() < .82) this[o.kind + 'At'] = t; }
-    if (o && this.d >= o.d) { this.wait = { o, t }; this.next++; }
+    if (o && this.d >= o.d) { this.wait = { o, t, from: Math.min(t - .75, c.warn > 1.15 ? (o['t' + this.id] ?? 1e9) + .1 : 1e9) }; this.next++; } // vale moverse desde que sale el aviso
     // se juzga un poco después de pasar, para perdonar el retraso de la cámara
-    if (this.wait) { const at = this[this.wait.o.kind + 'At'], T0 = this.wait.t; if (at > T0 - .75) { ev = 'ok'; this.ok++; this.boost = t + .8; this.wait = null; } else if (t > T0 + .32) { ev = 'bad'; this.bad++; this.stun = t + 1; this.wait = null; } }
+    if (this.wait) { const up = this.wait.o.kind === 'jump', at = this[this.wait.o.kind + 'At'], T0 = this.wait.t; if (at > this.wait.from) { ev = 'ok'; if (at < T0 - .35) this[up ? 'hopJ' : 'hopD'] = t; /* se adelantó: el muñeco salta al llegar */ this.ok++; this.boost = t + .8; this.wait = null; } else if (t > T0 + c.late) { ev = 'bad'; this.bad++; this.stun = t + 1; this.wait = null; } }
     if (this.d >= LEN) { this.end = t; ev = 'end'; } return ev;
   }
   get score() { return this.end ? Math.max(2600, Math.min(10000, 10000 - (this.end - 36) * 150)) : Math.min(2500, this.d / LEN * 2500); }
@@ -58,8 +59,8 @@ export function raceMode(x) {
   const what = { id: 'race', mode: 'race', name: 'Carrera' };
   async function start() {
     const buffer = await renderLoop('race'), ps = x.players(), solo = ps.length === 1, pool = x.chars().filter(c => !ps.includes(c)).sort(() => Math.random() - .5), cast = solo ? [pool[0] || ps[0], ps[0], pool[1] || ps[0]] : ps, hum = solo ? [1] : ps.map((_, i) => i);
-    const obs = course(), rs = cast.map((_, i) => { const h = hum.indexOf(i); return h < 0 ? new Runner(x.levels()[0], i + 1) : new Runner(x.levels()[h]); }), w = world(cast.length, obs); let said = 0, done = 0, first = 0;
-    const G = x.match(cast, { kind: 'race', what, hum, again: start, player: new Player(buffer, { lead: 4, ticks: true, loop: true }), person(p, f, t) { const r = rs[G.ps.indexOf(p)]; r.m.see(f, t, r.cfg.ease); }, tick });
+    const obs = course(), rs = cast.map((_, i) => { const h = hum.indexOf(i); return h < 0 ? new Runner(x.levels()[0], i + 1) : new Runner(x.levels()[h]); }), w = world(cast.length, obs); rs.forEach((r, i) => { r.id = i; }); let said = 0, done = 0, first = 0;
+    const G = x.match(cast, { kind: 'race', what, hum, again: start, player: x.clock(buffer, { lead: 4, ticks: true, loop: true }), person(p, f) { const r = rs[G.ps.indexOf(p)]; r.m.see(f, G.player.time() - x.lag(), r.cfg.ease * (p.peque ? .85 : 1), G.player.pace); }, tick });
     G.rs = rs; G.obs = obs; x.stage.world(w, { pos: [0, 2.9, cast.length > 2 ? 6.6 : 5.6], look: [0, .95, -4] }); x.$('gName').textContent = 'Corre en el sitio, salta y agáchate';
     // avanza según el reloj, en pasos cortos: en equipos lentos la carrera dura lo mismo
     let was = 0; const advance = (r, t, gap) => { const n = Math.max(1, Math.ceil(gap / .04)); let ev = ''; for (let k = 1; k <= n; k++) ev = r.step(t - gap + gap * k / n, gap / n, obs) || ev; return ev; };
@@ -70,7 +71,7 @@ export function raceMode(x) {
       rs.forEach((r, i) => {
         const p = G.ps[i], me = !r.cpu, ev = go ? advance(r, t, gap) : ''; if (!go) r.v = 0;
         if (me) { const say = (k, s, em) => x.feed(p, x.el('span', { className: k, textContent: s }), em ? x.el('em', { textContent: em }) : ''); if (ev === 'ok') { say('super', '¡BIEN!'); sfx.hit(r.ok, .8); } else if (ev === 'bad') { say('miss', '¡AY!', obs[r.next - 1].kind === 'jump' ? 'Salta la valla' : 'Agáchate bajo la barra'); sfx.miss(); } else if (ev === 'end') { say('gold', `${order.indexOf(r) + 1}.º`); sfx.gold(); x.stage.burst(90); first ||= t; }
-          const o = obs[r.next]; if (o && !o['w' + i] && o.d - r.d < r.v * 1.15) { o['w' + i] = 1; say('perfect', o.kind === 'jump' ? '¡SALTA!' : '¡AGÁCHATE!'); beep(0, o.kind === 'jump' ? 880 : 330, .07); } }
+          const o = obs[r.next]; if (o && !o['w' + i] && o.d - r.d < Math.max(r.v, 3) * r.cfg.warn) { o['w' + i] = 1; o['t' + i] = t; say('perfect', o.kind === 'jump' ? '↑ ¡SALTA!' : '↓ ¡AGÁCHATE!'); if (hum.length < 3) speak(o.kind === 'jump' ? '¡Salta!' : '¡Agáchate!', { now: true }); beep(0, o.kind === 'jump' ? 880 : 330, .07); } }
         p.sc.textContent = r.end ? `${r.end.toFixed(1).replace('.', ',')} s` : `${Math.floor(Math.min(LEN, r.d))} m`; const j = t - r.jumpAt; x.stage.runner(i, runPose(r, t), w.X(i), j > 0 && j < .62 ? .72 * Math.sin(Math.PI * j / .62) : 0, z[i]);
       });
       w.move(rs, avg, z); const me = hum.map(i => rs[i]); x.$('gFill').style.transform = `scaleX(${Math.min(1, Math.max(...me.map(r => r.d)) / LEN)})`;

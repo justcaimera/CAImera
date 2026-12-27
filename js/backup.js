@@ -5,7 +5,7 @@ import { ls, saveChoreo, allChoreos } from './store.js';
 const KEYS = ['chars', 'players', 'levels', 'bests', 'demoBest', 'stars', 'cfg', 'bg', 'rule', 'retos', 'profile', 'daily', 'cups', 'guided'];
 const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = no; r.readAsDataURL(blob); });
 const un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const f32 = async a => b64(new Blob([a])), take = async k => ({ n: k.n, legs: k.legs, moves: k.moves, P: await f32(k.P), X: await f32(k.X), Y: await f32(k.Y), ...(k.G ? { G: await f32(k.G) } : {}), ...(k.H ? { H: await f32(k.H) } : {}) });
+const f32 = async a => b64(new Blob([a])), take = async k => ({ n: k.n, ...(k.soft === undefined ? {} : { soft: k.soft }), legs: k.legs, moves: k.moves, P: await f32(k.P), X: await f32(k.X), Y: await f32(k.Y), ...(k.G ? { G: await f32(k.G) } : {}), ...(k.H ? { H: await f32(k.H) } : {}) });
 /** Un solo baile para enviarlo: movimientos y, si la hay, la referencia a la canción. Las canciones propias no se incluyen. */
 export async function exportDance(c) {
   const a = c.audio.kind === 'blob' ? { kind: 'none' } : c.audio;
@@ -21,7 +21,7 @@ export async function exportFile() {
 }
 const num = (v, d = 0) => Number.isFinite(+v) ? +v : d;
 function untake(k) {
-  const g = s => { const u = un64(s); return new Float32Array(u.buffer, 0, u.length >> 2); }, r = { n: num(k.n), legs: !!k.legs, P: g(k.P), X: g(k.X), Y: g(k.Y), moves: k.moves.map(m => ({ t: num(m.t), gold: !!m.gold })) };
+  const g = s => { const u = un64(s); return new Float32Array(u.buffer, 0, u.length >> 2); }, r = { n: num(k.n), ...(k.soft === undefined ? {} : { soft: num(k.soft) }), legs: !!k.legs, P: g(k.P), X: g(k.X), Y: g(k.Y), moves: k.moves.map(m => ({ t: num(m.t), gold: !!m.gold })) };
   if (k.G) { r.G = g(k.G); if (r.G.length !== r.n || !r.G.every(v => v > .2 && v < 5)) throw new Error('dañado'); }
   if (k.H) { r.H = g(k.H); if (r.H.length !== r.n * GEST || !r.H.every(v => v >= -1 && v <= 1.5)) throw new Error('dañado'); } // manos y cara: solo números
   if (r.n < 2 || r.P.length !== r.n * 63 || r.X.length !== r.n || r.Y.length !== r.n || !r.P.every(Number.isFinite)) throw new Error('dañado'); return r;

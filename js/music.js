@@ -128,11 +128,14 @@ export async function decode(blob) { return audio().decodeAudioData(await blob.a
 /** Reproductor con cuenta atrás: time() es negativo hasta que empieza la música. */
 export class Player {
   constructor(buffer, { start = 0, lead = 0, ticks = false, at = 0, rate = 1, loop = false } = {}) {
-    const c = audio(), t0 = c.currentTime + lead + .06; this.rate = rate; this.t0 = t0 - at / rate; this.alive = true;
+    const c = audio(), t0 = c.currentTime + lead + .06; this.rate = rate; this.t0 = t0 - at / rate; this.alive = true; this.pace = 1; this.pa = this.pb = 0;
     if (buffer) { this.src = c.createBufferSource(); this.src.buffer = buffer; this.src.playbackRate.value = rate; this.src.loop = loop; this.src.connect(out); this.src.start(t0, start + at); }
     if (ticks) for (let i = 1; i <= 3; i++) if (i <= lead) beep(t0 - i, 660); if (ticks) beep(t0, 990);
   }
-  time() { return (audio().currentTime - this.t0 - Math.min(.25, audio().outputLatency || 0)) * this.rate; }
+  raw() { return (audio().currentTime - this.t0 - Math.min(.25, audio().outputLatency || 0)) * this.rate; }
+  time() { const q = this.raw(); return q <= this.pb ? q - this.pb + this.pa : this.pa + (q - this.pb) * this.pace; }
+  /** Ralentiza el juego sin tocar la música: con .65, cada segundo del juego dura segundo y medio. */
+  setPace(k) { const q = Math.max(0, this.raw()); if (q > 0) { this.pa = this.time(); this.pb = q; } this.pace = k; }
   pause() { audio().suspend(); }
   resume() { audio().resume(); }
   stop() { this.alive = false; try { this.src?.stop(); } catch { /* ya parado */ } }

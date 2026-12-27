@@ -2,7 +2,7 @@ import { solve, legsVisible, armsVisible, assign, REST } from './body.js';
 import { Walk, magOf } from './walk.js';
 import { gesture } from './refine.js';
 import { keep, replay } from './replay.js';
-import { FPS, detailAt, buildTake, sliceTake, poseAt, rootAt, findMoves, judge, rankOf, RANKS, LEVELS, comboOf, maxRaw, stepOf } from './choreo.js';
+import { FPS, detailAt, buildTake, soften, sliceTake, poseAt, rootAt, findMoves, judge, rankOf, RANKS, LEVELS, comboOf, maxRaw, stepOf } from './choreo.js';
 import { builtins, realDances, poseList } from './dances.js';
 import { hand } from './hand.js';
 import * as cal from './calib.js';
@@ -337,7 +337,7 @@ async function finishTake(S, dur, aud, buffer, partner = null) {
   show('busy'); $('busyTitle').textContent = 'Creando la coreografía'; $('busyBar').removeAttribute('value'); if (!hand.on) trk.stopCam(); await new Promise(r => setTimeout(r, 60));
   const k = buildTake(S, dur);
   if (!k) { const m = 'No he podido ver a nadie bailando. Prueba con más luz y todo el cuerpo a la vista.'; if (partner) return listMsg(m); setupUI(); show('setup'); $('setupMsg').textContent = m; return; }
-  take = { k, moves: findMoves(k, 1), aud, buffer, dur, dens: 1, t0: 0, t1: dur, partner, base: partner?.audioStart || 0, theme: partner?.theme || Object.keys(THEMES)[Math.floor(Math.random() * 6)] }; openReview();
+  take = { k, soft: 2, moves: findMoves(soften(k, 2), 1), aud, buffer, dur, dens: 1, t0: 0, t1: dur, partner, base: partner?.audioStart || 0, theme: partner?.theme || Object.keys(THEMES)[Math.floor(Math.random() * 6)] }; openReview();
 }
 
 // ---------- repaso
@@ -347,12 +347,13 @@ function openReview() {
   $('rvMsg').textContent = !take.k.legs ? 'No se veían las piernas: solo contarán los brazos y el torso.' : take.k.quality < .7 ? 'Se te perdió de vista en algunos momentos. Con más luz saldrá mejor.' : '';
   for (const i of ['t0', 't1']) { $(i).max = take.dur; $(i).value = take[i]; }
   swatches($('rvTheme'), Object.entries(THEMES).map(([k, c]) => [k, c[0]]), take.theme, v => { take.theme = draft.theme = v; stage.theme(v); }, 'Color');
-  chips($('rvDens'), [[0, 'Pocos'], [1, 'Normal'], [2, 'Muchos']], take.dens, v => { take.dens = v; take.moves = findMoves(take.k, v); rvPick = null; remake(); }); if (take.edit) for (const b of $('rvDens').children) b.setAttribute('aria-pressed', 'false'); remake();
+  $('rvSoftF').hidden = !!take.edit?.soft; chips($('rvSoft'), [[2, 'Suave'], [1, 'Natural'], [0, 'Exacto']], take.soft, v => { take.soft = v; remake(); });
+  chips($('rvDens'), [[0, 'Pocos'], [1, 'Normal'], [2, 'Muchos']], take.dens, v => { take.dens = v; take.moves = findMoves(soften(take.k, take.soft), v); rvPick = null; remake(); }); if (take.edit) for (const b of $('rvDens').children) b.setAttribute('aria-pressed', 'false'); remake();
 }
 /** Pasa al baile completo lo que se ha tocado en el recorte. */
 const keepMoves = () => { take.moves = [...take.moves.filter(m => m.t < take.at || m.t >= take.to), ...draft.moves.map(m => ({ ...m, t: m.t + take.at }))].sort((a, b) => a.t - b.t); };
 function remake() {
-  const k = sliceTake(take.k, take.t0, take.t1); take.at = take.t0; take.to = take.t1; draft = { ...k, moves: take.moves.filter(m => m.t >= take.t0 && m.t < take.t1).map(m => ({ ...m, t: m.t - take.t0 })), duration: k.n / FPS, audioStart: take.base + take.t0, audio: take.aud, theme: take.theme };
+  const k = sliceTake(soften(take.k, take.soft), take.t0, take.t1); take.at = take.t0; take.to = take.t1; draft = { ...k, moves: take.moves.filter(m => m.t >= take.t0 && m.t < take.t1).map(m => ({ ...m, t: m.t - take.t0 })), duration: k.n / FPS, audioStart: take.base + take.t0, audio: take.aud, theme: take.theme };
   $('o0').textContent = take.t0.toFixed(1) + ' s'; $('o1').textContent = take.t1.toFixed(1) + ' s'; movesUI(); rvPlay();
 }
 // con YouTube se revisa sin vídeo, para que no tape nada; se puede pedir con su botón
@@ -381,24 +382,26 @@ $('poNo').onclick = () => { $('pose').hidden = true; };
 $('fxRec').onclick = async () => {
   const m = rvPick, T = m.t + take.t0, a = Math.max(0, T - 1.6), b = Math.min(take.dur, T + 1), from = Math.max(0, a - 1.5), back = msg => { if (!hand.on) trk.stopCam(); show('review'); fixUI(); $('rvMsg').textContent = msg; rvPlay(Math.max(0, m.t - 1)); }; rv.stop(); unlock();
   if (take.aud.kind === 'yt') { try { await ytPrepare(take.aud.id); } catch (e) { return back(e.message); } } if (!await prep('Colócate para repetir el paso', { to: 'dance' })) return back('');
-  record({ aud: take.aud, buffer: take.buffer, secs: b - from + .2, start: take.base + from, min: b - from - .3, fail: back, done: (S, d) => { const r = buildTake(S, d); if (!r) return back('No te he visto bien. Prueba otra vez con todo el cuerpo a la vista.'); setPart(take.k, r, a, b, from); if (!hand.on) trk.stopCam(); show('review'); fixed('Paso repetido.', m.t); } });
+  record({ aud: take.aud, buffer: take.buffer, secs: b - from + .2, start: take.base + from, min: b - from - .3, fail: back, done: (S, d) => { const r = buildTake(S, d); if (!r) return back('No te he visto bien. Prueba otra vez con todo el cuerpo a la vista.'); setPart(take.k, take.edit?.soft ? soften(r, take.edit.soft) : r, a, b, from); if (!hand.on) trk.stopCam(); show('review'); fixed('Paso repetido.', m.t); } });
 };
 /** Abre un baile guardado para retocarlo. */
-async function editChoreo(c) { const { n, P, X, Y, G: g, H: h, legs } = c; take = { k: copyTake({ n, P, X, Y, legs, quality: 1, ...(g ? { G: g } : {}), ...(h ? { H: h } : {}) }), moves: c.moves.map(m => ({ ...m })), aud: c.audio, buffer: await Promise.resolve(bufferFor(c)).catch(() => null), dur: c.duration, dens: 1, t0: 0, t1: c.duration, base: c.audioStart, theme: c.theme, edit: c }; unlock(); if (c.audio.kind === 'yt') await ytPrepare(c.audio.id).catch(() => {}); openReview(); }
+async function editChoreo(c) { const { n, P, X, Y, G: g, H: h, legs } = c; take = { k: copyTake({ n, P, X, Y, legs, quality: 1, ...(g ? { G: g } : {}), ...(h ? { H: h } : {}) }), moves: c.moves.map(m => ({ ...m })), aud: c.audio, buffer: await Promise.resolve(bufferFor(c)).catch(() => null), dur: c.duration, soft: c.soft === undefined ? 2 : 0, dens: 1, t0: 0, t1: c.duration, base: c.audioStart, theme: c.theme, edit: c }; unlock(); if (c.audio.kind === 'yt') await ytPrepare(c.audio.id).catch(() => {}); openReview(); }
 for (const i of ['t0', 't1']) { $(i).oninput = () => { take[i] = +$(i).value; if (take.t1 - take.t0 < 3) { if (i === 't0') take.t0 = Math.max(0, take.t1 - 3); else take.t1 = Math.min(take.dur, take.t0 + 3); if (take.t1 - take.t0 < 3) { take.t0 = Math.max(0, take.t1 - 3); } } $('o0').textContent = take.t0.toFixed(1) + ' s'; $('o1').textContent = take.t1.toFixed(1) + ' s'; }; $(i).onchange = () => { const a = take.t0, b = take.t1; take.t0 = take.at; take.t1 = take.to; keepMoves(); take.t0 = a; take.t1 = b; $('t0').value = a; $('t1').value = b; rvPick = null; remake(); }; }
 $('rvAdd').onclick = () => { const t = Math.min(draft.duration - .1, Math.max(.3, rv.time())); if (draft.moves.some(m => Math.abs(m.t - t) < .35)) { $('rvMsg').textContent = 'Ya hay un paso en ese momento.'; return; } draft.moves.push({ t, gold: false }); draft.moves.sort((a, b) => a.t - b.t); keepMoves(); movesUI(); };
 sure($('rvDrop'), () => { rv.stop(); take = draft = null; show('dance'); });
 $('rvSave').onclick = async () => {
   if (!draft.moves.length) { $('rvMsg').textContent = 'Añade al menos un paso antes de guardar.'; return; }
-  const c = { ...draft, id: 'c' + Date.now(), created: Date.now(), name: $('rvName').value.trim() || 'Mi coreografía', best: 0 }; rv.stop();
-  if (take.partner) { const p = take.partner, { n, P, X, Y, G: g, H: h, legs, moves } = draft; p.parts = [...(p.parts || []), { n, P, X, Y, legs, moves, ...(g ? { G: g } : {}), ...(h ? { H: h } : {}) }]; $('memo').hidden = await saveChoreo(p); take = draft = null; return show('dance'); }
+  const c = { ...draft, soft: take.edit?.soft || take.soft, id: 'c' + Date.now(), created: Date.now(), name: $('rvName').value.trim() || 'Mi coreografía', best: 0 }; rv.stop();
+  if (take.partner) { const p = take.partner, { n, P, X, Y, G: g, H: h, legs, moves } = draft; p.parts = [...(p.parts || []), { soft: take.soft, n, P, X, Y, legs, moves, ...(g ? { G: g } : {}), ...(h ? { H: h } : {}) }]; $('memo').hidden = await saveChoreo(p); take = draft = null; return show('dance'); }
   if (take.edit) { const e = take.edit, a = take.t0, b = take.t1; Object.assign(c, { id: e.id, created: e.created, best: e.best }); if (e.parts?.length) c.parts = e.parts.map(p => ({ ...sliceTake(p, a, b), moves: p.moves.filter(m => m.t >= a && m.t < b).map(m => ({ ...m, t: m.t - a })) })); }
   $('memo').hidden = await saveChoreo(c); take = draft = null; show('dance');
 };
 
 // ---------- jugar
 const topOf = (id, v) => { if (v !== undefined) { (bests[id] ||= {}).top = v; ls.set('bests', bests); } return bests[id]?.top || 0; };
-const toolbox = { tour: () => tour(), option: optionOf, who: (c, m) => openWho(c, m), show: n => show(n), sure, $, el, stage, players: () => players.map(byId), chars: () => chars, levels: () => levels.map((l, i) => l === 'auto' ? levelOf(byId(players[i] || players[0]), playing) : l), rule: () => cl.cup ? 'duelo' : rule, lag: () => lag(), match: (...a) => newMatch(...a), results: q => results(q), feed: (...a) => feed(...a), setScore: (...a) => setScore(...a), nameOf: p => nameOf(p), record: topOf };
+/** Con alguien en nivel Peques, los juegos van más despacio para todos: hay más tiempo para ver y moverse. */
+const SLOW = .62, rawLevels = () => levels.map((l, i) => l === 'auto' ? levelOf(byId(players[i] || players[0]), playing) : l); let next = null, clk = null;
+const toolbox = { tour: () => tour(), option: optionOf, who: (c, m) => openWho(c, m), show: n => show(n), sure, $, el, stage, players: () => players.map(byId), chars: () => chars, levels: () => rawLevels().map(l => l === 'peque' ? 'facil' : l), clock: (buffer, o) => { next = new Player(buffer, o); next.setPace(rawLevels().slice(0, players.length).includes('peque') ? SLOW : 1); return next; }, rule: () => cl.cup ? 'duelo' : rule, lag: () => lag() * (clk?.pace || 1), match: (...a) => newMatch(...a), results: q => results(q), feed: (...a) => feed(...a), setScore: (...a) => setScore(...a), nameOf: p => nameOf(p), record: topOf };
 const MODES = { jefe: bossMode(toolbox), race: raceMode(toolbox), party: partyMode(toolbox), tenis: tennisMode(toolbox), muros: wallMode(toolbox), boxeo: boxMode(toolbox), bolos: bowlMode(toolbox), portero: keeperMode(toolbox), beisbol: baseballMode(toolbox), basket: basketMode(toolbox), golf: golfMode(toolbox), aventura: adventureMode(toolbox), funcional: fitMode(toolbox), estirar: stretchMode(toolbox), reto: challengeMode(toolbox), fruta: fruitMode(toolbox), simon: simonMode(toolbox), bateria: drumMode(toolbox), esqui: rideMode(toolbox), vuela: flyMode(toolbox), ninjas: ninjaMode(toolbox), topos: moleMode(toolbox), cristales: wipeMode(toolbox), rapidos: raftMode(toolbox), fugas: leakMode(toolbox), lava: lavaMode(toolbox), relevos: relayMode(toolbox), voley: volleyMode(toolbox), espejo: mirrorMode(toolbox) };
 /** Dos contra dos: con cuatro jugadores, en cualquier juego que puntúe a cada uno por separado. */
 const canPair = c => players.length === 4 && !c.team && !c.sides && !['jefe', 'estirar', 'torneo'].includes(c.mode), pairsOn = () => rule === 'parejas' && !cl.cup && G.ps.length === 4 && G.hum.length === 4 && canPair(G.c || G.what), TEAM = ['Equipo rojo', 'Equipo azul'];
@@ -449,15 +452,15 @@ async function startPlay(c, prac = null, shown = false) {
 /** Marcadores y datos de cada jugador, comunes a todos los juegos. */
 function newMatch(cast, extra) {
   const n = cast.length, hum = extra.hum || cast.map((_, i) => i), H = hum.length, anchors = live.length >= H ? assign(live, live.slice(0, H).map(f => f.hx)).map(f => f.hx) : hum.map((_, i) => (i + .5) / H * 1.78);
-  G?.player.stop(); if (stage.own) stage.world(null); $('game').dataset.kind = extra.kind; $('paused').hidden = true; $('feed').replaceChildren(); $('gWait').textContent = $('count').textContent = '';
+  G?.player.stop(); clk = next; next = null; if (stage.own) stage.world(null); $('game').dataset.kind = extra.kind; $('paused').hidden = true; $('feed').replaceChildren(); $('gWait').textContent = $('count').textContent = '';
   const id = (extra.c || extra.what)?.id || ''; playing = id; $('camMsg').textContent = '';
-  G = { anchors, hum, cam: trk.camOn(), rep: new Report(H), w: new Watch(H, id === 'estirar'), ps: cast.map((ch, i) => { const h = hum.indexOf(i), set = levels[Math.max(0, h)], auto = set === 'auto' ? new Auto(ch, id) : null; return { ch, auto: h >= 0 ? auto : null, lv: auto ? auto.lv : set, hist: [], raw: 0, score: 0, combo: 0, top: 0, tally: {}, tips: {}, last: null, lastAt: 0, walk: new Walk() }; }), slow: 1 / 60, ...extra, hum };
+  G = { anchors, hum, cam: trk.camOn(), rep: new Report(H), w: new Watch(H, id === 'estirar'), ps: cast.map((ch, i) => { const h = hum.indexOf(i), set = levels[Math.max(0, h)], auto = set === 'auto' ? new Auto(ch, id) : null; const lv = auto ? auto.lv : set; return { ch, auto: h >= 0 ? auto : null, peque: lv === 'peque', lv: extra.kind !== 'dance' && lv === 'peque' ? 'facil' : lv, hist: [], raw: 0, score: 0, combo: 0, top: 0, tally: {}, tips: {}, last: null, lastAt: 0, walk: new Walk() }; }), slow: 1 / 60, ...extra, hum };
   show('game'); stage.setCast(cast); if (n > 1 && innerWidth > 760) stage.frame(-.03, .015, .76); // hueco para los marcadores
   $('gScore').hidden = $('gStars').hidden = n > 1 || !!extra.prac; $('multi').hidden = n < 2; $('multi').style.setProperty('--n', n); $('prac').hidden = !extra.prac;
   $('multi').replaceChildren(...G.ps.map((p, i) => { p.sc = el('strong', { textContent: '0' }); p.st = el('div', { className: 'stars' }); p.fd = el('div', { className: 'fd' }); const d = el('div', { className: 'pl' }, portrait(p.ch), el('div', {}, el('b', { textContent: nameOf(p) }), p.sc, p.st), p.fd); d.style.setProperty('--j', PCOL[i]); return d; }));
   G.ps.forEach(p => setScore(p, 0)); if (pairsOn()) [...$('multi').children].forEach((d, i) => { d.dataset.team = i < 2 ? 0 : 1; });
   onFrame = people => {
-    const now = performance.now(), t = G.player.time() - lag() * (G.player.rate || 1), seen = assign(people, G.anchors), sw = G.swap?.(t), who = sw ? [seen[1], seen[0]] : seen; live = who; G.rep.frames++; G.w.see(people, now); seen.forEach((f, i) => { if (f) G.anchors[i] += (f.hx - G.anchors[i]) * .25; });
+    const now = performance.now(), t = G.player.time() - lag() * (G.player.rate || 1) * (clk?.pace || 1), seen = assign(people, G.anchors), sw = G.swap?.(t), who = sw ? [seen[1], seen[0]] : seen; live = who; G.rep.frames++; G.w.see(people, now); seen.forEach((f, i) => { if (f) G.anchors[i] += (f.hx - G.anchors[i]) * .25; });
     who.forEach((f, i) => { // al cruzarse, cada persona sigue siendo la misma en el otro lado
       if (!f) return; const p = G.ps[hum[i]], k = Math.exp(-(now - p.lastAt) / 32); // suavizado leve, según el tiempo entre fotogramas
       if (p.last) for (let q = 0; q < f.p.length; q++) f.p[q] = p.last[q] * k + f.p[q] * (1 - k);
@@ -467,9 +470,11 @@ function newMatch(cast, extra) {
   return G;
 }
 const nameOf = p => p.ch.name || 'J' + (G.ps.indexOf(p) + 1);
+/** Los bailes grabados antes de existir el suavizado se suavizan al jugarlos; lo guardado no se toca. */
+const softs = new WeakMap(), smoothed = q => { if (q.soft !== undefined || !q.P || !q.moves) return q; if (!softs.has(q)) softs.set(q, soften(q, 2)); return softs.get(q); };
 function begin(c, buffer, prac = null) {
   playing = c.id; if (c.mode) return MODES[c.mode].play ? MODES[c.mode].play(c) : MODES[c.mode].start();
-  const cast = (prac ? players.slice(0, 1) : players).map(byId), all = [c, ...(c.parts || [])];
+  const cast = (prac ? players.slice(0, 1) : players).map(byId), all = [c, ...(c.parts || [])].map(q => c.demo ? q : smoothed(q));
   const duet = !!c.cross && cast.length === 2, tracks = all.slice(0, cast.length).map(q => { const k = c.cross && !duet ? { ...q, X: q.X0, G: q.G.map(() => 1), moves: q.moves.map(({ t, gold }) => ({ t, gold })) } : q, pics = []; return { k, i: 0, max: maxRaw(k.moves), ps: [], pic(i) { return pics[i] ||= drawPicto(k, k.moves[i], { size: 260 }); } }; });
   if (tour()) stage.background(placeOf(c)); stage.theme(c.theme); newMatch(cast, { kind: 'dance', c, buffer, tracks, prac, sync: 0, tick: danceTick, again: () => begin(c, buffer, prac), player: prac ? { stop() {} } : play(c.audio, buffer, { start: c.audioStart, lead: 4, ticks: true }) });
   G.ps.forEach((p, i) => { p.tr = tracks[i % tracks.length]; p.tr.ps.push(p); p.col = PCOL[i]; });
@@ -480,7 +485,7 @@ function begin(c, buffer, prac = null) {
 }
 const starRow = (box, n, delay) => box.replaceChildren(...Array.from({ length: STARS }, (_, i) => { const s = el('i', { className: i < n ? 'on' : '' }); if (delay) s.style.animationDelay = i * .15 + 's'; return s; }));
 function setScore(p, s) { s = Math.min(10000, s); p.score = s; const one = G.ps.length === 1; (one ? $('gScore') : p.sc).textContent = Math.round(s); starRow(one ? $('gStars') : p.st, starsOf(s)); }
-const feed = (p, ...k) => { (G.ps.length > 1 && p ? p.fd : $('feed')).replaceChildren(...k); const i = p ? G.hum.indexOf(G.ps.indexOf(p)) : -1; if (i < 0 || !k[0]?.className) return; const ok = G.rep.feed(i, k[0].className, k[0].textContent, k[1]?.textContent); if (ok !== null && p.auto && !G.prac && p.auto.hit(ok)) p.lv = p.auto.lv; }; // cada aviso cuenta para el informe y para la dificultad automática
+const feed = (p, ...k) => { (G.ps.length > 1 && p ? p.fd : $('feed')).replaceChildren(...k); const i = p ? G.hum.indexOf(G.ps.indexOf(p)) : -1; if (i < 0 || !k[0]?.className) return; const ok = G.rep.feed(i, k[0].className, k[0].textContent, k[1]?.textContent); if (ok !== null && p.auto && !G.prac && p.auto.hit(ok)) { const l = p.auto.lv; p.peque = l === 'peque'; p.lv = p.peque && G.kind !== 'dance' ? 'facil' : l; clk?.setPace(G.ps.some(q => q.peque) ? SLOW : 1); } }; // cada aviso cuenta para el informe y para la dificultad automática
 /** Puntúa un paso para un jugador y enseña el resultado. Devuelve la fiesta que merece. */
 function score(p, tr, m, from) {
   const N = tr.k.moves.length; if (G.cam && !G.prac && (p.free || 0) < N * .2 && !p.hist.some(h => Math.abs(h.t - m.t) < .7)) { p.free = (p.free || 0) + 1; p.pts = 0; feed(p, el('span', { className: 'ok', textContent: 'No te veo' }), el('em', { textContent: 'Este paso no cuenta' })); return 0; } // si la cámara no ve al jugador, el paso no resta
@@ -583,7 +588,7 @@ function results({ name, s, team, stars, best, tip = '', rows, prac = [], prizes
 let party4 = [], rival = null, last = null; const num = v => String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, '.'), touch = matchMedia('(pointer: coarse)').matches;
 /** Informe, reto y foto: lo que se puede hacer con el resultado. */
 function tools({ name, s, team, rank, unit }) {
-  const W = G.c || G.what, ps = G.ps, g = G, wall = performance.now(), v = trk.cam; $('eMsg').textContent = ''; const lines = ps.filter(p => p.auto).map(p => `${ps.length > 1 ? nameOf(p) + ': ' : ''}${LVN[p.lv]}`); $('eAuto').hidden = !lines.length; $('eAuto').textContent = lines.length ? `Dificultad automática. Has acabado en: ${lines.join(', ')}.`.replace(ps.length > 1 ? 'Has acabado en' : '~', 'Nivel al acabar') : ''; const lv = ps.filter((_, i) => G.hum.includes(i)).map(p => p.auto ? `automática (${LVN[p.lv].toLowerCase()})` : LVN[p.lv].toLowerCase()); ps.forEach(p => p.auto?.end(p.score));
+  const W = G.c || G.what, ps = G.ps, g = G, wall = performance.now(), v = trk.cam; $('eMsg').textContent = ''; const lines = ps.filter(p => p.auto).map(p => `${ps.length > 1 ? nameOf(p) + ': ' : ''}${LVN[p.peque ? 'peque' : p.lv]}`); $('eAuto').hidden = !lines.length; $('eAuto').textContent = lines.length ? `Dificultad automática. Has acabado en: ${lines.join(', ')}.`.replace(ps.length > 1 ? 'Has acabado en' : '~', 'Nivel al acabar') : ''; const lv = ps.filter((_, i) => G.hum.includes(i)).map(p => p.auto ? `automática (${LVN[p.peque ? 'peque' : p.lv].toLowerCase()})` : LVN[p.peque ? 'peque' : p.lv].toLowerCase()); ps.forEach(p => p.auto?.end(p.score));
   last = { text: g.rep.text({ name: W.demo || W.mode && W.mode !== 'reto' ? name : W.mode ? 'Reto con vídeo' : 'Baile propio', score: s, secs: g.active || 0, levels: lv, lum: g.w.lum, warn: g.w.count, now: wall, cam: v.videoWidth ? `${v.videoWidth}×${v.videoHeight}` : 'sin datos', lag: lag(), cal: cfg.cal, slow: g.slow, gfx: { auto: 'automáticos', alto: 'realistas', lite: 'ligeros' }[cfg.gfx] || 'automáticos' }), id: W.id, name: W.name, s, W, rank: rank.slice(0, 4).map(p => ({ ch: p.ch, name: nameOf(p), score: String(unit(Math.round(p.score), p)), place: rank.findIndex(q => Math.round(q.score) === Math.round(p.score)) + 1 })) };
   $('eReplay').hidden = !(G.c && G.clips?.length); $('eDare').hidden = team || s < 1 || !(W.demo || W.mode && W.mode !== 'reto');
 }

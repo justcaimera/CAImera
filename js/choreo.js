@@ -67,6 +67,22 @@ export function buildTake(samples, duration) {
   const H = gestures(samples, n, FPS); return { n, P, X, Y, G, ...(H ? { H } : {}), legs, quality: good.length / samples.length };
 }
 
+/**
+ * Movimiento más natural para el muñeco: quita los gestos pequeños y nerviosos y frena los tirones, sin retrasar el baile.
+ * level: 0 tal como se midió, 1 natural, 2 suave. Devuelve una copia.
+ */
+export function soften(k, level = 2) {
+  if (!level) return { ...k, soft: 0 }; const S = NJ * 3, n = k.n, copy = (a, s) => { const b = Float32Array.from(a); smooth(b, n, 1, 0, s); return b; }, P = Float32Array.from(k.P), W = Float32Array.from(k.P), A = [0, 2.4, 4][level], B = [0, 4.5, 7.5][level], V = [9, 4.2, 2.8][level], mix = new Float32Array(n);
+  for (let q = 0; q < S; q++) { smooth(P, n, S, q, A); smooth(W, n, S, q, B); }
+  for (let j = 0; j < NJ; j++) { // donde aun así va demasiado deprisa, se usa el alisado ancho
+    for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1) * S + j * 3, b = Math.min(n - 1, i + 1) * S + j * 3; mix[i] = Math.min(1, Math.max(0, (Math.hypot(P[b] - P[a], P[b + 1] - P[a + 1]) * FPS / 2 - V) / (V * .6))); } smooth(mix, n, 1, 0, 4);
+    for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { const o = i * S + j * 3 + c; P[o] += (W[o] - P[o]) * mix[i]; }
+  }
+  const out = { ...k, P, X: copy(k.X, level * 2.5), soft: level }, Y = Float32Array.from(k.Y, v => v < .05 ? 0 : v); smooth(Y, n, 1, 0, level); out.Y = Y; if (k.G) out.G = copy(k.G, level * 4);
+  if (k.H) { const H = out.H = Float32Array.from(k.H), R = level * 3; for (let c = 0; c < 5; c++) for (let i = 0; i < n; i++) { if (k.H[i * GEST + c] < 0) continue; let s = 0, m = 0; for (let q = Math.max(0, i - R); q <= Math.min(n - 1, i + R); q++) { const v = k.H[q * GEST + c]; if (v >= 0) { s += v; m++; } } H[i * GEST + c] = s / m; } } // manos y cara, sin parpadeos
+  return out;
+}
+
 export function sliceTake(k, t0, t1) {
   const a = Math.round(t0 * FPS), b = Math.max(a + 2, Math.min(k.n, Math.round(t1 * FPS)));
   return { ...k, n: b - a, P: k.P.slice(a * NJ * 3, b * NJ * 3), X: k.X.slice(a, b), Y: k.Y.slice(a, b), ...(k.G ? { G: k.G.slice(a, b) } : {}), ...(k.H ? { H: k.H.slice(a * GEST, b * GEST) } : {}) };
@@ -149,6 +165,7 @@ const REST_D = dirs(REST);
 
 /** Exigencia por nivel: margen en grados sin penalizar, grados hasta 0 puntos y retraso admitido. */
 export const LEVELS = {
+  peque: { name: 'Peques', free: 30, range: 74, early: -0.5, late: 0.9, walk: 0 },
   facil: { name: 'Fácil', free: 22, range: 66, early: -0.3, late: 0.6, walk: 0 },
   normal: { name: 'Normal', free: 14, range: 60, early: -0.2, late: 0.45, walk: .12 },
   dificil: { name: 'Difícil', free: 8, range: 46, early: -0.15, late: 0.3, walk: .2 },
@@ -207,7 +224,7 @@ export function judge(k, T, prevT, history, L = LEVELS.normal) {
   const st = L.walk && stepOf(k, T, prevT), at = t => { let q = null; for (const h of history) if (h.g && (!q || Math.abs(h.t - t) < Math.abs(q.t - t))) q = h; return q && Math.abs(q.t - t) < .3 ? q : null; }, A = st && at(st.from + bestLag), B = st && at(T + bestLag);
   if (A && B) { const deep = st.name === 'Adelante' || st.name === 'Atrás', want = deep ? st.dg : st.dx, got = deep ? Math.log(B.g / A.g) : B.x - A.x, m = Math.max(0, Math.min(1, got / want / .6)); best *= 1 - L.walk * (1 - m); if (m < .4 && best >= .45) tip = { part: 'sitio', group: 7, text: deep ? `Da un paso ${want > 0 ? 'adelante' : 'atrás'}` : `Muévete a la ${want > 0 ? 'derecha' : 'izquierda'}` }; }
   // en los bailes reales se descuenta lo que sacaría en este paso alguien que no se mueve
-  const still = k.still?.[T]?.[L === LEVELS.facil ? 0 : L === LEVELS.dificil ? 2 : 1] || 0; if (still > .3 && best < 1) best = Math.max(0, best - (still - .3) * Math.min(1, (1 - best) / (1 - still)));
+  const still = k.still?.[T]?.[L === LEVELS.facil || L === LEVELS.peque ? 0 : L === LEVELS.dificil ? 2 : 1] || 0; if (still > .3 && best < 1) best = Math.max(0, best - (still - .3) * Math.min(1, (1 - best) / (1 - still)));
   return { s: best, tip, lag: bestLag };
 }
 /** Compara una postura quieta con la del jugador. ref: postura buscada; f: { p, v }. Devuelve { s: 0..1, tip }. */

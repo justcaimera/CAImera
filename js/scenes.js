@@ -1,6 +1,7 @@
 // Fondos en 3D. Cada uno tiene planos a distintas distancias, texturas dibujadas aquí mismo y objetos que proyectan sombra.
 import * as T from '../vendor/three.module.js';
 import { GFX, U, hot, surface, water } from './gfx.js';
+import { PLACES } from './places.js';
 
 let seed = 1; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, R = (a, b) => a + rnd() * (b - a), pick = a => a[Math.floor(rnd() * a.length)];
 
@@ -139,9 +140,12 @@ function candy() {
   return { g, sun: ['#fff4dd', 2.7, [-3, 6, 5]], amb: ['#ffffff', '#ffb6d3', 1.8], fog: ['#ffe3ef', 18, 70], look: { fogC: '#ffe6f0', fogK: [.008, .25, 10] }, tick(t, k) { pops.forEach((p, i) => { p.rotation.y = Math.sin(t * .8 + i) * .5; p.scale.setScalar(1 + k * .05); }); cl.forEach((c, i) => { c.position.x += Math.sin(t * .1 + i) * .003; }); } };
 }
 
-export const SCENES = { rayos: ['Rayos', rays], teatro: ['Teatro', theatre], ciudad: ['Azotea', city], playa: ['Playa', beach], bosque: ['Bosque', forest], espacio: ['Espacio', space], neon: ['Neón', neon], dulces: ['Dulces', candy] };
+export const SCENES = { ...PLACES, rayos: ['Rayos', rays], teatro: ['Teatro', theatre], ciudad: ['Azotea', city], playa: ['Playa', beach], bosque: ['Bosque', forest], espacio: ['Espacio', space], neon: ['Neón', neon], dulces: ['Dulces', candy] };
 const built = {};
-export function getScene(id) { if (!built[id]) { seed = 7 + Object.keys(SCENES).indexOf(id) * 1000; built[id] = SCENES[id][1](); } return built[id]; }
+export function getScene(id) { if (!built[id]) { seed = 7 + Math.max(0, Object.keys(SCENES).indexOf(id) - Object.keys(PLACES).length) * 1000; built[id] = SCENES[id][1](); } return built[id]; }
 /** Al cambiar de calidad, los fondos se vuelven a construir. */
-export function resetScenes() { for (const id in built) { built[id].g.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } }); built[id].g.removeFromParent(); built[id].env?.dispose(); delete built[id]; } }
+function drop(id) { const b = built[id]; b.dead = true; b.photo?.free(); b.g.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { for (const k of ['map', 'normalMap', 'emissiveMap']) m[k]?.dispose(); m.dispose(); } }); b.g.removeFromParent(); b.env?.dispose(); delete built[id]; }
+export function resetScenes() { for (const id in built) drop(id); }
+/** Las fotos ocupan mucha memoria gráfica: solo se conservan la del lugar actual y la del anterior. */
+export function trimScenes(now, before) { for (const id in built) if (built[id].place && id !== now && id !== before) drop(id); }
 export { kit, tex, lam, flat, fill, grain, grad, ball };

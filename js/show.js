@@ -4,7 +4,7 @@ import * as T from '../vendor/three.module.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), N = 30, calmer = matchMedia('(prefers-reduced-motion: reduce)');
 const beamTex = () => { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d'), d = g.createImageData(64, 256); for (let y = 0; y < 256; y++) for (let x = 0; x < 64; x++) { const v = 1 - y / 255, i = (y * 64 + x) * 4; d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; d.data[i + 3] = 255 * Math.pow(v, 1.5) * Math.min(1, y / 14); } g.putImageData(d, 0, 0); return new T.CanvasTexture(c); };
 /** Cuánto se notan los focos en cada fondo: de día, menos. */
-const DARK = { rayos: .75, teatro: 1, ciudad: .8, espacio: .9, neon: 1, bosque: .45, playa: .3, dulces: .35 };
+const DARK = { rayos: .75, teatro: 1, ciudad: .8, espacio: .9, neon: 1, bosque: .45, playa: .3, dulces: .35, noche: .35, avenida: 0, atardecer: .2, selva: .12, nieve: 0, salon: .25, plaza: 0 };
 
 export class Show {
   constructor(scene) {
@@ -18,12 +18,14 @@ export class Show {
   }
   /** Empieza o termina el espectáculo. free: medio ancho del escenario que ocupan los jugadores. */
   start(on, free = 0) { this.on = on; this.g.visible = on; this.heat = .25; this.kick = this.wave = 0; this.free = free; }
+  /** El público solo acompaña a los fondos dibujados. */
+  crowd(on) { this.people = on; for (const m of [this.body, this.head, this.hair, this.arm, this.leg]) m.visible = on; }
   /** Un paso puntuado: de 0 (fallo) a 1 (perfecto). */
   hit(v, gold) { this.heat = clamp(this.heat + (v - .45) * .22 + (gold ? .35 : 0), .08, 1); if (v >= .8) this.kick = Math.max(this.kick, gold ? 1 : .5); if (gold) this.wave = 1.6; }
   tick(t, dt, k, bg, cols, lite) {
     if (!this.on) return; this.kick *= Math.exp(-dt * 3.2); this.wave = Math.max(0, this.wave - dt); const calm = calmer.matches, h = this.heat, dark = DARK[bg] ?? .6;
-    for (const b of this.beams) { const i = b.userData.i, s = i < 2 ? 1 : -1; b.visible = !lite; if (lite) continue; b.rotation.z = s * (.16 + .2 * Math.sin(t * (calm ? .3 : .75 + h * .5) + i * 1.7)); b.rotation.x = -.12 + .14 * Math.sin(t * .6 + i); b.material.color.set(cols[i % 2]).lerp(WHITE, .35 + this.kick * .4); b.material.opacity = dark * (.07 + h * .2 * (calm ? .6 : .45 + .55 * k) + this.kick * .16); }
-    this.p.forEach((p, i) => {
+    for (const b of this.beams) { const i = b.userData.i, s = i < 2 ? 1 : -1; b.visible = !lite && dark > 0; if (!b.visible) continue; b.rotation.z = s * (.16 + .2 * Math.sin(t * (calm ? .3 : .75 + h * .5) + i * 1.7)); b.rotation.x = -.12 + .14 * Math.sin(t * .6 + i); b.material.color.set(cols[i % 2]).lerp(WHITE, .35 + this.kick * .4); b.material.opacity = dark * (.07 + h * .2 * (calm ? .6 : .45 + .55 * k) + this.kick * .16); }
+    if (this.people) this.p.forEach((p, i) => {
       const up = this.wave > 0 ? clamp(Math.sin((1.6 - this.wave) * 4.2 - (Math.abs(p.x) - 2) * .8), 0, 1) : 0, hop = calm ? 0 : Math.max(0, Math.sin(t * 6.18 + p.a * .25)) * (.02 + h * .12) * (.4 + .6 * k) + up * .16, sw = Math.sin(t * 3.09 + p.a * .3) * (.05 + h * .05), x = p.x + p.s * this.free, y = hop; O.rotation.set(0, -p.s * .55, sw); O.scale.setScalar(p.k);
       const put = (m, j, X, Y, Z) => { O.position.set(x + X, y + Y * p.k, p.z + Z); O.updateMatrix(); m.setMatrixAt(j, O.matrix); }; put(this.body, i, 0, .8, 0); const hx = -Math.sin(sw) * .55 * p.k; put(this.head, i, hx, 1.5, 0); put(this.hair, i, hx, 1.52, -.015);
       for (const [j, s] of [[0, -1], [1, 1]]) { O.rotation.set(0, 0, s * .05 - sw * .3); O.scale.setScalar(p.k); O.position.set(x + s * .078 * p.k, y + .83 * p.k, p.z); O.updateMatrix(); this.leg.setMatrixAt(i * 2 + j, O.matrix); }

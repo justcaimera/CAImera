@@ -1,8 +1,9 @@
 // Escenario: luces y sombras, fondo elegido, personaje y confeti.
+import { skylight } from './places.js';
 import { Show } from './show.js';
 import * as T from '../vendor/three.module.js';
 import { Avatar, DEFAULT_CHAR } from './avatar.js';
-import { SCENES, getScene, resetScenes } from './scenes.js';
+import { SCENES, getScene, resetScenes, trimScenes } from './scenes.js';
 import { GFX, U, Pipeline, environment } from './gfx.js';
 
 export const THEMES = {
@@ -65,7 +66,7 @@ export class Stage {
   }
   /** Objetos sueltos de un minijuego. */
   extra(g) { if (this.add) this.scene.remove(this.add); this.add = g; if (g) this.scene.add(g); }
-  light(b) { const [c, i, p] = b.sun, [a, d, k] = b.amb; this.sun.color.set(c); this.sun.intensity = i; this.sun.position.set(...p); this.amb.color.set(a); this.amb.groundColor.set(d); this.amb.intensity = k; this.scene.fog = b.fog ? new T.Fog(...b.fog) : null; this.look = { exposure: .86, ...b.look }; if (GFX.real) { this.sun.intensity = i * 1.25; this.amb.intensity = k * .2; b.env ||= environment(this.r, b); this.scene.environment = b.env; this.scene.environmentIntensity = .4; } else this.scene.environment = null; }
+  light(b) { const [c, i, p] = b.sun, [a, d, k] = b.amb; this.sun.color.set(c); this.sun.intensity = i; this.sun.position.set(...p); this.amb.color.set(a); this.amb.groundColor.set(d); this.amb.intensity = k; this.scene.fog = b.fog ? new T.Fog(...b.fog) : null; this.look = { exposure: .86, ...b.look }; if (GFX.real) { this.sun.intensity = i * 1.25; this.amb.intensity = k * .2; if (b.place && !b.lit) { b.lit = true; skylight(this.r, b.place).then(e => { if (b.dead) return e.dispose(); b.env?.dispose(); b.env = e; if (this.bg === b && !this.own) this.light(b); }).catch(() => {}); } b.env ||= environment(this.r, b); this.scene.environment = b.env; this.scene.environmentIntensity = b.envK ?? .4; } else this.scene.environment = null; }
   poseOne(i, p, x = 0, y = 0, g = 1) { const [X, z] = this.place(x, g, this.slotX(i)); this.cast[i].pose(p, X, y, false, z); }
   /** 'auto' baja la calidad si no llega a 50 imágenes por segundo; 'alto' la mantiene; 'lite' usa el dibujo sencillo, sin sombras ni procesado. */
   setQuality(q) {
@@ -88,8 +89,8 @@ export class Stage {
     const s = this.r.domElement, q = Math.min(s.width, s.height), c = document.createElement('canvas'); c.width = c.height = size; c.getContext('2d').drawImage(s, (s.width - q) / 2, (s.height - q) / 2, q, q, 0, 0, size, size); this.render(0); return c;
   }
   background(id) {
-    if (!SCENES[id]) id = 'rayos'; if (this.bg) this.bg.g.visible = false; const b = this.bg = getScene(id); this.bgId = id; if (!b.g.parent) this.scene.add(b.g); b.g.visible = true;
-    for (const m of this.burstBits) m.visible = !!b.rays; this.light(b); b.theme?.(...this.cols);
+    if (!SCENES[id]) id = 'rayos'; if (this.bg) this.bg.g.visible = false; const b = this.bg = getScene(id); if (this.bgId !== id) trimScenes(id, this.bgId); this.bgId = id; if (!b.g.parent) this.scene.add(b.g); b.g.visible = true;
+    for (const m of this.burstBits) m.visible = !!b.rays; this.light(b); b.theme?.(...this.cols); this.show.crowd(!b.place);
   }
   /** Miniatura de un fondo; se dibuja y se restaura en el mismo fotograma. */
   /** Personaje de cuerpo entero con el fondo transparente: se dibuja sobre negro y sobre blanco, y la diferencia da la transparencia. */
@@ -114,9 +115,9 @@ export class Stage {
     this.time += dt; this.pulse += (beat - this.pulse) * Math.min(1, dt * 14); this.u.t.value = this.time; this.u.k.value = this.pulse * this.pulse;
     const e = Math.min(1, dt * 5); this.shift = this.shift.map((v, i) => v + (this.want[i] - v) * e);
     const [sx, sy, z] = this.shift, narrow = Math.max(1, .62 / this.cam.aspect); // en pantallas estrechas, más lejos
-    const [cz, cs] = this.show.cam; const need = this.count > 1 ? ((this.count - 1) * this.gap + 1.9) / (.536 * this.cam.aspect) : 0, D = Math.max(5.3 * narrow / z, need); this.D = D; if (this.view) { const { pos, look } = this.view; this.cam.position.set(pos[0], pos[1], pos[2] * Math.max(1, (this.view.still ? .9 : 1.15) / this.cam.aspect)); this.cam.lookAt(...look); } else { this.cam.position.set(Math.sin(this.time * .3) * .42 * cs, 1.25 + Math.sin(this.time * .21) * .06, D * cz); this.cam.lookAt(0, .98, 0); }
+    const [cz, cs] = this.show.cam; const need = this.count > 1 ? ((this.count - 1) * this.gap + 1.9) / (.536 * this.cam.aspect) : 0, D = Math.max(5.3 * narrow / z, need); this.D = D; if (this.view) { const { pos, look } = this.view; this.cam.position.set(pos[0], pos[1], pos[2] * Math.max(1, (this.view.still ? .9 : 1.15) / this.cam.aspect)); this.cam.lookAt(...look); } else { this.cam.position.set(Math.sin(this.time * .3) * .42 * cs * (this.own ? 1 : this.bg.sway || 1), 1.25 + Math.sin(this.time * .21) * .06, D * cz); this.cam.lookAt(0, .98, 0); }
     this.cam.fov = this.view ? 46 : 30; this.cam.setViewOffset(this.w, this.h, this.view ? 0 : -sx * this.w, this.view ? 0 : -sy * this.h, this.w, this.h); this.cam.updateProjectionMatrix();
-    this.bg.tick?.(this.time, this.pulse); this.show.tick(this.time, dt, this.pulse, this.bgId, this.cols, this.lite); this.cast.forEach((a, i) => { if (!a.root.visible) return; const p = a.root.position, air = Math.max(0, p.y + (a.joints?.low || 0)); this.shadows[i].position.x = p.x; this.shadows[i].position.z = p.z; this.shadows[i].scale.setScalar((1 - Math.min(.6, air)) * (a.char.kid ? .75 : 1)); });
+    this.bg.tick?.(this.time, this.pulse, this.show.on ? this.show : null); this.show.tick(this.time, dt, this.pulse, this.bgId, this.cols, this.lite); this.cast.forEach((a, i) => { if (!a.root.visible) return; const p = a.root.position, air = Math.max(0, p.y + (a.joints?.low || 0)); this.shadows[i].position.x = p.x; this.shadows[i].position.z = p.z; this.shadows[i].scale.setScalar((1 - Math.min(.6, air)) * (a.char.kid ? .75 : 1)); });
     this.bits.forEach((b, i) => { if (b.y > -1) { b.vy -= 5 * dt; b.vy = Math.max(-1.1, b.vy); b.x += b.vx * dt; b.vx *= .985; b.y += b.vy * dt; b.r += dt * 5; } M.compose(PV.set(b.x || 0, b.y, b.z || 0), Q.setFromEuler(E.set(b.r || 0, (b.r || 0) * .7, 0)), ONE); this.conf.setMatrixAt(i, M); }); this.conf.instanceMatrix.needsUpdate = true;
     if (GFX.real) { U.t.value = this.time; this.cam.layers.enable(1); this.gfx.render(this.scene, this.cam, this.sun, this.look); if (dt) this.pace(); } else this.r.render(this.scene, this.cam);
   }

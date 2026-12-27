@@ -8,7 +8,7 @@ self.addEventListener('fetch', e => {
   if (q.mode === 'navigate') { e.respondWith((async () => { try { return await keep(here, await fetch(q)); } catch (err) { const c = await caches.match(here); if (c) return c; throw err; } })()); return; }
   e.respondWith((async () => {
     const hit = q.cache === 'reload' || q.cache === 'no-store' ? null : await caches.match(q); const net = () => fetch(q).then(r => keep(q, r));
-    if (!hit) return net(); if (!/[?&]v=/.test(u) && !u.includes('/vendor/') && !u.includes('/models/')) e.waitUntil(net().catch(() => {})); return hit; // lo que no lleva versión se renueva por detrás
+    if (!hit) return net(); if (!/[?&]v=/.test(u) && !u.includes('/vendor/') && !u.includes('/models/') && !u.includes('/places/')) e.waitUntil(net().catch(() => {})); return hit; // lo que no lleva versión se renueva por detrás
   })());
 });
 // la página dice qué versión usa y se borran los archivos de las anteriores

@@ -30,6 +30,7 @@ import { YTPlayer, parseLink, prepare as ytPrepare } from './youtube.js';
 import * as trk from './tracker.js';
 import { Stage, THEMES } from './stage.js';
 import { SCENES } from './scenes.js';
+import { PLACES, placeOf, preload } from './places.js';
 import { OPTIONS, DEFAULT_CHAR, PRESETS, randomChar } from './avatar.js';
 import { face } from './rig.js';
 import { GFX } from './gfx.js';
@@ -92,7 +93,7 @@ function show(n) {
   voice.hush(); const where = { prep: 'prep', probe: 'prep', rec: 'rec', game: 'game', calib: 'game' }[n] || (hand.on && 'menu'); pip.className = where || ''; pip.hidden = !where;
   if (n === 'prep' || n === 'probe') $(n === 'prep' ? 'slotPrep' : 'slotPr').append(pip); else if (pip.parentNode !== document.body) document.body.append(pip);
   if (['you', 'plan', 'how', 'home', 'dance', 'cat', 'retos', 'retoEd', 'about', 'char', 'end', 'bgs', 'who', 'prizes', 'cfg', 'cup'].includes(n)) { onFrame = null; if (!hand.on) { trk.stopCam(); live = []; } }
-  if (n !== 'replay' && rp) { rp.stop(); rp = null; rpP?.stop(); rpP = null; } if (!['game', 'end'].includes(n)) stage.party(n === 'replay'); if (!['game', 'end', 'replay'].includes(n)) stage.setCast(n === 'cup' ? players.map(byId) : [char]);
+  if (n !== 'replay' && rp) { rp.stop(); rp = null; rpP?.stop(); rpP = null; } if (!['game', 'end'].includes(n)) stage.party(n === 'replay'); if (!['game', 'end', 'replay'].includes(n) && stage.bgId !== myBg()) stage.background(myBg()); if (!['game', 'end', 'replay'].includes(n)) stage.setCast(n === 'cup' ? players.map(byId) : [char]);
   music(); if (n === 'dance') { renderList(); tabs($('dTabs'), 'bailar'); } if (n === 'home') homeUI();
   if (n === 'home' || n === 'you' || n === 'plan' || n === 'cat' || n === 'retos' || n === 'about' || n === 'char' || n === 'dance' || n === 'setup' || n === 'cfg' || n === 'prizes') stage.theme('coral');
 }
@@ -104,12 +105,13 @@ document.addEventListener('click', e => { const g = e.target.closest?.('[data-go
 document.querySelectorAll('[data-cat]').forEach(b => { b.onclick = () => { unlock(); openCat(b.dataset.cat); }; }); $('goAbout').onclick = () => show('about');
 $('goChar').onclick = () => { show('char'); charForm(); };
 // ---------- fondos
-stage.background(locked('bg', ls.get('bg', 'rayos')) ? 'rayos' : ls.get('bg', 'rayos'));
+const myBg = () => { const b = ls.get('bg', 'rayos'); return locked('bg', b) ? 'rayos' : b; }, tour = () => ls.get('tour', true); stage.background(myBg());
 let bgsFrom = 'home', thumbs = false;
 function openBgs(from) {
-  bgsFrom = from; show('bgs'); if (thumbs) return; thumbs = true; const ids = Object.keys(SCENES);
-  $('bgList').replaceChildren(...ids.map(id => { const need = locked('bg', id), b = el('button', { type: 'button', disabled: !!need }, el('i'), el('b', { textContent: SCENES[id][0] + (need ? ` (${need} ★)` : '') })); b.dataset.id = id; b.setAttribute('aria-pressed', id === stage.bgId); b.onclick = () => { stage.background(id); ls.set('bg', id); for (const x of $('bgList').children) x.setAttribute('aria-pressed', x === b); }; return b; }));
-  const next = i => { if (i >= ids.length) return; requestAnimationFrame(() => { const c = stage.thumb(ids[i]); $('bgList').children[i].firstChild.replaceWith(c); setTimeout(next, 30, i + 1); }); }; next(0);
+  bgsFrom = from; show('bgs'); const T0 = () => { $('bgTourT').textContent = tour() ? 'Cada baile ocurre en su propio lugar. El fondo que elijas abajo se ve en el menú y en los juegos que no tienen escenario.' : 'El fondo que elijas se verá también en todos los bailes.'; }; T0(); chips($('bgTour'), [[true, 'Un lugar para cada baile'], [false, 'Siempre mi fondo']], tour(), v => { ls.set('tour', v); T0(); }); if (thumbs) return; thumbs = true; const ids = Object.keys(SCENES);
+  $('bgList').replaceChildren(...ids.map(id => { const need = locked('bg', id), b = el('button', { type: 'button', disabled: !!need }, el('i'), el('b', { textContent: SCENES[id][0] + (need ? ` (${need} ★)` : '') })); b.dataset.id = id; b.setAttribute('aria-pressed', id === stage.bgId); b.onclick = () => { stage.background(id); ls.set('bg', id); for (const x of $('bgList').querySelectorAll('button')) x.setAttribute('aria-pressed', x === b); }; if (PLACES[id]) b.firstChild.replaceWith(el('img', { src: `img/l-${id}.webp`, alt: '', loading: 'lazy' })); return b; }));
+  $('bgList').children[0].before(el('h3', { textContent: 'Lugares reales' })); $('bgList').querySelector('[data-id=rayos]').before(el('h3', { textContent: 'Escenarios dibujados' }));
+  const next = i => { if (i >= ids.length) return; requestAnimationFrame(() => { if (!PLACES[ids[i]]) $('bgList').querySelector(`[data-id=${ids[i]}]`).firstChild.replaceWith(stage.thumb(ids[i])); setTimeout(next, PLACES[ids[i]] ? 0 : 30, i + 1); }); }; next(0);
 }
 $('goBg').onclick = () => openBgs('home'); $('goBg2').onclick = () => openBgs('dance'); $('bgOk').onclick = () => show(bgsFrom);
 $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => { $('full').hidden = true; });
@@ -192,7 +194,7 @@ function sure(b, fn) { const t = b.textContent; b.onclick = () => { if (b.textCo
 
 // ---------- quién baila
 let whoFor = null, slot = 0, spare = null; const optionOf = (c, i = 1) => { const o = i === 2 ? c.opt2 : c.opt, v = ls.get('op.' + o.key, ''); return o.items.some(q => q[0] === v) ? v : o.items[0][0]; };
-function openWho(c, msg = '') { $('whoMsg').textContent = msg; $('whoT').textContent = c.name; $('whoHow').textContent = c.how || GAMES.find(g => g.id === c.mode)?.how || ''; const more = c.extra?.(); $('whoOpt').replaceChildren(...[c.opt, c.opt2].filter(Boolean).map((o, i) => { const b = el('div', { className: 'chips' }); chips(b, o.items, optionOf(c, i + 1), v => { ls.set('op.' + o.key, v); more?.sync(); }); return el('fieldset', {}, el('legend', { textContent: o.title }), b); }), more || ''); capPlayers(c); $('whoDemo').hidden = !how.hasHow(c); whoFor = c; slot = 0; show('who'); whoUI(); }
+function openWho(c, msg = '') { if (c?.moves && tour()) preload(placeOf(c)); $('whoMsg').textContent = msg; $('whoT').textContent = c.name; $('whoHow').textContent = c.how || GAMES.find(g => g.id === c.mode)?.how || ''; const more = c.extra?.(); $('whoOpt').replaceChildren(...[c.opt, c.opt2].filter(Boolean).map((o, i) => { const b = el('div', { className: 'chips' }); chips(b, o.items, optionOf(c, i + 1), v => { ls.set('op.' + o.key, v); more?.sync(); }); return el('fieldset', {}, el('legend', { textContent: o.title }), b); }), more || ''); capPlayers(c); $('whoDemo').hidden = !how.hasHow(c); whoFor = c; slot = 0; show('who'); whoUI(); }
 const capPlayers = c => { if (spare) { players.push(...spare); spare = null; } if (c.max && players.length > c.max) spare = players.splice(c.max); };
 function whoUI() {
   const n = players.length, voices = 1 + (whoFor.parts?.length || 0);
@@ -468,7 +470,7 @@ function begin(c, buffer, prac = null) {
   playing = c.id; if (c.mode) return MODES[c.mode].play ? MODES[c.mode].play(c) : MODES[c.mode].start();
   const cast = (prac ? players.slice(0, 1) : players).map(byId), all = [c, ...(c.parts || [])];
   const duet = !!c.cross && cast.length === 2, tracks = all.slice(0, cast.length).map(q => { const k = c.cross && !duet ? { ...q, X: q.X0, G: q.G.map(() => 1), moves: q.moves.map(({ t, gold }) => ({ t, gold })) } : q, pics = []; return { k, i: 0, max: maxRaw(k.moves), ps: [], pic(i) { return pics[i] ||= drawPicto(k, k.moves[i], { size: 260 }); } }; });
-  stage.theme(c.theme); newMatch(cast, { kind: 'dance', c, buffer, tracks, prac, sync: 0, tick: danceTick, again: () => begin(c, buffer, prac), player: prac ? { stop() {} } : play(c.audio, buffer, { start: c.audioStart, lead: 4, ticks: true }) });
+  if (tour()) stage.background(placeOf(c)); stage.theme(c.theme); newMatch(cast, { kind: 'dance', c, buffer, tracks, prac, sync: 0, tick: danceTick, again: () => begin(c, buffer, prac), player: prac ? { stop() {} } : play(c.audio, buffer, { start: c.audioStart, lead: 4, ticks: true }) });
   G.ps.forEach((p, i) => { p.tr = tracks[i % tracks.length]; p.tr.ps.push(p); p.col = PCOL[i]; });
   stage.party(!prac); if (duet) { stage.free = true; const at = c.moves.filter(m => m.cross).map(m => m.cross); G.swap = t => at.filter(x => t >= x).length % 2 === 1; G.touch = [0, c.moves.filter(m => m.touch).length]; }
   delete $('game').dataset.sport; $('strip').dataset.rows = tracks.length; $('gName').textContent = prac ? `Práctica: ${c.name}` : cast.length === 1 && char.name ? `${char.name}, baila «${c.name}»` : c.name;

@@ -282,3 +282,4 @@ html,body{overflow:hidden;height:100%}#home{overflow:hidden}
 /* Repetición de los mejores pasos */
 #replay{pointer-events:none}#replay .btn{pointer-events:auto}.rpTop{position:absolute;left:0;right:0;top:max(18px,env(safe-area-inset-top));text-align:center;color:#fff;display:grid;gap:6px;justify-items:center}.rpTop strong{font:400 clamp(30px,5.4vw,60px)/1 'Bowlby One',sans-serif;-webkit-text-stroke:8px #2b0b1e;paint-order:stroke fill;color:#ffd23f}.rpTop span{background:#2b0b1e;border-radius:99px;padding:5px 16px;font-weight:700;font-size:17px}.rpBot{position:absolute;left:0;right:0;bottom:max(20px,env(safe-area-inset-bottom));display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 #eReplay{justify-self:start;align-self:flex-start;margin:4px 0}
+#bgList img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}#bgList h3{grid-column:1/-1;margin:6px 0 0}

@@ -1,7 +1,9 @@
 // El suelo es lava y Relevos locos.
 import * as T from '../vendor/three.module.js';
-import { kit, tex, lam, flat, fill, grain, grad } from './scenes.js';
-import { GFX, hot } from './gfx.js';
+import { tex, lam, flat, fill, grain } from './scenes.js';
+import { GFX, hot, NOISE } from './gfx.js';
+import { drift } from './places.js';
+import { venue, stone, rockGeo } from './venues.js';
 import { poseFromAngles } from './body.js';
 import { fitPose, LEVELS } from './choreo.js';
 import { renderLoop, beep, sfx } from './music.js';
@@ -9,16 +11,21 @@ import { say as speak } from './voice.js';
 import { icon } from './walls.js';
 import { spot } from './reflex.js';
 import { Limbs, HANDS, FEET, lanes, by } from './swat.js';
-import { open, clamp, rnd, pick, BOX, BALL, FLAT, COLS, clap, thud, heart } from './arena.js';
+import { open, clamp, pick, BOX, BALL, FLAT, COLS, clap, thud, heart } from './arena.js';
 
 // ---------- El suelo es lava
 const ROUNDS = 26, LIFE = { facil: 5, normal: 4, dificil: 3 }, KEY = { L: ['← Izquierda', 'Izquierda'], C: ['Centro', 'Al centro'], R: ['Derecha →', 'Derecha'], J: ['¡Salta!', '¡Salta!'] };
 /** Rondas: { t: aviso, T: sube la lava, k: L | C | R | J }. */
 export function eruptions(lv) { const [a, b] = { facil: [3.1, 2.1], normal: [2.6, 1.55], dificil: [2.2, 1.2] }[lv], o = []; let t = 1, l = 'C'; for (let i = 0; i < ROUNDS; i++) { const d = a + (b - a) * Math.min(1, i / 18); let k; if (i > 3 && i % 5 === 4) k = 'J'; else { do k = pick(['L', 'C', 'R']); while (k === l); l = k; } o.push({ t, T: t + d, k }); t += d + 1.05; } return o; }
 function volcano(n, L) {
-  const { g, put } = kit(), W = Math.max(30, n * L + 20), lt = tex(512, 512, (q, w, h) => { fill(q, w, h, '#ff6a12'); for (let i = 0; i < 90; i++) { q.globalAlpha = .55; q.fillStyle = pick(['#ffd23f', '#ff9a1f', '#c92a08', '#7d1505']); q.beginPath(); q.ellipse(Math.random() * w, Math.random() * h, 18 + Math.random() * 60, 8 + Math.random() * 24, Math.random() * 3, 0, 7); q.fill(); } q.globalAlpha = 1; grain(q, w, h, 700, ['#fff0a0', '#5a0f04'], .5, 6); }, W / 6, 6), lava = flat({ map: lt, color: hot('#ffffff', GFX.real ? 1.25 : 1) }), sea = put(new T.PlaneGeometry(W, 34), lava, 0, -.32, -8, { cast: false, recv: false, rot: FLAT });
-  put(new T.PlaneGeometry(150, 60), flat({ map: grad([0, '#2a0f3a'], [.5, '#8a2a4a'], [.75, '#ff7a3a'], [1, '#ffb04a']) }), 0, 12, -34, { cast: false, recv: false }); const rock = lam({ color: '#4a3038', roughness: .95, fx: { rock: 1.5 } }), hotM = flat({ color: hot('#ff8a1f', 2) }); for (const [a, z, s] of [[-14, -26, 9], [13, -28, 11], [0, -31, 7]]) { put(new T.CylinderGeometry(s * .22, s, s * 1.2, 14), rock, a, s * .45, z, { cast: false }); put(new T.CylinderGeometry(s * .2, s * .2, .2, 14), hotM, a, s * 1.05, z, { cast: false }); } for (let i = 0; i < 14; i++) put(BALL, rock, (i - 6.5) * 2.9, -.2, -6 - (i * 5 % 7), { sc: [1.1, .5 + (i % 3) * .5, .9] });
-  return { g, put, lt, sea, fog: ['#a03a3a', 30, 80], sun: ['#ffd9a8', 3, [-3, 7, 6]], amb: ['#ffd9c2', '#ff6a2a', GFX.real ? 2.6 : 1.9], look: { fogC: '#ff9a5a', fogK: [.003, .3, 14], sunAt: [-13, 10, -40], shafts: 0, exposure: .9 } };
+  const w = venue('cueva', { far: 15, C: [0, 1.9, 5.5], y: -.7, cap: 1.3, dim: .62, tint: '#ffb48a', shade: 0 }, { sun: ['#ffd2a0', 2.6, [-3, 7, 6]], amb: ['#ffd9c2', '#ff6a2a', 3.4], look: { bloom: .34 } }), { g, put, many } = w, lt = { offset: new T.Vector2() }, m = magma(), sea = put(new T.PlaneGeometry(40, 34), m, 0, -.32, -4, { cast: false, recv: false, rot: FLAT }), rk = stone({ color: '#8d7a74', emissive: '#4a1200', emissiveIntensity: .5 }), G = [1, 2, 3].map(i => rockGeo(i + 30)), half = n * L / 2;
+  for (let i = 0; i < 24; i++) { const s = i % 2 ? 1 : -1, back = i > 9, k = .6 + (i * 7 % 5) * .28; put(G[i % 3], rk, back ? (i - 16.5) * 1.75 : s * (half + 1.6 + (i * 3 % 4) * .7), -.3 + k * .2, back ? -6.4 - (i * 5 % 4) * .8 : -4.4 + (i >> 1) * 1.2, { sc: [k * 1.2, k * (back ? 1.5 : .8), k], rot: [0, i * 2.3, 0] }); }
+  drift({ g, put, many }, 90, { add: true, col: '#ff8a2a', size: 36, v: [.1, 1.1, 0], wob: .5, box: [14, 6, 10], at: [0, -.3, -2] }); w.live = t => { m.uniforms.t.value = t; }; return Object.assign(w, { lt, sea });
+}
+/** Lava: costra oscura que se agrieta y deja ver el fuego. */
+function magma() {
+  return new T.ShaderMaterial({ uniforms: { t: { value: 0 } }, vertexShader: 'varying vec3 w; void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }', fragmentShader: `varying vec3 w; uniform float t; ${NOISE}
+    void main(){ vec2 p=w.xz*.8+vec2(t*.05,t*.12); vec2 q=p+vec2(ns(vec3(p*.9,t*.12)),ns(vec3(p*.9+9.,t*.12)))*1.5; float a=ns(vec3(q*1.1,t*.09)), b=ns(vec3(q*3.1+4.,t*.14)), k=1.-abs(a*2.-1.); k=pow(clamp(k*.82+b*.24,0.,1.),4.5); float h=smoothstep(.25,.95,k+.18*ns(vec3(q*9.,t*.4))); vec3 c=mix(vec3(.035,.012,.01)*(.6+b),vec3(1.,.13,.01)*1.3,smoothstep(.05,.5,h)); c=mix(c,vec3(1.,.62,.12)*${GFX.real ? '2.6' : '1.'},smoothstep(.45,1.,h)); gl_FragColor=vec4(c,1.); ${GFX.real ? '' : '\n#include <colorspace_fragment>\n'} }` });
 }
 /** Casilla que pisa cada uno: un paso al lado de verdad, o inclinarse mucho si no hay sitio. */
 export const cell = (p, lv) => { const e = lv === 'facil' ? .85 : 1, a = p.walk.x / (.3 * e), b = p.m.lean / (.34 * e), v = Math.abs(a) > Math.abs(b) ? a : b; return v < -1 ? 'L' : v > 1 ? 'R' : 'C'; };
@@ -58,9 +65,9 @@ const TOTAL = 24;
 /** Orden de las pruebas y su duración: cada seis van más rápido. */
 export function relay(lv) { const k = { facil: 1.3, normal: 1, dificil: .82 }[lv], o = []; let bag = [], t = .8; for (let i = 0; i < TOTAL; i++) { if (!bag.length) bag = MICRO.map((_, j) => j).sort(() => Math.random() - .5); let j = bag.pop(); if (o.length && MICRO[j].id === MICRO[o.at(-1).j].id) j = bag.pop() ?? j; const D = [4.4, 3.6, 2.9, 2.4][Math.floor(i / 6)] * k; if (i && i % 6 === 0) t += 1.7; o.push({ j, t, D, s: pick([-1, 1]), a: pick([70, 110, 145]) }); t += D + 1.05; } return o; }
 function studio(n, L) {
-  const { g, put } = kit(), W = Math.max(24, n * L + 14), rays = tex(1024, 1024, (q, w, h) => { fill(q, w, h, '#ff5fa2'); q.translate(w / 2, h * .55); for (let i = 0; i < 24; i++) { q.fillStyle = i % 2 ? '#ff7ab5' : '#ffd23f'; q.beginPath(); q.moveTo(0, 0); q.arc(0, 0, w, i * Math.PI / 12, (i + 1) * Math.PI / 12); q.fill(); } }); put(new T.PlaneGeometry(W, W * .7), lam({ map: rays, roughness: .9 }), 0, 4, -4.6, { cast: false }); put(new T.PlaneGeometry(W, 20), lam({ color: '#7a4fd0', roughness: .3, fx: { mirror: .4 } }), 0, 0, 5, { cast: false, rot: FLAT }); for (let i = 0; i < n; i++) { const c = lam({ color: COLS[i], roughness: .4 }), px = (i - (n - 1) / 2) * L; put(new T.CylinderGeometry(.8, .88, .1, 40), c, px, .05, 0); }
+  const w = venue('pabellon', { far: 12, C: [0, 1.7, 5], cap: 1.35, dim: .85, shade: .5 }, { sun: ['#fff1dc', 2.5, [-3, 7, 6]], look: { bloom: .22 } }), { g, put } = w; for (let i = 0; i < n; i++) { const c = lam({ color: COLS[i], roughness: .4 }), px = (i - (n - 1) / 2) * L; put(new T.CylinderGeometry(.8, .88, .1, 40), c, px, .05, 0); }
   const fr = lam({ color: '#2b0b1e', roughness: .4 }), bulb = flat({ color: hot('#fff3cf', 2.6) }); put(BOX, fr, 0, 3.35, -3.4, { sc: [3.5, 1.9, .14] }); for (let i = 0; i < 26; i++) { const a = i / 26 * 10.8, [px, py] = a < 3.5 ? [a - 1.75, .95] : a < 5.4 ? [1.75, .95 - (a - 3.5)] : a < 8.9 ? [1.75 - (a - 5.4), -.95] : [-1.75, -.95 + (a - 8.9)]; put(BALL, bulb, px, 3.35 + py, -3.3, { sc: [.055, .055, .055], cast: false, recv: false }); }
-  return { g, put, fog: ['#ff9ac8', 30, 80], sun: ['#fff1dc', 3, [-3, 7, 6]], amb: ['#ffffff', '#b48ae0', GFX.real ? 2.5 : 1.8], look: { fogC: '#ffd0e4', fogK: [0, .3, 20], sunAt: [-3, 9, 6], shafts: 0, exposure: .88 } };
+  return w;
 }
 export function relayMode(x) {
   const what = { id: 'relevos', mode: 'relevos', name: 'Relevos locos', cat: 'reflejos' };

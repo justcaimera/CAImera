@@ -1,12 +1,12 @@
 // Tenis: el personaje corre solo hasta la pelota y quien juega la golpea con el brazo en el momento justo.
 import * as T from '../vendor/three.module.js';
-import { kit, tex, lam, flat, fill, grain, grad } from './scenes.js';
-import { GFX } from './gfx.js';
+import { tex, lam, fill } from './scenes.js';
+import { venue, mat, paint } from './venues.js';
 import { poseFromAngles, norm, cross } from './body.js';
 import { Swing } from './swing.js';
 import { Player, renderLoop, beep, sfx } from './music.js';
 import { starsOf, earn } from './prizes.js';
-import { clap, crowdMat } from './arena.js';
+import { clap, sign } from './arena.js';
 
 const LV = { facil: { win: .42, ease: .8, F: 1.95, cpu: .74 }, normal: { win: .32, ease: 1, F: 1.65, cpu: .86 }, dificil: { win: .24, ease: 1.2, F: 1.35, cpu: .95 } };
 const ZN = 0, ZF = -8.4, NET = -4.2, HALF = 2.55, GAMES = 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), rnd = (a, b) => a + Math.random() * (b - a);
@@ -35,22 +35,19 @@ function cpuPose(d, kind, run, ph) {
 const runLegs = (v, ph) => { const a = Math.min(1, v / 3), s = Math.sin(ph), c = Math.cos(ph), leg = (q, w) => [10, 4, q * .7 * a, q * .7 * a - (.2 + Math.max(0, w)) * a]; return { lR: leg(s, c), lL: leg(-s, -c) }; };
 
 function world() {
-  const { g, put } = kit(), flatR = [-Math.PI / 2, 0, 0], box = new T.BoxGeometry(1, 1, 1);
-  put(new T.PlaneGeometry(120, 60), flat({ map: grad([0, '#3b9bff'], [.6, '#a9e2ff'], [1, '#e9f8ff']) }), 0, 16, -46, { cast: false, recv: false });
-  put(new T.PlaneGeometry(60, 50), lam({ map: tex(256, 256, (q, w, h) => { fill(q, w, h, '#1f8a5f'); grain(q, w, h, 5000, ['#0f5a3c', '#4fc08e'], .25, 3); }, 14, 12), roughness: .9, fx: { ground: .5 } }), 0, -.02, -8, { cast: false, rot: flatR });
-  // pista de tierra batida: 512 puntos de ancho para 2×3,1 unidades
-  const W = 3.1, Z0 = 1.15, Z1 = ZF - 1.15, L = Z0 - Z1, court = tex(1024, 2048, (q, w, h) => {
-    fill(q, w, h, '#d5683a'); grain(q, w, h, 26000, ['#8f3514', '#ffb58a', '#b84d22'], .28, 4); q.fillStyle = '#fff'; const X = x => (x + W) / (2 * W) * w, Y = z => (z - Z1) / L * h, l = 9, line = (x0, z0, x1, z1) => q.fillRect(X(x0) - l / 2, Y(z0) - l / 2, X(x1) - X(x0) + l, Y(z1) - Y(z0) + l);
+  const w = venue('estadio', { far: 60, C: [0, 1.9, 6], shade: .45, box: [16, 26], cap: 1.8 }, { sun: ['#fff0d2', 2.7, [-5, 8, 5]], look: { bloom: .16 } }), { g, put } = w, flatR = [-Math.PI / 2, 0, 0], box = new T.BoxGeometry(1, 1, 1);
+  // pista de tierra batida: 2×3,1 unidades de ancho, con las líneas pintadas encima
+  const W = 3.1, Z0 = 1.15, Z1 = ZF - 1.15, L = Z0 - Z1; put(new T.PlaneGeometry(W * 2, L), mat('arcilla', [4, 9], { color: '#ff9a66', roughness: .95 }, true), 0, .004, (Z0 + Z1) / 2, { cast: false, rot: flatR });
+  put(new T.PlaneGeometry(W * 2, L), paint(1024, 2048, (q, w, h) => {
+    q.fillStyle = 'rgba(255,255,255,.93)'; const X = x => (x + W) / (2 * W) * w, Y = z => (z - Z1) / L * h, l = 9, line = (x0, z0, x1, z1) => q.fillRect(X(x0) - l / 2, Y(z0) - l / 2, X(x1) - X(x0) + l, Y(z1) - Y(z0) + l);
     const s = 2.15, a = ZN + .45, b = ZF - .45, m = 2.1; for (const x of [-HALF, -s, s, HALF]) line(x, b, x, a); for (const z of [a, b]) line(-HALF, z, HALF, z); line(-s, NET - m, s, NET - m); line(-s, NET + m, s, NET + m); line(0, NET - m, 0, NET + m);
-  }); put(new T.PlaneGeometry(W * 2, L), lam({ map: court, roughness: .95, fx: { ground: .35 } }), 0, 0, (Z0 + Z1) / 2, { cast: false, rot: flatR });
+  }), 0, .009, (Z0 + Z1) / 2, { cast: false, rot: flatR });
   const white = lam({ color: '#ffffff' }), dark = lam({ color: '#23413a' }), net = tex(512, 128, (q, w, h) => { q.clearRect(0, 0, w, h); q.strokeStyle = 'rgba(20,24,30,.8)'; q.lineWidth = 2; for (let i = 0; i <= w; i += 10) { q.beginPath(); q.moveTo(i, 0); q.lineTo(i, h); q.stroke(); } for (let i = 0; i <= h; i += 10) { q.beginPath(); q.moveTo(0, i); q.lineTo(w, i); q.stroke(); } });
   put(new T.PlaneGeometry(W * 2, .8), new T.MeshBasicMaterial({ map: net, transparent: true, side: T.DoubleSide }), 0, .42, NET, { cast: false, recv: false }); put(box, white, 0, .84, NET, { sc: [W * 2, .08, .04] }); for (const s of [-1, 1]) put(new T.CylinderGeometry(.05, .05, .95, 12), dark, s * W, .47, NET);
   // muro y gradas con público
   const wall = tex(1024, 128, (q, w, h) => { fill(q, w, h, '#0f5c47'); q.fillStyle = '#ffd23f'; q.fillRect(0, 0, w, 9); q.fillStyle = '#fff'; q.font = '400 62px "Bowlby One",Impact,sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('Just cAImera', w / 2, h / 2 + 8); }, 3, 1);
-  put(new T.PlaneGeometry(24, 1.1), lam({ map: wall }), 0, .55, ZF - 3.6, { cast: false });
-  const cm = crowdMat(2);
-  const back = put(new T.PlaneGeometry(26, 7), cm, 0, 3.3, ZF - 6.2, { cast: false, rot: [-.75, 0, 0] }), sides = [-1, 1].map(s => { const q = new T.Group(); q.position.set(s * 8.4, 0, -6); q.rotation.y = -s * Math.PI / 2; put(new T.PlaneGeometry(24, 1), lam({ map: wall }), 0, .5, 2.1, { cast: false, to: q }); put(new T.PlaneGeometry(26, 7), cm, 0, 3, -.6, { cast: false, rot: [-.75, 0, 0], to: q }); g.add(q); return q; });
-  return { g, crowd: [back, ...sides], fog: ['#dff3ff', 30, 80], sun: ['#fff2d6', 3, [-5, 8, 3]], amb: ['#ffffff', '#c98a62', GFX.real ? 2.3 : 1.7], look: { fogC: '#ffffff', fogK: [.002, .3, 14], sunAt: [-13, 20, -60], shafts: 0, exposure: .9 } };
+  for (const [x, z, a, l] of [[0, ZF - 3.2, 0, 13], [-6.5, -5.4, Math.PI / 2, 15], [6.5, -5.4, -Math.PI / 2, 15]]) { const q = put(box, lam({ map: wall, roughness: .6 }), x, .42, z, { rot: [0, a, 0] }); q.scale.set(l, .84, .12); }
+  put(new T.PlaneGeometry(76, 4.4), lam({ map: sign('#0f5c47', '#fff', 5) }), 0, 2.5, -50, { cast: false }); return Object.assign(w, { crowd: [] });
 }
 function racket(col) {
   const q = new T.Group(), m = lam({ color: col, roughness: .35 }), grip = lam({ color: '#2b0b1e' }), rim = new T.Mesh(new T.TorusGeometry(.15, .016, 10, 36), m); rim.scale.y = 1.25; rim.position.y = .5; const str = new T.Mesh(new T.CircleGeometry(.15, 28), new T.MeshBasicMaterial({ transparent: true, side: T.DoubleSide, map: tex(128, 128, g => { g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 2; for (let i = 4; i < 128; i += 10) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); } }) })); str.scale.y = 1.25; str.position.y = .5;

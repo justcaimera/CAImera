@@ -21,7 +21,7 @@ function kit() {
   const many = (geo, m, n, cast = false) => { const q = new T.InstancedMesh(geo, m, n); q.frustumCulled = false; q.castShadow = cast; g.add(q); return q; }; return { g, put, many };
 }
 /** Foto proyectada desde el punto C: suelo a la altura `y` y paredes a la distancia `far`. */
-function photo(k, id, { far = 13, C = [0, 1.6, 6.5], y = 0, dim = 1, tint = '#ffffff', cap = 1.15, base = '#777777', wet = 0, wind = 0, sea = 0, disco = 0, bot = -62, shade = .5, back = 1 }) {
+function photo(k, id, { far = 13, C = [0, 1.6, 6.5], y = 0, dim = 1, tint = '#ffffff', cap = 1.15, base = '#777777', wet = 0, wind = 0, sea = 0, disco = 0, bot = -62, shade = .5, back = 1, floor = true, box = [14, 10] }) {
   const u = { map: { value: null }, on: { value: 0 }, base: { value: new T.Color(base) }, C: { value: new T.Vector3(...C) }, tint: { value: new T.Color(tint).multiplyScalar(dim) }, uT: U.t, uMir: U.mir, uMirOn: U.mirOn, uRes: U.res, ball: { value: new T.Vector4(0, 3, 0, 0) }, da: { value: new T.Color('#ff4fc0') }, db: { value: new T.Color('#3cebff') } }, real = GFX.real, f = v => (+v).toFixed(4);
   const m = new T.ShaderMaterial({ uniforms: u, side: T.DoubleSide, vertexShader: 'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader: 'varying vec3 vW; uniform sampler2D map,uMir; uniform vec3 base,C,tint,da,db; uniform float on,uT,uMirOn; uniform vec2 uRes; uniform vec4 ball;' + NOISE + `
@@ -29,6 +29,7 @@ function photo(k, id, { far = 13, C = [0, 1.6, 6.5], y = 0, dim = 1, tint = '#ff
     vec3 back(vec3 y){ y=min(y,vec3(.94)); float l=dot(y,vec3(.2126,.7152,.0722)); y=max(vec3(0.),(y-l)/1.16+l); y=inverse(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602))*y; y=clamp(y,0.,.97);
       vec3 a=.0245786-.4329510*y, e=.000090537+.238081*y, k=1.-.983729*y; vec3 q=(-a+sqrt(a*a+4.*k*e))/(2.*k); q=inverse(mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777))*q; return min(max(q,0.)*.6/${f(back)},vec3(${f(cap)})); }
     void main(){ vec3 p=vW; bool flo=p.y<${f(y + .001)}; ${sea ? `if(flo){ float q=length(p-C); vec2 s=p.xz*.55; p.xz+=(vec2(ns(vec3(s,uT*.55)),ns(vec3(s+31.,uT*.5)))-.5)*${f(sea)}*min(q*.09,4.); }` : ''}
+      ${bot < 0 ? `if(flo){ float e=C.z-(C.y-(${f(y)}))*.62; p.z=e-abs(p.z-e); }` : ''} // bajo la cámara no hay foto: se repite el suelo de delante
       vec3 d=normalize(p-C); float lon=degrees(atan(d.x,-d.z)), lat=degrees(asin(clamp(d.y,-1.,1.))); vec2 q=vec2(lon/150.+.5,(lat-(${f(bot)}))/(${f(48 - bot)}));
       ${wind ? `{ float w=smoothstep(-.12,.12,d.y); q+=(vec2(ns(vec3(q*42.,uT*.9)),ns(vec3(q*42.+9.,uT*.8)))-.5)*${f(wind)}*w*(.6+.6*sin(uT*.5+q.x*9.)); }` : ''}
       vec3 c=mix(base,texture2D(map,clamp(q,.001,.999)).rgb,on)*tint; ${real ? 'c=back(c);' : ''}
@@ -36,8 +37,8 @@ function photo(k, id, { far = 13, C = [0, 1.6, 6.5], y = 0, dim = 1, tint = '#ff
       ${wet ? `if(flo && uMirOn>0.){ vec2 s=gl_FragCoord.xy/uRes; vec2 n=(vec2(ns(vW*vec3(7.,1.,7.)),ns(vW*vec3(7.,1.,7.)+5.))-.5)*.014; float F=.25+.75*pow(1.-max(0.,normalize(cameraPosition-vW).y),3.); c+=(texture2D(uMir,s+n).rgb+texture2D(uMir,s+n+vec2(0.,.006)).rgb)*.5*F*${f(wet)}; }` : ''}
       gl_FragColor=vec4(c,1.); ${real ? '' : '\n#include <colorspace_fragment>\n'} }` });
   if (wet && real) m.mirror = true; const { put } = k, o = { cast: false, recv: false };
-  if (bot < 0) put(new T.CircleGeometry(far, 72), m, C[0], y, C[2], { ...o, rot: [-PI / 2, 0, 0] }); put(new T.CylinderGeometry(far, far, 44, 72, 1, true), m, C[0], y + 22 - (bot < 0 ? 0 : 1), C[2], o); put(new T.CircleGeometry(far, 48), m, C[0], y + 43.9, C[2], { ...o, rot: [PI / 2, 0, 0] });
-  if (shade) put(new T.PlaneGeometry(14, 10), new T.ShadowMaterial({ opacity: shade, color: '#0a0612' }), 0, .006, 0, { cast: false, rot: [-PI / 2, 0, 0] });
+  if (bot < 0 && floor) put(new T.CircleGeometry(far, 72), m, C[0], y, C[2], { ...o, rot: [-PI / 2, 0, 0] }); put(new T.CylinderGeometry(far, far, floor ? 44 : 84, 72, 1, true), m, C[0], y + (floor ? 22 - (bot < 0 ? 0 : 1) : 2), C[2], o); put(new T.CircleGeometry(far, 48), m, C[0], y + 43.9, C[2], { ...o, rot: [PI / 2, 0, 0] });
+  if (shade) put(new T.PlaneGeometry(...box), new T.ShadowMaterial({ opacity: shade, color: '#0a0612' }), 0, .006, 0, { cast: false, rot: [-PI / 2, 0, 0] });
   let gone = false; const free = () => { gone = true; u.map.value?.dispose(); u.map.value = null; u.on.value = 0; }, set = t => { if (gone) return t.dispose(); const was = u.map.value; u.map.value = t; u.on.value = 1; was?.dispose(); }; const ready = img(id + '-s.webp').then(set).catch(() => {}); const full = phone || !real ? ready : ready.then(() => img(id + '.webp')).then(set).catch(() => {}); return { u, m, ready, full, free };
 }
 /** Luz de la foto, para que el personaje quede iluminado por el lugar donde baila. */
@@ -70,7 +71,8 @@ function drift(k, n, { box = [11, 6, 9], at = [0, 0, -1.5], v = [.25, -1, 0], si
   const p = new Float32Array(n * 3), s = new Float32Array(n); for (let i = 0; i < n; i++) { p.set([rnd(), rnd(), rnd()], i * 3); s[i] = R(.5, 1.25); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('s', new T.BufferAttribute(s, 1)); const V = a => `vec3(${a.map(x => x.toFixed(3)).join()})`;
   const m = new T.ShaderMaterial({ uniforms: { uT: U.t, c: { value: hot(new T.Color(col), add ? 3 : 1) }, m: { value: dot() } }, transparent: true, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending, vertexShader: `attribute float s; uniform float uT; varying float a; void main(){ vec3 q=fract(position+${V(v)}*s*uT/${V(box)}); a=${add ? '.35+.65*pow(.5+.5*sin(uT*2.*s+position.x*60.),2.)' : '1.'}*smoothstep(0.,.06,q.y)*smoothstep(1.,.92,q.y); q=(q-vec3(.5,0.,.5))*${V(box)}+${V(at)}; q.x+=sin(uT*1.1*s+position.y*50.)*${wob.toFixed(2)}; q.z+=cos(uT*.8*s+position.x*50.)*${wob.toFixed(2)}; vec4 e=viewMatrix*vec4(q,1.); gl_Position=projectionMatrix*e; gl_PointSize=min(${size.toFixed(1)}*s/max(.4,-e.z),26.); }`, fragmentShader: `uniform sampler2D m; uniform vec3 c; varying float a; void main(){ gl_FragColor=vec4(c,texture2D(m,gl_PointCoord).a*a*${op.toFixed(2)}); ${GFX.real ? '' : '\n#include <colorspace_fragment>\n'} }` }); const o = new T.Points(g, m); o.frustumCulled = false; k.g.add(o); return o;
 }
-const base = (id, k, p, o) => ({ g: k.g, place: id, photo: p, ready: p.ready, full: p.full, sun: ['#ffffff', 2, [-3, 6, 5]], amb: ['#ffffff', '#8a7a70', 1.3], envK: .75, sway: 2.1, look: { exposure: 1, fogK: [0, 1, 0], mirror: false }, ...o, look: { exposure: 1, fogK: [0, 1, 0], ...o.look } });
+export { kit, photo, mat, birds, bulbs, drift, fireworks, canvas, dot };
+export const base = (id, k, p, o) => ({ g: k.g, place: id, photo: p, ready: p.ready, full: p.full, sun: ['#ffffff', 2, [-3, 6, 5]], amb: ['#ffffff', '#8a7a70', 1.3], envK: .75, sway: 2.1, look: { exposure: 1, fogK: [0, 1, 0], mirror: false }, ...o, look: { exposure: 1, fogK: [0, 1, 0], ...o.look } });
 
 function noche() {
   const k = kit(), p = photo(k, 'noche', { base: '#6b5420', wet: .5, far: 12.8, dim: .92, cap: 3.2 }), n = 30, B = [bulbs(k, [-6.5, 4, -4.4], [0, 3.5, -5.6], 15), bulbs(k, [0, 3.5, -5.6], [6.5, 4.1, -4.4], 15)];
@@ -131,7 +133,7 @@ function avenida() { // el escenario avanza por la calle: todo lo demás viene h
   return base('avenida', k, p, { sun: ['#ffe0c8', 2.3, [-3, 6, 5]], amb: ['#c3b2ff', '#4a3a5a', 1.6], envK: .8, sway: 1.7, look: { bloom: .34, fogC: '#6a4a86', fogK: [.006, .12, 10] }, tick(t, q, s) { const dt = clamp(t - last, 0, .1), h = s?.heat || .25; last = t; run += dt * (3.2 + h * 3.2 + q * .8); if (asf.map) asf.map.offset.y = -(-run / 3 % 1); if (asf.normalMap) asf.normalMap.offset.y = asf.map?.offset.y || 0; for (const o of rep) { o.position.z = (o.userData.z + run) % LEN - LEN + 9; if (o.userData.sign) hot(o.userData.sign.color.set('#ffffff'), 1.1 + q * 1.3); } for (let i = 0; i < 18; i++) { O.position.set(0, Y + .012, (i * 4 + run) % LEN - LEN + 9); O.rotation.set(0, 0, 0); O.scale.setScalar(1); O.updateMatrix(); dash.setMatrixAt(i, O.matrix); } dash.instanceMatrix.needsUpdate = true; strings.forEach(b => b.tick(t, q)); hot(led.color.setHSL(t * .08 % 1, 1, .55), 1.4 + q * 2); k.g.position.y = 0; if (s?.wave > 0) F.go(t, 6); F.tick(t); } });
 }
 /** Va descargando la foto de un lugar antes de que haga falta. */
-export const preload = id => { if (PLACES[id]) for (const f of [id + '-s.webp', ...(phone || !GFX.real ? [] : [id + '.webp', id + '.luz'])]) fetch(url(f)).catch(() => {}); };
+export const preload = id => { if (id) for (const f of [id + '-s.webp', ...(phone || !GFX.real ? [] : [id + '.webp', id + '.luz'])]) fetch(url(f)).catch(() => {}); };
 /** Lugar de cada baile incluido; a los grabados les toca uno según su nombre interno. */
 const HOME = { demo: 'noche', verano: 'atardecer', barrio: 'avenida', sesenta: 'salon', festival: 'plaza', charleston: 'noche', india: 'selva', rusa: 'nieve', funky: 'salon', voltaje: 'avenida', guitarra: 'salon', duo: 'atardecer', choca: 'plaza' };
 export const placeOf = c => HOME[c.id] || Object.keys(PLACES)[[...String(c.id)].reduce((a, x) => (a * 31 + x.charCodeAt(0)) >>> 0, 7) % Object.keys(PLACES).length];

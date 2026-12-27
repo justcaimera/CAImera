@@ -1,11 +1,12 @@
 // Reflejos con todo el cuerpo: Ninjas, Topos y Limpiacristales.
 import * as T from '../vendor/three.module.js';
-import { kit, tex, lam, flat, fill, grain, grad } from './scenes.js';
-import { GFX, hot } from './gfx.js';
+import { tex, lam, flat, fill, grain } from './scenes.js';
+import { venue, mat } from './venues.js';
+import { birds, drift } from './places.js';
 import { J, solve } from './body.js';
 import { renderLoop, beep, sfx } from './music.js';
 import { spot, near } from './reflex.js';
-import { open, clamp, rnd, pick, BOX, BALL, FLAT, COLS, clap, thud, knock } from './arena.js';
+import { open, clamp, rnd, pick, BOX, BALL, COLS, clap, thud, knock } from './arena.js';
 
 /** Manos, pies y cabeza del personaje a partir de la postura medida, con su velocidad. Medidas desde el centro del cuerpo y el suelo. */
 export class Limbs {
@@ -24,12 +25,11 @@ const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 
 // ---------- Ninjas
 function dojo(n, L) {
-  const { g, put } = kit(), W = Math.max(18, n * L + 11), mat = tex(256, 256, (q, w, h) => { fill(q, w, h, '#d9c98a'); for (let y = 0; y < h; y += 4) { q.fillStyle = y % 8 ? 'rgba(120,100,40,.18)' : 'rgba(255,250,210,.25)'; q.fillRect(0, y, w, 2); } q.fillStyle = '#2f6b52'; q.fillRect(0, 0, 14, h); q.fillRect(w - 14, 0, 14, h); }, W / 2, 7), paper = tex(256, 512, (q, w, h) => { fill(q, w, h, '#fff4d8'); grain(q, w, h, 900, ['#e8d5a4'], .3, 4); q.fillStyle = '#5a2d18'; for (let x = 0; x <= 4; x++) q.fillRect(x * 64 - 5, 0, 10, h); for (let y = 0; y <= 6; y++) q.fillRect(0, y * 85 - 5, w, 10); }, W / 3, 1);
-  put(new T.PlaneGeometry(W, 20), lam({ map: mat, roughness: .85 }), 0, 0, 5.8, { cast: false, rot: FLAT }); put(new T.PlaneGeometry(W, 9), lam({ map: paper, roughness: .9, emissive: '#ffd79a', emissiveIntensity: .18 }), 0, 4.5, -3.6, { cast: false });
-  const wood = lam({ color: '#6e2f1c', roughness: .5 }), red = lam({ color: '#e8232f', emissive: '#ff5a2a', emissiveIntensity: .7, roughness: .6 }), dark = lam({ color: '#2b0b1e' }), P = Math.ceil(W / 3.4); for (let i = 0; i <= P; i++) put(BOX, wood, (i - P / 2) * 3.4, 4.5, -3.35, { sc: [.24, 9, .24] }); put(BOX, wood, 0, 3.7, -3.3, { sc: [W, .28, .3] });
-  for (let i = 0; i < P; i++) { const x = (i - (P - 1) / 2) * 3.4; put(BALL, red, x, 3.02, -2.9, { sc: [.3, .38, .3] }); put(BOX, dark, x, 3.42, -2.9, { sc: [.24, .06, .24] }); put(BOX, dark, x, 2.63, -2.9, { sc: [.24, .06, .24] }); }
-  put(new T.CircleGeometry(1.15, 48), lam({ color: '#ffe08a', emissive: '#ffc24a', emissiveIntensity: .35, roughness: .8 }), 0, 1.75, -3.56, { cast: false });
-  return { g, put, fog: ['#5a2d3a', 26, 80], sun: ['#ffe2b8', 3, [-3, 6, 6]], amb: ['#fff3e0', '#b98a5a', GFX.real ? 2.5 : 1.8], look: { fogC: '#ffd9a8', fogK: [0, .3, 20], sunAt: [-3, 9, 6], shafts: 0, exposure: .88 } };
+  const w = venue('japon', { far: 15, C: [0, 1.6, 4.5], cap: 1.5, wind: .003, shade: .5 }, { sun: ['#fff0cc', 2.7, [-3, 7, 6]] }), { g, put, many } = w, W = n * L + 2.4, dark = mat('tablas', [4, .3], { color: '#7a3a26', roughness: .6 }, true), red = lam({ color: '#c92a1c', roughness: .5 });
+  put(new T.BoxGeometry(W, .1, 3.8), lam({ map: tex(256, 256, (q, a, b) => { fill(q, a, b, '#c9b87a'); for (let y = 0; y < b; y += 4) { q.fillStyle = y % 8 ? 'rgba(110,90,35,.2)' : 'rgba(255,250,210,.22)'; q.fillRect(0, y, a, 2); } q.fillStyle = '#24483a'; q.fillRect(0, 0, 12, b); q.fillRect(a - 12, 0, 12, b); }, Math.round(W / 1.2), 1), roughness: .9 }), 0, -.045, -.2);
+  const pil = new T.CylinderGeometry(.13, .16, 4.1, 20), X = Math.max(2.5, W / 2 + .5); for (const s of [-1, 1]) { put(pil, red, s * X, 2, -3.2); put(BOX, dark, s * X, .12, -3.2, { sc: [.5, .24, .5] }); } put(BOX, red, 0, 3.35, -3.2, { sc: [X * 2 + 1.1, .22, .2] }); put(BOX, red, 0, 4.05, -3.2, { sc: [X * 2 + 1.9, .24, .28] }); put(BOX, dark, 0, 4.24, -3.2, { sc: [X * 2 + 2.3, .14, .42] }); put(BOX, red, 0, 3.7, -3.2, { sc: [.26, .6, .16] });
+  const lan = new T.LatheGeometry([[.06, -.3], [.19, -.24], [.25, 0], [.19, .24], [.06, .3]].map(v => new T.Vector2(...v)), 20), paper = lam({ color: '#ff8a5a', emissive: '#ff5a1a', emissiveIntensity: .9, roughness: .8 }), L2 = []; for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { const q = new T.Group(); q.position.set(s * (X - .55 - i * .95), 3.24, -3.1); put(new T.CylinderGeometry(.008, .008, .3, 5), dark, 0, -.15, 0, { to: q }); put(lan, paper, 0, -.58, 0, { to: q }); g.add(q); L2.push(q); }
+  drift({ g, put, many }, 60, { col: '#ffb7c9', size: 58, v: [.35, -.6, .1], wob: .6, box: [11, 5, 8], op: .95 }); w.live = t => L2.forEach((q, i) => { q.rotation.z = Math.sin(t * 1.4 + i) * .1; }); return w;
 }
 const NSECS = 70;
 /** Ataques: { t, s: lado, k: low | mid | high, T: segundos hasta llegar }. */
@@ -69,11 +69,13 @@ export function ninjaMode(x) {
 const MSECS = 62, HOLES = [['fL', -1], ['fR', 1], ['mL', -1], ['mR', 1], ['hL', -1], ['hR', 1]];
 const holeAt = (d, i) => { const [k, s] = HOLES[i]; return k[0] === 'f' ? [s * .47, .1] : k[0] === 'm' ? spot(d, s, 84, .84) : spot(d, s, 140, .86); };
 export function burrow(lv) { const [g0, g1] = { facil: [1.8, 1.15], normal: [1.4, .78], dificil: [1.1, .55] }[lv], [u0, u1] = { facil: [2.3, 1.75], normal: [1.8, 1.25], dificil: [1.45, .92] }[lv], o = [], busy = Array(6).fill(-9); let t = .8, i = 0; while (t < MSECS - 1.8) { const u = t / MSECS, up = u0 + (u1 - u0) * u, free = busy.map((b, j) => b < t && (i > 3 || j > 1) ? j : -1).filter(j => j >= 0), h = pick(free); if (h !== undefined) { busy[h] = t + up + .5; o.push({ t, h, up, k: i > 5 && Math.random() < .15 ? 'conejo' : i % 10 === 9 ? 'oro' : 'topo' }); } t += (g0 + (g1 - g0) * u) * rnd(.8, 1.15); i++; } return o; }
+/** Mariposas que revolotean alrededor. */
+function flutter(w) {
+  const wing = new T.PlaneGeometry(.12, .16).translate(.06, 0, 0).rotateX(-Math.PI / 2), A = ['#ffb52e', '#6fc3ff', '#ff8fb8'].map(color => lam({ color, side: T.DoubleSide })), q = Array.from({ length: 9 }, (_, i) => { const g = new T.Group(); for (const s of [-1, 1]) w.put(wing, A[i % 3], 0, 0, 0, { to: g, cast: false }).scale.x = s; w.g.add(g); return g; });
+  return { tick(t) { q.forEach((g, i) => { const s = i % 2 ? 1 : -1; g.position.set(s * (2 + i % 4) + Math.sin(t * .7 + i * 2) * .7, 1 + (i % 3) * .5 + Math.sin(t * 1.3 + i) * .25, -2 - (i % 3) + Math.cos(t * .6 + i) * .5); g.rotation.set(.5, t * .5 + i, 0); g.children.forEach((c, k) => { c.rotation.z = (k ? 1 : -1) * (.3 + .8 * Math.sin(t * 13 + i)); }); }); } };
+}
 function garden(n, L) {
-  const { g, put } = kit(), W = Math.max(20, n * L + 12); put(new T.PlaneGeometry(150, 60), flat({ map: grad([0, '#3aa0ff'], [.6, '#bfeaff'], [1, '#f2fbff']) }), 0, 14, -26, { cast: false, recv: false });
-  put(new T.PlaneGeometry(90, 50), lam({ map: tex(256, 256, (q, w, h) => { fill(q, w, h, '#69c04a'); grain(q, w, h, 6000, ['#3d8f2b', '#b6ee8c'], .3, 4); }, 16, 9), fx: { ground: .8 } }), 0, 0, -8, { cast: false, rot: FLAT }); const leaf = lam({ color: '#3f9a41', roughness: .9, fx: { rock: .8 } }); for (let i = 0; i < 9; i++) put(BALL, leaf, (i - 4) * 4.2, .8, -9 - (i % 3), { sc: [2.4, 1.5 + (i % 3) * .5, 1.3] });
-  const wh = lam({ color: '#ffffff', roughness: .6 }); for (let i = 0; i < W / .5; i++) put(BOX, wh, (i - W) * .5 + W / 2, .55, -4.6, { sc: [.32, 1.1, .06] }); put(BOX, wh, 0, .78, -4.65, { sc: [W, .1, .06] }); put(BOX, wh, 0, .35, -4.65, { sc: [W, .1, .06] });
-  return { g, put, fog: ['#dff3ff', 30, 90], sun: ['#fff2d6', 3, [-4, 7, 6]], amb: ['#ffffff', '#a8dc8a', GFX.real ? 2.4 : 1.8], look: { fogC: '#ffffff', fogK: [.001, .3, 14], sunAt: [-13, 20, -60], shafts: 0, exposure: .9 } };
+  const w = venue('pergola', { far: 17, C: [0, 1.7, 4.5], cap: 1.5, wind: .003, shade: .5 }, { sun: ['#fff2d6', 2.8, [-4, 7, 6]] }); w.live = (B => t => B.tick(t))(flutter(w)); return w;
 }
 export function moleMode(x) {
   const what = { id: 'topos', mode: 'topos', name: 'Topos', cat: 'reflejos' }, TOL = { facil: .14, normal: .09, dificil: .05 };
@@ -98,10 +100,9 @@ export function moleMode(x) {
 // ---------- Limpiacristales
 const WSECS = 65, CW = 180, CH = 240, GX = 15, GY = 20, DIRT = [['Polvo', '#b79a6b', '#8f7345'], ['Barro', '#6f4524', '#4a2a12'], ['Espuma', '#dff6ff', '#9fd8f2'], ['Pintura', '#ff5fa2', '#7a4fd0'], ['Nieve', '#ffffff', '#c4dcf2'], ['Chocolate', '#5a2f1a', '#36190c']];
 function tower(n, L) {
-  const { g, put } = kit(); put(new T.PlaneGeometry(150, 70), flat({ map: grad([0, '#2f8fff'], [.55, '#a9e2ff'], [1, '#ffe9c9']) }), 0, 10, -40, { cast: false, recv: false });
-  const win = tex(128, 256, (q, w, h) => { fill(q, w, h, '#8fa3c4'); for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) { q.fillStyle = Math.random() < .3 ? '#ffe9a0' : '#dff1ff'; q.fillRect(x * 32 + 6, y * 32 + 6, 20, 20); } }); const mats = ['#ffffff', '#ffd9c2', '#cfe0ff', '#f3d0e6'].map(c => lam({ map: win, color: c, roughness: .8 })); for (let i = 0; i < 16; i++) { const h = 7 + (i * 7 % 9); put(BOX, mats[i % 4], (i - 7.5) * 4.4, h / 2 - 5, -24 - (i % 3) * 4, { sc: [3.4, h, 3], cast: false }); }
+  const w = venue('torres', { far: 40, C: [0, -6.5, 5], y: -14, cap: 1.4, dim: 1.05, shade: 0 }, { sun: ['#fff0d2', 2.6, [-4, 7, 6]] }), { g, put, many } = w, B = birds({ g, put, many }, 12, '#dfe3ea', { y: 4.2, z: -14, w: 8, d: 4, s: .3, sp: .3 }); w.live = t => B.tick(t);
   const metal = lam({ color: '#c3ccd8', metalness: .5, roughness: .35 }), W = n * L + 1.6; put(BOX, lam({ color: '#e0843a', roughness: .6 }), 0, -.08, 0, { sc: [W, .16, 1.5] }); for (const s of [-1, 1]) put(BOX, metal, s * W / 2, 2.4, -.6, { sc: [.06, 5, .06] }); put(BOX, metal, 0, .95, -.7, { sc: [W, .05, .05] });
-  return { g, put, metal, fog: ['#dff0ff', 36, 90], sun: ['#fff0d2', 3, [-4, 6, 6]], amb: ['#ffffff', '#b8cfe8', GFX.real ? 2.4 : 1.8], look: { fogC: '#ffffff', fogK: [.001, .3, 14], sunAt: [-13, 18, -40], shafts: 0, exposure: .9 } };
+  return Object.assign(w, { metal });
 }
 export function wipeMode(x) {
   const what = { id: 'cristales', mode: 'cristales', name: 'Limpiacristales', cat: 'reflejos' }, BR = { facil: .34, normal: .28, dificil: .21 }, GOAL = { facil: 10, normal: 11, dificil: 11 };

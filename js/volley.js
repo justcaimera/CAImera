@@ -1,14 +1,16 @@
 // Voleibol con un balón gigante, de 1 a 4 jugadores. Los huecos los ocupan robots.
 import * as T from '../vendor/three.module.js';
-import { tex, lam, fill, grain } from './scenes.js';
+import { tex, lam } from './scenes.js';
+import { venue } from './venues.js';
+import { birds } from './places.js';
 import { renderLoop, beep, sfx } from './music.js';
 import { spot } from './reflex.js';
 import { Limbs, HANDS } from './swat.js';
-import { open, clamp, rnd, pick, BOX, BALL, FLAT, clap, thud, Robot, Cue, Orb, outdoor } from './arena.js';
+import { open, clamp, rnd, pick, BOX, clap, thud, Robot, Cue, Orb } from './arena.js';
 
 const GOAL = 9, R = .34, MAX = 210, FLY = { facil: 2.1, normal: 1.75, dificil: 1.45 }, WIN = { facil: .58, normal: .46, dificil: .31 }, BOT = { facil: .74, normal: .82, dificil: .89 };
 function beach(half) {
-  const w = outdoor({ z: -20, stand: true }), { put } = w; put(new T.PlaneGeometry(half * 2 + 3, 5), lam({ map: tex(256, 256, (q, a, b) => { fill(q, a, b, '#f3d694'); grain(q, a, b, 5000, ['#c99f57', '#fff3cf'], .35, 3); }, half, 3), roughness: 1, fx: { ground: .6 } }), 0, .012, 0, { cast: false, rot: FLAT });
+  const w = venue('playa', { far: 60, C: [0, 1.75, 6], shade: .5, box: [16, 12], cap: 1.5 }, { sun: ['#fff1d0', 2.9, [-4, 8, 5]] }), { put } = w; const B = birds({ g: w.g, put, many: w.many }, 9, '#f6f1ea', { y: 4.6, z: -16, w: 9, d: 4, s: .34, sp: .22 }); w.live = (t, q) => B.tick(t, q);
   const line = lam({ color: '#2f6bff', roughness: .7 }); for (const s of [-1, 1]) { put(BOX, line, 0, .02, s * 1.9, { sc: [half * 2 + .1, .015, .08], cast: false }); put(BOX, line, s * half, .02, 0, { sc: [.08, .015, 3.8], cast: false }); }
   const post = lam({ color: '#e8232f', roughness: .4 }), net = lam({ map: tex(256, 128, (q, a, b) => { q.clearRect(0, 0, a, b); q.strokeStyle = '#ffffff'; q.lineWidth = 3; for (let i = 0; i <= 16; i++) { q.beginPath(); q.moveTo(i * 16, 0); q.lineTo(i * 16, b); q.stroke(); } for (let i = 0; i <= 8; i++) { q.beginPath(); q.moveTo(0, i * 16); q.lineTo(a, i * 16); q.stroke(); } }, 2, 1), transparent: true, side: T.DoubleSide }), white = lam({ color: '#ffffff' });
   for (const s of [-1, 1]) put(new T.CylinderGeometry(.035, .035, 2.1, 14), post, 0, 1.05, s * 1.9); const m = put(new T.PlaneGeometry(3.8, .9), net, 0, 1.55, 0, { cast: false }); m.rotation.y = Math.PI / 2; put(BOX, white, 0, 2.02, 0, { sc: [.05, .08, 3.8] }); return w;

@@ -1,13 +1,14 @@
 // Batería: tambores en el aire al ritmo de los temas del juego o de una canción de YouTube, a la que se le toma el pulso.
 import * as T from '../vendor/three.module.js';
-import { lam, tex, fill, grain } from './scenes.js';
+import { lam } from './scenes.js';
 import { hot } from './gfx.js';
+import { venue, mat } from './venues.js';
 import { TRACKS, renderLoop, Player, audio, beep, sfx } from './music.js';
 import { YTPlayer, parseLink } from './youtube.js';
 import * as yts from './ytsearch.js';
 import { ls } from './store.js';
 import { Hands, spot, near } from './reflex.js';
-import { open, clamp, BALL, Cue, clap, indoor } from './arena.js';
+import { open, clamp, BALL, Cue, clap } from './arena.js';
 
 const lanes = (n, L) => i => (i - (n - 1) / 2) * L, cam = (n, a) => a[Math.min(n, 4) - 1];
 /** Los cuatro golpes del set: caja, timbal y dos platos. s: lado; a: grados desde abajo; r: parte del brazo. */
@@ -56,7 +57,7 @@ export function drumMode(x) {
   }
   async function start() {
     const au = what.audio, id = au ? null : TRACKS[x.option(what)] ? x.option(what) : 'disco', music = id && await renderLoop(id), n = x.players().length, L = n === 1 ? 3 : 2.4, X = lanes(n, L), END = au ? YSECS : SECS;
-    const w = indoor({ floor: lam({ map: tex(256, 256, (q, a, b) => { fill(q, a, b, '#2a1a3d'); for (let i = 0; i < 4; i++) { q.fillStyle = i % 2 ? '#33204a' : '#241536'; q.fillRect(i * 64, 0, 62, b); } grain(q, a, b, 1800, ['#120820', '#6a4a90'], .2, 5); }, 8, 6), roughness: .35 }), wall: '#c2185b', depth: 11 }), { put } = w;
+    const w = venue('teatro', { far: 14, C: [0, 1.7, 5], y: -.9, cap: 1.5, dim: .85, shade: 0 }, { sun: ['#ffe6c0', 2.6, [-3, 7, 5]], look: { bloom: .28 } }), { put } = w; put(new T.BoxGeometry(24, .9, 15), mat('tablas', [9, 5], { color: '#c08a5a', roughness: .4 }, true), 0, -.45, 1.6, { cast: false }); const cv = new T.PlaneGeometry(2.2, 7, 24, 1), a = cv.attributes.position; for (let i = 0; i < a.count; i++) a.setZ(i, Math.sin(a.getX(i) * 9) * .11); cv.computeVertexNormals(); const vel = lam({ color: '#a3102a', roughness: .85, side: T.DoubleSide, fx: { sss: .5, weave: 1 } }); for (const s of [-1, 1]) for (let i = 0; i < 2; i++) put(cv, vel, s * (5.2 + i * 1.7 + n * .25), 3.4, -3.6 - i * .5);
     const A = open(x, what, start, { world: w, view: { pos: cam(n, [[0, 1.75, 4.3], [0, 1.95, 5.2], [0, 2.15, 7], [0, 2.35, 8.8]]), look: [0, 1.2, -2] }, music, clock: au ? new YTPlayer(au, { start: 0, lead: 3 }) : new Player(music, { lead: 3.5, ticks: true, loop: true }), name: id ? `Batería: ${TRACKS[id].name}` : 'Batería', wait: id ? 'Golpea cada tambor cuando se cierre su círculo' : '', hold: 1, tick, stop: () => removeEventListener('keydown', key), person: (p, f, t) => hits(p, p.h.see(f, t, p.av.d), t) }), { ps, say, card, G } = A; let over = 0, tempo = null, told = '';
     const shell = ['#e8232f', '#2f6bff', '#ffd23f', '#19c2b5'], skin = lam({ color: '#fff8ec', roughness: .5 }), steel = lam({ color: '#cfd6e2', metalness: .8, roughness: .2 }), brass = lam({ color: '#ffc545', metalness: .75, roughness: .22 }), Z = -.55;
     for (const p of ps) {

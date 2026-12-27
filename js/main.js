@@ -31,6 +31,7 @@ import * as trk from './tracker.js';
 import { Stage, THEMES } from './stage.js';
 import { SCENES } from './scenes.js';
 import { PLACES, placeOf, preload } from './places.js';
+import { WHERE, whereOf } from './venues.js';
 import { OPTIONS, DEFAULT_CHAR, PRESETS, randomChar } from './avatar.js';
 import { face } from './rig.js';
 import { GFX } from './gfx.js';
@@ -194,7 +195,7 @@ function sure(b, fn) { const t = b.textContent; b.onclick = () => { if (b.textCo
 
 // ---------- quién baila
 let whoFor = null, slot = 0, spare = null; const optionOf = (c, i = 1) => { const o = i === 2 ? c.opt2 : c.opt, v = ls.get('op.' + o.key, ''); return o.items.some(q => q[0] === v) ? v : o.items[0][0]; };
-function openWho(c, msg = '') { if (c?.moves && tour()) preload(placeOf(c)); $('whoMsg').textContent = msg; $('whoT').textContent = c.name; $('whoHow').textContent = c.how || GAMES.find(g => g.id === c.mode)?.how || ''; const more = c.extra?.(); $('whoOpt').replaceChildren(...[c.opt, c.opt2].filter(Boolean).map((o, i) => { const b = el('div', { className: 'chips' }); chips(b, o.items, optionOf(c, i + 1), v => { ls.set('op.' + o.key, v); more?.sync(); }); return el('fieldset', {}, el('legend', { textContent: o.title }), b); }), more || ''); capPlayers(c); $('whoDemo').hidden = !how.hasHow(c); whoFor = c; slot = 0; show('who'); whoUI(); }
+function openWho(c, msg = '') { if (c?.moves) { if (tour()) preload(placeOf(c)); } else if (WHERE[c?.mode]) preload(whereOf(c.mode, c.opt && optionOf(c))); $('whoMsg').textContent = msg; $('whoT').textContent = c.name; $('whoHow').textContent = c.how || GAMES.find(g => g.id === c.mode)?.how || ''; const more = c.extra?.(); $('whoOpt').replaceChildren(...[c.opt, c.opt2].filter(Boolean).map((o, i) => { const b = el('div', { className: 'chips' }); chips(b, o.items, optionOf(c, i + 1), v => { ls.set('op.' + o.key, v); more?.sync(); }); return el('fieldset', {}, el('legend', { textContent: o.title }), b); }), more || ''); capPlayers(c); $('whoDemo').hidden = !how.hasHow(c); whoFor = c; slot = 0; show('who'); whoUI(); }
 const capPlayers = c => { if (spare) { players.push(...spare); spare = null; } if (c.max && players.length > c.max) spare = players.splice(c.max); };
 function whoUI() {
   const n = players.length, voices = 1 + (whoFor.parts?.length || 0);
@@ -397,7 +398,7 @@ $('rvSave').onclick = async () => {
 
 // ---------- jugar
 const topOf = (id, v) => { if (v !== undefined) { (bests[id] ||= {}).top = v; ls.set('bests', bests); } return bests[id]?.top || 0; };
-const toolbox = { option: optionOf, who: (c, m) => openWho(c, m), show: n => show(n), sure, $, el, stage, players: () => players.map(byId), chars: () => chars, levels: () => levels.map((l, i) => l === 'auto' ? levelOf(byId(players[i] || players[0]), playing) : l), rule: () => cl.cup ? 'duelo' : rule, lag: () => lag(), match: (...a) => newMatch(...a), results: q => results(q), feed: (...a) => feed(...a), setScore: (...a) => setScore(...a), nameOf: p => nameOf(p), record: topOf };
+const toolbox = { tour: () => tour(), option: optionOf, who: (c, m) => openWho(c, m), show: n => show(n), sure, $, el, stage, players: () => players.map(byId), chars: () => chars, levels: () => levels.map((l, i) => l === 'auto' ? levelOf(byId(players[i] || players[0]), playing) : l), rule: () => cl.cup ? 'duelo' : rule, lag: () => lag(), match: (...a) => newMatch(...a), results: q => results(q), feed: (...a) => feed(...a), setScore: (...a) => setScore(...a), nameOf: p => nameOf(p), record: topOf };
 const MODES = { jefe: bossMode(toolbox), race: raceMode(toolbox), party: partyMode(toolbox), tenis: tennisMode(toolbox), muros: wallMode(toolbox), boxeo: boxMode(toolbox), bolos: bowlMode(toolbox), portero: keeperMode(toolbox), beisbol: baseballMode(toolbox), basket: basketMode(toolbox), golf: golfMode(toolbox), aventura: adventureMode(toolbox), funcional: fitMode(toolbox), estirar: stretchMode(toolbox), reto: challengeMode(toolbox), fruta: fruitMode(toolbox), simon: simonMode(toolbox), bateria: drumMode(toolbox), esqui: rideMode(toolbox), vuela: flyMode(toolbox), ninjas: ninjaMode(toolbox), topos: moleMode(toolbox), cristales: wipeMode(toolbox), rapidos: raftMode(toolbox), fugas: leakMode(toolbox), lava: lavaMode(toolbox), relevos: relayMode(toolbox), voley: volleyMode(toolbox), espejo: mirrorMode(toolbox) };
 /** Dos contra dos: con cuatro jugadores, en cualquier juego que puntúe a cada uno por separado. */
 const canPair = c => players.length === 4 && !c.team && !c.sides && !['jefe', 'estirar', 'torneo'].includes(c.mode), pairsOn = () => rule === 'parejas' && !cl.cup && G.ps.length === 4 && G.hum.length === 4 && canPair(G.c || G.what), TEAM = ['Equipo rojo', 'Equipo azul'];
@@ -639,7 +640,7 @@ trk.setSmall(cfg.lite);
 /** Con el menú ya abierto se va preparando el detector, para que la primera partida empiece antes. En móviles y con ahorro de datos se espera a que haga falta. */
 function warmUp() { const n = navigator.connection; if (matchMedia('(pointer: coarse)').matches || n?.saveData || /2g|3g/.test(n?.effectiveType || '') || new URLSearchParams(location.search).has('cpu')) return; setTimeout(() => trk.loadModel().catch(() => {}), 5000); }
 if (cfg.fine) { trk.setDetail(true); setTimeout(() => trk.loadDetail().catch(() => {}), 4000); }
-function offUI() { $('cOff').hidden = !inst.canOffline(); $('cInst').hidden = !inst.canInstall(); $('cOffT').textContent = ls.get('offline', false) ? 'Ya está descargado para jugar sin conexión.' : 'Descarga unos 27 MB para jugar sin conexión. Las canciones de YouTube seguirán necesitando internet.'; $('cDown').textContent = ls.get('offline', false) ? 'Descargar de nuevo' : 'Descargar'; $('cHow').hidden = inst.canInstall() || inst.installed(); }
+function offUI() { $('cOff').hidden = !inst.canOffline(); $('cInst').hidden = !inst.canInstall(); $('cOffT').textContent = ls.get('offline', false) ? 'Ya está descargado para jugar sin conexión.' : 'Descarga unos 48 MB para jugar sin conexión. Las canciones de YouTube seguirán necesitando internet.'; $('cDown').textContent = ls.get('offline', false) ? 'Descargar de nuevo' : 'Descargar'; $('cHow').hidden = inst.canInstall() || inst.installed(); }
 inst.watch(() => { if (screen === 'cfg') offUI(); }); $('cInst').onclick = () => inst.install();
 $('cDown').onclick = async () => { const b = $('cDown'); b.disabled = true; try { await inst.fetchAll(p => { b.textContent = `${Math.round(p * 100)} %`; }); ls.set('offline', true); } catch { $('cfgMsg').textContent = 'No se ha podido descargar todo. Revisa la conexión y prueba otra vez.'; } b.disabled = false; offUI(); };
 let toastT; const toast = (t, ms = 6000) => { $('toast').textContent = t; clearTimeout(toastT); if (t && ms) toastT = setTimeout(() => { $('toast').textContent = ''; }, ms); };

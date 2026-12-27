@@ -1,10 +1,12 @@
 // Jefe final: todos juntos contra un monstruo gigante. Golpes, esquivas y un remate a la vez.
 import * as T from '../vendor/three.module.js';
-import { kit, tex, lam, flat, fill, grain, grad } from './scenes.js';
-import { GFX, hot } from './gfx.js';
+import { lam, flat } from './scenes.js';
+import { hot, flame } from './gfx.js';
+import { drift } from './places.js';
+import { venue, mat, stone, rockGeo } from './venues.js';
 import { renderLoop, beep, sfx } from './music.js';
 import { say as speak } from './voice.js';
-import { open, clamp, pick, BOX, BALL, FLAT, thud, clap, heart } from './arena.js';
+import { open, clamp, pick, BALL, FLAT, thud, clap, heart } from './arena.js';
 
 const UP = new T.Vector3(0, 1, 0), CONE = new T.ConeGeometry(1, 2, 14), LIMB = new T.CylinderGeometry(.19, .15, 1, 14);
 class Beast {
@@ -20,12 +22,11 @@ class Beast {
   reach(k, p, u = 1) { const a = this.arm[k]; a.p = a.p.map((v, i) => v + (p[i] - v) * u); const v = new T.Vector3(a.s * 1.16, .5, .1), w = new T.Vector3(...a.p), d = w.clone().sub(v); a.f.position.copy(w); a.r.position.copy(v).addScaledVector(d, .5); a.r.scale.y = d.length(); a.r.quaternion.setFromUnitVectors(UP, d.normalize()); }
 }
 function cave(n) {
-  const { g, put } = kit(), W = 9 + n; put(new T.PlaneGeometry(70, 34), flat({ map: grad([0, '#1c0a2e'], [.55, '#5a1a3a'], [1, '#ff7a2f']) }), 0, 9, -17, { cast: false, recv: false });
-  put(new T.PlaneGeometry(60, 40), lam({ map: tex(512, 512, (q, w, h) => { fill(q, w, h, '#4b3350'); grain(q, w, h, 12000, ['#2a1830', '#7c5a7a'], .3, 5); q.lineWidth = 5; for (let i = 0; i < 9; i++) { q.strokeStyle = i % 3 ? '#2a1830' : '#ff8a2f'; q.beginPath(); let X = i * 60, Y = 0; q.moveTo(X, Y); while (Y < h) { X += Math.sin(i * 7 + Y) * 34; Y += 42; q.lineTo(X, Y); } q.stroke(); } }, 7, 5), fx: { ground: .8 }, roughness: .9 }), 0, 0, -8, { cast: false, rot: FLAT });
-  const lava = flat({ map: tex(256, 256, (q, w, h) => { fill(q, w, h, '#ff6a1a'); grain(q, w, h, 2600, ['#ffd24a', '#c92a0a'], .55, 14); }, 4, 1), color: hot('#ffffff', 1.5) }); for (const s of [-1, 1]) put(new T.PlaneGeometry(5, 30), lava, s * (W * .5 + 3.6), .015, -9, { cast: false, recv: false, rot: FLAT }); put(new T.PlaneGeometry(40, 2.6), lava, 0, .02, -9.4, { cast: false, recv: false, rot: FLAT });
-  const rock = lam({ color: '#5c3d63', roughness: 1, fx: { rock: 1 } }); for (let i = 0; i < 22; i++) { const s = i % 2 ? 1 : -1, z = -13 + (i >> 1) * 1.25, k = 1 + (i * 7 % 5) * .34; put(BALL, rock, s * (W * .5 + 6.6 + (i * 3 % 4) * .6), k * .5, z, { sc: [k * 1.2, k * 1.7, k] }); } for (let i = -4; i <= 4; i++) put(CONE, rock, i * 3.1, 1.4 + (i * i % 3) * .5, -12.6, { sc: [1.7, 1.9 + (i * i % 3) * .5, 1.3] });
-  for (const s of [-1, 1]) { put(new T.CylinderGeometry(.09, .13, 1.7, 10), lam({ color: '#3a2030' }), s * (W * .5 + .4), .85, -3.4); put(BALL, flat({ color: hot('#ffb03a', 3) }), s * (W * .5 + .4), 1.95, -3.4, { sc: [.2, .36, .2], cast: false, recv: false }); }
-  return { g, put, lava, fog: ['#5a1a3a', 16, 44], sun: ['#ffd9b0', 3.1, [-4, 8, 6]], amb: ['#ffd6e8', '#7a3050', GFX.real ? 2.5 : 1.8], look: { fogC: '#ff7a3a', fogK: [.006, .3, 10], sunAt: [0, 6, -20], shafts: 0, exposure: .95 } };
+  const w = venue('coliseo', { far: 30, C: [0, 1.7, 6], cap: 1.35, dim: .8, tint: '#ffd9b8', shade: .55, box: [18, 16] }, { sun: ['#ffd9a8', 2.8, [-4, 7, 5]], amb: ['#ffe8d0', '#8a5a40', 1.6], look: { bloom: .3 } }), { g, put, many } = w, W = 9 + n;
+  put(new T.CircleGeometry(W * .5 + 3.2, 64), mat('tierra', [6, 6], { color: '#ffdcae', roughness: 1 }, true), 0, .006, -2.4, { cast: false, rot: FLAT }); const rk = stone({ color: '#e8d2b0' }), G = [1, 2, 3].map(i => rockGeo(i)), lava = flat({ color: hot('#ff7a1f', 1.6) });
+  for (let i = 0; i < 26; i++) { const a = Math.PI * (.02 + .96 * i / 25), k = .5 + (i * 7 % 5) * .17, q = W * .5 + 3.3 + (i % 2) * .7; put(G[i % 3], rk, Math.cos(a) * q, k * .35, -2.4 - Math.sin(a) * q, { sc: [k * 1.15, k, k], rot: [0, i * 2.1, 0] }); }
+  const iron = lam({ color: '#2a1d16', roughness: .5, metalness: .5 }); for (const s of [-1, 1]) for (const z of [-2.2, -6]) { put(new T.CylinderGeometry(.05, .09, 1.5, 10), iron, s * (W * .5 + .8), .75, z); put(new T.CylinderGeometry(.34, .18, .28, 20), iron, s * (W * .5 + .8), 1.6, z); const f = flame(); for (const a of [0, Math.PI / 2]) put(new T.PlaneGeometry(.85, 1.3), f, s * (W * .5 + .8), 2.3, z, { cast: false, recv: false, rot: [0, a, 0] }); }
+  drift({ g, put, many }, 60, { add: true, col: '#ff9a3a', size: 34, v: [.15, .9, 0], wob: .5, box: [13, 6, 9], at: [0, 0, -3] }); return Object.assign(w, { lava });
 }
 export function bossMode(x) {
   const what = { id: 'jefe', mode: 'jefe', name: 'Jefe final', cat: 'accion', how: 'Todos en el mismo equipo. Esquivad los ataques, golpead cuando se quede sin defensa y rematadlo con los brazos arriba, todos a la vez.' }, HIT = { facil: 9, normal: 6.5, dificil: 5 }, TELE = { facil: 1.6, normal: 1.3, dificil: 1.05 }, LIFE = 6, MAX = 170, TONE = ['#7a3fd0', '#e07a1f', '#d42a3a'];

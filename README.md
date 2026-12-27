@@ -107,6 +107,8 @@ En `moves/`: tres bailes grabados a personas reales, preparados con `tools/mocap
 
 `js/places.js` son los lugares reales: fotos de 360° de [Poly Haven](https://polyhaven.com) (CC0) proyectadas sobre suelo y paredes en 3D, que además iluminan a los personajes, con objetos animados que siguen la música. `tools/places.py` prepara los archivos de `places/` a partir de los originales. Cada baile ocurre en su lugar (`HOME`), salvo que se elija «Siempre mi fondo».
 
+`js/venues.js` hace lo mismo con los deportes y los demás juegos: `WHERE` dice dónde ocurre cada uno y `venue()` monta la foto con su luz. En los juegos que avanzan, el suelo, los árboles y las rocas son objetos 3D que se mueven delante de la foto.
+
 Los bailes de personas reales se descargan después de abrir el menú. En móviles se usa el detector pequeño (`pose_landmarker_lite.task`). Three.js va minificado con esbuild.
 
 `js/life.js` da peso a los personajes (pies fijos, cadera, caídas, respiración y mirada), `js/sway.js` mueve el pelo y las faldas, y `js/detail.js` lee las manos y la cara si se activa en Ajustes. Nada de eso cambia la puntuación.

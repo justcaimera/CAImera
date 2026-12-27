@@ -1,11 +1,12 @@
 // Retos con vídeo: se marcan movimientos sobre un vídeo de YouTube y luego se juega siguiéndolo.
+import { placeOf } from './places.js';
 import { ACTIONS } from './moves.js';
 import { ls } from './store.js';
 import { YTPlayer, prepare, parseLink } from './youtube.js';
 import * as yts from './ytsearch.js';
-import { REST, poseFromAngles } from './body.js';
+import { poseFromAngles } from './body.js';
 import { sfx, unlock } from './music.js';
-import { open, clamp, clap } from './arena.js';
+import { open, clap } from './arena.js';
 
 const PATH = { jump: 'M12 2 21 12h-5v9H8v-9H3z', duck: 'M12 22 3 12h5V3h8v9h5z', left: 'M2 12 12 3v5h9v8h-9v5z', right: 'M22 12 12 21v-5H3V8h9V3z', punch: 'M6 6a3 3 0 0 1 3-3h7a5 5 0 0 1 5 5v3a5 5 0 0 1-4 5v4H8v-4a5 5 0 0 1-4-5V9a3 3 0 0 1 2-3z', arms: 'M12 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM3 2h3l3 11v9H7L5 13zm18 0h-3l-3 11v9h2l2-9z', run: 'M13 2a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5zM7 9l6-1 3 4h4v2h-5l-2-2-1 4 3 3v5h-3v-4l-4-3-2 4H1v-3h3l3-7-2 1v3H3v-4z' };
 const COL = { jump: '#e8232f', duck: '#2f6bff', left: '#19967a', right: '#19967a', punch: '#d9660a', arms: '#a03bc4', run: '#7a4a1c' }, KEYS = { ArrowUp: 'jump', ArrowDown: 'duck', ArrowLeft: 'left', ArrowRight: 'right', g: 'punch', b: 'arms', c: 'run' };
@@ -19,7 +20,7 @@ export const list = () => (ls.get('retos', []) || []).map(clean).filter(Boolean)
 export function challengeMode(x) {
   const { $, el } = x, what = { id: 'reto', mode: 'reto', name: 'Retos con vídeo', cat: 'accion' }; let ed = null;
   async function play(c) {
-    const N = c.acts.length, A = open(x, c, () => play(c), { world: null, view: null, clock: new YTPlayer(c.audio, { start: 0, lead: 3 }), name: c.name, wait: '', tick, stop: () => { bar.hidden = true; } }), { ps, say, card, G } = A, bar = $('acts'); let i = 0, over = 0; G.c0 = c; x.$('game').dataset.sport = 'reto';
+    if (x.tour()) x.stage.background(placeOf(c)); const N = c.acts.length, A = open(x, c, () => play(c), { world: null, view: null, clock: new YTPlayer(c.audio, { start: 0, lead: 3 }), name: c.name, wait: '', tick, stop: () => { bar.hidden = true; } }), { ps, say, card, G } = A, bar = $('acts'); let i = 0, over = 0; G.c0 = c; x.$('game').dataset.sport = 'reto';
     if (innerWidth > 760) x.stage.frame(.3, .02, [.8, .6, .46, .36][ps.length - 1]); else x.stage.frame(0, -.24, .5); bar.hidden = false; bar.replaceChildren(el('i', { className: 'mk' }), ...c.acts.map(a => { const b = el('b', {}, svg(a.k), ACTIONS[a.k].name); b.style.background = COL[a.k]; return b; })); const E = [...bar.children].slice(1), WIN = { facil: .8, normal: .6, dificil: .45 }; ps.forEach(p => { p.ok = p.run = p.top = 0; card(p, 0, ''); });
     function tick(t) {
       if (G.player.error) { const m = G.player.error.message; G.player.stop(); x.who(c, m); return; } const w = G.player.waiting; if (w || G.w) { x.$('gWait').textContent = w ? 'Esperando al vídeo…' : ''; G.w = w; } if (over && t > over) return finish(); A.bar(t / (c.acts.at(-1).t + 2)); const W = bar.clientWidth, v = W / 5.2, lag = x.lag() + .3;

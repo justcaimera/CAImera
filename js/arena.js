@@ -1,10 +1,10 @@
 // Base común de los juegos de movimiento: partida, marcadores, círculo de aviso, robots, público y decorados.
 import * as T from '../vendor/three.module.js';
-import { kit, tex, lam, flat, fill, grain, grad } from './scenes.js';
-import { GFX, hot } from './gfx.js';
+import { tex, lam, flat, fill } from './scenes.js';
+import { hot } from './gfx.js';
 import { REST, poseFromAngles } from './body.js';
 import { Moves } from './moves.js';
-import { Player, audio, beep, sfx } from './music.js';
+import { Player, audio, beep } from './music.js';
 import { starsOf, earn } from './prizes.js';
 
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], EASE = { facil: .75, normal: 1, dificil: 1.2 }, FLAT = [-Math.PI / 2, 0, 0], BOX = new T.BoxGeometry(1, 1, 1), BALL = new T.SphereGeometry(1, 24, 18), COLS = ['#ffd23f', '#19c2b5', '#ff5fa2', '#7bdc4a'], es = (v, d = 1) => v.toFixed(d).replace('.', ',');
@@ -62,22 +62,7 @@ export class Robot {
   face(c) { this.eyeM.color.copy(hot(c, 2.4)); }
 }
 const UP = new T.Vector3(0, 1, 0);
-/** Público pintado en una grada. */
-export const crowdMat = (rx = 2) => { const c = tex(1024, 512, (q, w, h) => { fill(q, w, h, '#4b5563'); const sk = ['#f3c19c', '#dea077', '#99603c', '#4b2a1a'], cl = ['#e8232f', '#2f6bff', '#ffd23f', '#ffffff', '#19c2b5', '#ff5fa2', '#7a4fd0', '#ff9f3a']; for (let r = 0; r < 8; r++) { q.fillStyle = r % 2 ? '#3f4854' : '#566072'; q.fillRect(0, r * 64, w, 64); for (let i = 0; i < 28; i++) { if (Math.random() < .12) continue; const x = i * 37 + 18 + rnd(-5, 5), y = r * 64 + 40 + rnd(-3, 3); q.fillStyle = pick(cl); q.beginPath(); q.ellipse(x, y + 16, 15, 17, 0, 0, 7); q.fill(); q.fillStyle = pick(sk); q.beginPath(); q.arc(x, y - 8, 9.5, 0, 7); q.fill(); q.fillStyle = pick(['#2a1a12', '#6b4423', '#d9a441', '#1d1417']); q.beginPath(); q.arc(x, y - 11, 9.5, Math.PI, 0); q.fill(); } } }, rx, 1); return lam({ map: c, color: '#8d8a9c', roughness: 1 }); };
+/** Cartel del juego repetido. */
 export const sign = (bg, ink = '#fff', rx = 3) => tex(1024, 128, (q, w, h) => { fill(q, w, h, bg); q.fillStyle = '#ffd23f'; q.fillRect(0, 0, w, 9); q.fillStyle = ink; q.font = '400 62px "Bowlby One",Impact,sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('Just cAImera', w / 2, h / 2 + 8); }, rx, 1);
 
-/** Campo de hierba al aire libre, con grada al fondo. z: distancia de la grada. */
-export function outdoor({ z = -22, stripes = 5, wide = 60, stand = true } = {}) {
-  const { g, put } = kit(); put(new T.PlaneGeometry(180, 80), flat({ map: grad([0, '#2f8fff'], [.55, '#a9e2ff'], [1, '#eefaff']) }), 0, 20, z - 30, { cast: false, recv: false });
-  const grass = tex(256, 512, (q, w, h) => { fill(q, w, h, '#58b948'); fill(q, w, h / 2, '#4aa53c'); grain(q, w, h, 9000, ['#2c7a26', '#a8e884'], .28, 4); }, 14, stripes * 2); put(new T.PlaneGeometry(wide * 2, Math.abs(z) * 2 + 30), lam({ map: grass, fx: { ground: .8 } }), 0, 0, z + 8, { cast: false, rot: FLAT });
-  if (stand) { const cm = crowdMat(3); put(new T.PlaneGeometry(wide, 1.5), lam({ map: sign('#14457a', '#fff', 5) }), 0, .75, z, { cast: false }); put(new T.PlaneGeometry(wide, 9), cm, 0, 4.4, z - 3, { cast: false, rot: [-.7, 0, 0] }); }
-  return { g, put, fog: ['#dff3ff', 40, 110], sun: ['#fff2d6', 3, [-5, 8, 4]], amb: ['#ffffff', '#8fce7a', GFX.real ? 2.4 : 1.7], look: { fogC: '#ffffff', fogK: [.0016, .3, 14], sunAt: [-13, 20, -60], shafts: 0, exposure: .9 } };
-}
-/** Pabellón cubierto con focos. */
-export function indoor({ floor, wall = '#2a1f5c', depth = 12, seats = true } = {}) {
-  const { g, put } = kit(); put(new T.PlaneGeometry(90, 40), flat({ map: grad([0, '#120b33'], [.6, '#2c1c66'], [1, '#4a2a8c']) }), 0, 14, -depth - 14, { cast: false, recv: false }); put(new T.PlaneGeometry(46, depth * 2 + 14), floor, 0, 0, -depth / 2 + 2, { cast: false, rot: FLAT });
-  const wm = lam({ map: sign(wall) }); put(new T.PlaneGeometry(34, 1.1), wm, 0, .55, -depth, { cast: false }); if (seats) put(new T.PlaneGeometry(36, 8), crowdMat(3), 0, 4, -depth - 2.6, { cast: false, rot: [-.7, 0, 0] });
-  const lamp = flat({ color: hot('#fff3cf', 3) }), tube = lam({ color: '#1a1440' }); for (let i = -3; i <= 3; i++) { put(BALL, lamp, i * 3.4, 6.7 - Math.abs(i) * .22, -depth + 1.5, { sc: [.34, .2, .2], cast: false, recv: false }); } put(BOX, tube, 0, 7.05, -depth + 1.4, { sc: [26, .16, .16], cast: false });
-  return { g, put, fog: ['#2c1c66', 24, 70], sun: ['#fff1dc', 3, [-3, 8, 5]], amb: ['#ffffff', '#6a58b0', GFX.real ? 2.6 : 1.9], look: { fogC: '#8a6bff', fogK: [.003, .3, 14], sunAt: [-3, 9, 6], shafts: 0, exposure: .92 } };
-}
 export const IDLE = [poseFromAngles({ aR: [150, 172], aL: [16, 8], lR: [10, 4], lL: [10, 4] }), poseFromAngles({ aR: [35, -70, .4, .6], aL: [35, -70, .4, .6], lR: [8, 3], lL: [12, 5] })];

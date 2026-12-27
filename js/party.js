@@ -1,6 +1,8 @@
 // Fiesta: tres minijuegos cortos al azar por partida, para una a cuatro personas.
 import * as T from '../vendor/three.module.js';
-import { lam, flat } from './scenes.js';
+import { lam } from './scenes.js';
+import { venue } from './venues.js';
+import { bulbs, drift } from './places.js';
 import { REST } from './body.js';
 import { judge, rankOf, LEVELS } from './choreo.js';
 import { sequence } from './dances.js';
@@ -60,13 +62,19 @@ export const GAMES = {
     } },
 };
 
+/** Pista de circo con confeti y bombillas. */
+function tent() {
+  const w = venue('circo', { far: 18, C: [0, 1.8, 5.5], y: -.9, cap: 1.3, dim: .46, shade: 0 }, { sun: ['#fff0e0', 2.7, [-3, 7, 5]], look: { bloom: .3 } }), k = { g: w.g, put: w.put, many: w.many }, flo = lam({ color: '#c8323c', roughness: .8, fx: { weave: 1.2 } }), gold = lam({ color: '#ffcf5a', roughness: .3, metalness: .5 });
+  w.put(new T.CylinderGeometry(4.6, 4.7, .9, 72), flo, 0, -.46, -.6, { cast: false }); w.put(new T.TorusGeometry(4.6, .09, 12, 90), gold, 0, 0, -.6, { cast: false, rot: [Math.PI / 2, 0, 0] }); for (const [r, c] of [[3.7, '#fff1dc'], [3.4, '#c8323c'], [1.5, '#ffcf5a'], [1.38, '#c8323c']]) w.put(new T.CircleGeometry(r, 64), lam({ color: c, roughness: .8 }), 0, .002 + (4 - r) * .0016, -.6, { cast: false, rot: [-Math.PI / 2, 0, 0] });
+  const B = [bulbs(k, [-7, 4.3, -5], [0, 3.7, -6.4], 16), bulbs(k, [0, 3.7, -6.4], [7, 4.4, -5], 16)]; drift(k, 60, { col: '#ffe08a', size: 40, v: [.1, -.35, 0], wob: .5, box: [12, 6, 7], op: .8 }); w.live = (t, q) => B.forEach(b => b.tick(t, q)); return w;
+}
 export function partyMode(x) {
   const what = { id: 'party', mode: 'party', name: 'Fiesta' }; let lastSet = [];
   async function start(only) {
     const tune = await renderLoop('party'), ids = Array.isArray(only) ? only : (() => { const a = Object.keys(GAMES).sort(() => Math.random() - .5); a.sort((p, q) => lastSet.includes(p) - lastSet.includes(q)); return a.slice(0, 3); })(); lastSet = ids;
     const cast = x.players(), INTRO = 4.5, OUT = 2.6, g = new T.Group(); let r = -1, T0 = 0, c = null, music = null, phase = '';
     const clock = new Player(null, {}), G = x.match(cast, { kind: 'party', what, again: () => start(), person(p, f, t) { p.m.see(f, G.player.time() - x.lag(), EASE[p.lv]); p.seen = true; }, tick, player: { time: () => clock.time(), pause: () => clock.pause(), resume: () => clock.resume(), stop() { clock.stop(); music?.stop(); x.stage.extra(null); x.stage.gap = 1.15; card(null); } } });
-    x.stage.gap = 1.6; x.stage.extra(g); if (cast.length < 2) x.stage.frame(0, -.02, .8);
+    x.stage.gap = 1.6; if (x.tour()) x.stage.world(tent()); x.stage.extra(g); if (cast.length < 2) x.stage.frame(0, -.02, .8);
     G.ps.forEach((p, i) => { p.m = new Motion(); p.av = x.stage.cast[i]; p.sum3 = 0; }); G.ids = ids;
     const card = (pic, k = 0) => { const b = x.$('ptCard'); b.hidden = !pic; if (pic) { if (b.firstChild !== pic) b.replaceChildren(pic, x.el('i')); b.lastChild.style.transform = `scaleX(${k})`; } };
     const big = s => x.$('feed').replaceChildren(x.el('span', { className: 'perfect', textContent: s })), say = (p, k, s, em) => x.feed(p, x.el('span', { className: k, textContent: s }), em ? x.el('em', { textContent: em }) : '');

@@ -1,6 +1,7 @@
 // Bienestar: Entrenamiento funcional, al ritmo de la música, y Estiramientos, con calma y también en silla.
 import * as T from '../vendor/three.module.js';
 import { lam } from './scenes.js';
+import { venue } from './venues.js';
 import { J, poseFromAngles } from './body.js';
 import { fitPose, LEVELS } from './choreo.js';
 import { bpmOf, renderLoop, beep, sfx } from './music.js';
@@ -34,7 +35,7 @@ export function fitMode(x) {
   async function start() {
     const plan = PLANS[x.option(what)] || PLANS.suave, music = await renderLoop(plan.track), n = x.players().length, B = 60 / bpmOf(plan.track), S = B * plan.every, bar = B * 4, REST = Math.ceil(7 / bar) * bar, show = cardOf(x);
     const parts = []; let at = REST; for (const id of plan.list) { parts.push({ m: MOVES[id], t: at }); at += STEPS * S; at = Math.ceil(at / bar - 1e-6) * bar + REST; } const pics = parts.map(q => icon(q.m.steps[0].g, '#19967a')), END = parts.at(-1).t + STEPS * S;
-    const A = open(x, what, start, { world: null, view: null, music, lead: 3.5, name: 'Entrenamiento funcional', wait: '', tick, stop: () => show(null) }), { ps, say, card, G } = A; layout(x, n); let k = 0, i = 0, over = 0, called = -1; ps.forEach(p => { p.ok = p.run = p.top = 0; p.marks = []; p.sum = 0; }); G.info = () => ({ parts, k, i, S });
+    const A = open(x, what, start, { world: x.tour() ? venue('gimnasio', { far: 11, C: [0, 1.6, 5.3], cap: 1.4, dim: 1.05 }, { sun: ['#fff3e0', 2.6, [-3, 7, 5]] }) : null, view: null, music, lead: 3.5, name: 'Entrenamiento funcional', wait: '', tick, stop: () => show(null) }), { ps, say, card, G } = A; layout(x, n); let k = 0, i = 0, over = 0, called = -1; ps.forEach(p => { p.ok = p.run = p.top = 0; p.marks = []; p.sum = 0; }); G.info = () => ({ parts, k, i, S });
     /** ¿Ha hecho este paso a tiempo? Devuelve la nota de 0 a 1. */
     function rate(p, st, T0) {
       const E = EASE[p.lv], a = T0 - .42, b = T0 + .38, H = p.hist.filter(h => h.t > a && h.t < b); if (!H.length) return 0; if (st.rest) return !p.m.ducking || p.m.duckAt < T0 ? 1 : .4; if (st.ev === 'duck') return p.m.duckAt > a ? 1 : 0; if (st.ev === 'jump') return p.m.jumpAt > a ? 1 : 0; if (st.ev) return p.m.at[st.ev] > a ? 1 : 0; if (st.test) return H.some(h => st.test(h, E)) ? 1 : 0;
@@ -64,7 +65,7 @@ export function stretchMode(x) {
   const what = { id: 'estirar', mode: 'estirar', name: 'Estiramientos', cat: 'forma', how: 'Copia la postura y mantenla mientras se llena el círculo. Sin prisa y sin dolor.', opt: { key: 'calma', title: 'Sesión', items: Object.entries(CALM).map(([k, s]) => [k, s.name]) }, opt2: { key: 'silla', title: 'Cómo', items: [['pie', 'De pie'], ['silla', 'En una silla']] } };
   async function start() {
     const id = CALM[x.option(what)] ? x.option(what) : 'hombros', se = CALM[id], chair = x.option(what, 2) === 'silla', music = await pad(), n = x.players().length, show = cardOf(x), leg = chair ? SIT : [9, 4], list = se.list.split(' ').map(k => { const [name, tip, a] = Z[k]; return { name, tip, ...P({ ...a, lR: leg, lL: leg }) }; }), pics = list.map(q => icon(q, '#0c8f87')), base = P({ aR: [14, 9], aL: [14, 9], lR: leg, lL: leg });
-    const A = open(x, what, start, { world: null, view: null, music, lead: 3.5, name: `Estiramientos: ${se.name}`, wait: '', tick, stop() { show(null); x.stage.extra(null); } }), { ps, say, card, G } = A; layout(x, n);
+    const A = open(x, what, start, { world: x.tour() ? venue('yoga', { far: 5.2, C: [0, 2.4, 3.4], cap: 1.4, dim: 1.05 }, { sun: ['#fff0dc', 2.4, [-3, 7, 5]], look: { bloom: .18 } }) : null, view: null, music, lead: 3.5, name: `Estiramientos: ${se.name}`, wait: '', tick, stop() { show(null); x.stage.extra(null); } }), { ps, say, card, G } = A; layout(x, n);
     if (chair) { const g = new T.Group(), m = lam({ color: '#ffd23f', roughness: .5 }), d = lam({ color: '#2b0b1e' }), put = (mt, X, y, z, s) => { const q = new T.Mesh(BOX, mt); q.position.set(X, y, z); q.scale.set(...s); q.castShadow = true; g.add(q); }; ps.forEach((p, i) => { const X = x.stage.slotX(i), h = (p.av.d.shin + (p.av.d.ankle || .07)) * .97; put(m, X, h - .1, -.02, [.5, .07, .46]); put(m, X, h + .35, -.25, [.5, .5, .06]); for (const a of [-1, 1]) for (const b of [-.22, .18]) put(d, X + a * .21, (h - .12) / 2, b, [.05, h - .12, .05]); }); x.stage.extra(g); }
     let k = 0, held = 0, at = 2.5, was = base, over = 0, soft = 0; ps.forEach(p => { p.held = p.tot = 0; card(p, '0 s', ''); }); G.info = () => ({ q: list[k], k, over });
     const NEED = { facil: .5, normal: .58, dificil: .66 };

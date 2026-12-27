@@ -1,7 +1,8 @@
 // Muros: se acercan muros con la silueta de una postura; hay que adoptarla para pasar por el hueco. Cada fallo cuesta una vida.
 import * as T from '../vendor/three.module.js';
-import { kit, tex, lam, flat, fill, grain, grad } from './scenes.js';
-import { GFX, hot } from './gfx.js';
+import { lam, flat, fill, grain } from './scenes.js';
+import { GFX, hot, flame } from './gfx.js';
+import { venue, mat, slide } from './venues.js';
 import { poseFromAngles, solve, REST, DEFAULT_DIMS } from './body.js';
 import { fitPose, LEVELS } from './choreo.js';
 import { renderLoop, Player, beep, sfx } from './music.js';
@@ -42,14 +43,13 @@ class Wall {
 }
 
 function world(n) {
-  const { g, put } = kit(), flatR = [-Math.PI / 2, 0, 0], L = 2.36, X = i => (i - (n - 1) / 2) * L, half = n * L / 2 + .15, box = new T.BoxGeometry(1, 1, 1);
-  put(new T.PlaneGeometry(130, 70), flat({ map: grad([0, '#1b1250'], [.45, '#5a2a9c'], [.75, '#ff6f91'], [1, '#ffc46b']) }), 0, 15, -46, { cast: false, recv: false });
-  const water = put(new T.PlaneGeometry(120, 90), lam({ color: '#2a2f86', roughness: .25, metalness: .1 }), 0, -.6, -20, { cast: false, rot: flatR });
-  const belt = tex(256, 512, (q, w, h) => { fill(q, w, h, '#3d3a5c'); fill(q, w, h / 2, '#46436a'); grain(q, w, h, 4000, ['#000', '#fff'], .1, 3); q.fillStyle = 'rgba(255,255,255,.28)'; q.beginPath(); q.moveTo(w / 2, h * .78); q.lineTo(w * .72, h * .62); q.lineTo(w * .72, h * .55); q.lineTo(w / 2, h * .71); q.lineTo(w * .28, h * .55); q.lineTo(w * .28, h * .62); q.fill(); }, 1, 13), bm = lam({ map: belt, roughness: .6 });
-  for (let i = 0; i < n; i++) put(new T.PlaneGeometry(L - .1, 34), bm, X(i), .001, -12, { cast: false, rot: flatR }); put(box, lam({ color: '#241f45' }), 0, -.31, -12, { sc: [half * 2, .6, 34], cast: false });
+  const w = venue('claustro', { far: 34, C: [0, 1.7, 5], cap: 1.7, dim: 1.1, box: [12, 34] }, { sun: ['#fff0d2', 2.6, [-3, 7, 6]], look: { fogC: '#d8c7a0', fogK: [.004, .3, 12] } }), { g, put } = w, flatR = [-Math.PI / 2, 0, 0], L = 2.36, X = i => (i - (n - 1) / 2) * L, half = n * L / 2 + .15, box = new T.BoxGeometry(1, 1, 1);
+  const bm = mat('volcan', [1, 13], { color: '#ffffff', roughness: .6 }, true); for (let i = 0; i < n; i++) put(new T.PlaneGeometry(L - .06, 34), bm, X(i), .03, -12, { cast: false, rot: flatR });
+put(box, lam({ color: '#4a3d2c', roughness: .8 }), 0, -.29, -12, { sc: [half * 2, .6, 34], cast: false });
   const edge = flat({ color: hot('#ffd23f', 1.7) }); for (const s of [-1, 1]) put(box, edge, s * half, .03, -12, { sc: [.07, .07, 34], cast: false });
-  const arches = [], pil = lam({ color: '#f3f0ff', roughness: .5 }), neon = ['#ff5fa2', '#19d3c5', '#ffd23f'].map(c => flat({ color: hot(c, 2) })); for (let i = 0; i < 7; i++) { const q = new T.Group(), a = half + .55; for (const s of [-1, 1]) { put(box, pil, s * a, 1.6, 0, { sc: [.26, 4.4, .26], to: q }); put(box, neon[i % 3], s * (a - .15), 1.9, .02, { sc: [.05, 3.6, .1], cast: false, to: q }); } put(box, pil, 0, 3.85, 0, { sc: [a * 2 + .26, .26, .26], to: q }); put(box, neon[i % 3], 0, 3.7, .02, { sc: [a * 2 - .2, .05, .1], cast: false, to: q }); g.add(q); arches.push(q); }
-  return { g, X, L, water, move(d) { belt.offset.y = d / 2.6 % 1; arches.forEach((q, i) => { q.position.z = 1.5 - ((i * 4.6 - d) % 32.2 + 32.2) % 32.2; }); }, fog: ['#7a3f8f', 24, 60], sun: ['#fff0dd', 2.9, [-3, 7, 6]], amb: ['#ffffff', '#7a5fc0', GFX.real ? 2.8 : 2], look: { fogC: '#ff9ec0', fogK: [.004, .3, 14], sunAt: [-3, 7, 6], shafts: 0, exposure: .95 } };
+  const torch = new T.CylinderGeometry(.05, .035, .5, 8), iron = lam({ color: '#1c1714', roughness: .5 }), fire = []; for (let i = 0; i < 8; i++) { const q = new T.Group(); for (const s of [-1, 1]) { put(box, iron, s * (half + .16), .75, 0, { sc: [.05, 1.5, .05], to: q }); put(torch, iron, s * (half + .16), 1.65, 0, { to: q }); const f = put(new T.PlaneGeometry(.42, .7), flame(), s * (half + .16), 2.12, 0, { cast: false, recv: false, to: q }); fire.push(f); } g.add(q); q.userData.i = i; }
+  const posts = g.children.filter(q => q.isGroup);
+  return Object.assign(w, { X, L, move(d) { slide(bm, d / 2.6); posts.forEach((q, i) => { q.position.z = 1.5 - ((i * 4 - d) % 32 + 32) % 32; }); } });
 }
 
 /** x: utilidades de main.js (partida, marcadores, resultados). */

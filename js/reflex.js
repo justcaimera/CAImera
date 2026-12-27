@@ -1,13 +1,14 @@
 // Reflejos: Corta la fruta y Simón dice.
 import * as T from '../vendor/three.module.js';
-import { kit, tex, lam, flat, fill, grain } from './scenes.js';
-import { GFX, hot } from './gfx.js';
+import { tex, lam, flat, fill, grain } from './scenes.js';
+import { hot } from './gfx.js';
+import { venue, mat } from './venues.js';
 import { J, solve, poseFromAngles } from './body.js';
 import { fitPose, LEVELS } from './choreo.js';
 import { renderLoop, beep, sfx } from './music.js';
 import { say as speak } from './voice.js';
 import { icon } from './walls.js';
-import { open, clamp, rnd, pick, BOX, BALL, FLAT, heart, clap, thud, Robot, indoor } from './arena.js';
+import { open, clamp, rnd, pick, BOX, BALL, heart, clap, thud, Robot } from './arena.js';
 
 /** Manos del personaje a partir de la postura medida, con el instante en que las vio la cámara. */
 export class Hands {
@@ -44,11 +45,10 @@ export function waves(lv) {
   while (t < SECS - 2.4) { const u = t / SECS, n = 1 + Math.floor(Math.random() * (1.4 + u * 2.6)), list = [], s0 = pick([-1, 1]); for (let j = 0; j < n; j++) list.push({ k: pick(KINDS), s: j % 2 ? -s0 : s0, a: rnd(55, 158), r: rnd(.62, .98), d: j * .16, vx: rnd(-.12, .12), spin: rnd(-3, 3) }); if (i % 6 === 5) list[0].gold = true; if (t > 8 && Math.random() < bomb) list.push({ k: 'bomba', s: -list.at(-1).s, a: rnd(60, 150), r: rnd(.7, .95), d: rnd(.1, .5), vx: 0, spin: 2 }); out.push({ t, list }); t += gap[0] + (gap[1] - gap[0]) * u + (n > 3 ? .5 : 0); i++; } return out;
 }
 function market(n, L) {
-  const { g, put } = kit(), W = Math.max(16, n * L + 9), tile = tex(256, 256, (q, w, h) => { fill(q, w, h, '#e9fbf7'); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { q.fillStyle = ['#8fdccf', '#a5e6db', '#7fd3c5', '#b7ece3'][(x * 3 + y * 5) % 4]; q.fillRect(x * 64 + 2, y * 64 + 2, 60, 60); q.fillStyle = 'rgba(255,255,255,.35)'; q.fillRect(x * 64 + 6, y * 64 + 6, 52, 5); } }, W / 2.4, 10.4);
-  put(new T.PlaneGeometry(W, 28), lam({ map: tile, roughness: .25 }), 0, 13.9, -3.4, { cast: false }); put(new T.PlaneGeometry(W, 21), lam({ map: tex(256, 256, (q, w, h) => { fill(q, w, h, '#c98d58'); for (let i = 0; i < 4; i++) { q.fillStyle = i % 2 ? '#d49a64' : '#bd8049'; q.fillRect(i * 64, 0, 62, h); } grain(q, w, h, 2600, ['#7a4a20', '#f0c79a'], .2, 6); }, W / 3, 7), roughness: .6 }), 0, 0, 6.6, { cast: false, rot: FLAT });
-  const wood = lam({ color: '#a8632f', roughness: .7 }), dark = lam({ color: '#6e3b18', roughness: .8 }); put(BOX, wood, 0, .42, -2.9, { sc: [W, .84, .7] }); put(BOX, dark, 0, .88, -2.9, { sc: [W, .09, .84] });
+  const w = venue('merendero', { far: 17, C: [0, 1.7, 4.5], cap: 1.4, wind: .003, shade: .5 }, { sun: ['#fff0d2', 2.7, [-3, 7, 6]] }), { g, put } = w, W = n * L + 2.2;
+  const wood = mat('tablas', [3, 1], { color: '#d99a66', roughness: .8 }, true), dark = mat('tablas', [4, 1], { color: '#a86a40', roughness: .75 }, true); for (const s of [-1, 1]) for (const z of [-3.3, -2.45]) put(BOX, dark, s * (W / 2 - .05), 1.5, z, { sc: [.09, 3, .09] }); { const cl = lam({ map: tex(512, 64, (q, a, b) => { for (let i = 0; i < 16; i++) { q.fillStyle = i % 2 ? '#fff6ea' : '#d8352c'; q.fillRect(i * 32, 0, 32, b); } }, Math.round(W / 4), 1), side: T.DoubleSide, roughness: .8, fx: { sss: .8, weave: 1 } }); put(new T.PlaneGeometry(W + .5, 1.35), cl, 0, 3.12, -2.75, { rot: [-1.15, 0, 0] }); put(new T.PlaneGeometry(W + .5, .24), cl, 0, 2.72, -2.13); } put(BOX, wood, 0, .42, -2.9, { sc: [W, .84, .7] }); put(BOX, dark, 0, .88, -2.9, { sc: [W, .09, .84] });
   const cols = ['#ff961c', '#e0202f', '#ffe02b', '#8a6233', '#5cc43c', '#8c3fc4'], N = Math.ceil(W / 1.5), geo = new T.SphereGeometry(.12, 14, 10), mats = cols.map(c => lam({ color: c, roughness: .4 })); for (let i = 0; i < N; i++) { const x = (i - (N - 1) / 2) * 1.5; put(BOX, wood, x, 1.02, -2.85, { sc: [1.2, .2, .55], cast: false }); for (let k = 0; k < 9; k++) put(geo, mats[i % 6], x - .44 + (k % 5) * .22 + (k > 4 ? .11 : 0), 1.15 + (k > 4 ? .15 : 0), -2.78 - (k % 2) * .12, { cast: false }); }
-  return { g, put, fog: ['#fff4dc', 30, 90], sun: ['#fff0d2', 3, [-3, 6, 6]], amb: ['#ffffff', '#ffd9a8', GFX.real ? 2.5 : 1.8], look: { fogC: '#fff0d0', fogK: [0, .3, 20], sunAt: [-3, 9, 6], shafts: 0, exposure: .88 } };
+  return w;
 }
 /** Estela de la mano: una cinta que se afina. */
 class Blade {
@@ -120,8 +120,8 @@ export function script(lv) {
 export function simonMode(x) {
   const what = { id: 'simon', mode: 'simon', name: 'Simón dice', cat: 'reflejos' }, LV = { facil: { show: 1.35, lim: 4, order: 3, lives: 4, ok: .6 }, normal: { show: 1.05, lim: 3.1, order: 2.5, lives: 3, ok: .64 }, dificil: { show: .8, lim: 2.4, order: 2.1, lives: 3, ok: .67 } };
   async function start() {
-    const n = x.players().length, L = n === 1 ? 2.4 : 1.9, X = lanes(n, L), lv0 = x.levels()[0], C = LV[lv0], plan = script(lv0), w = indoor({ floor: lam({ color: '#5b2fb0', roughness: .3 }), wall: '#19967a', depth: 6.5, seats: false }), { put } = w, TOTAL = plan.reduce((s, q) => s + (q.seq || q.orders).length, 0);
-    const BX = [-2.1, 0, .95, 0][n - 1] || 0, c = document.createElement('canvas'); c.width = 768; c.height = 512; const q2 = c.getContext('2d'), ct = new T.CanvasTexture(c); ct.colorSpace = T.SRGBColorSpace; put(BOX, lam({ color: '#20153f', roughness: .4 }), 0, 3.05, -5.6, { sc: [5.5, 3.75, .2] }); put(new T.PlaneGeometry(5.1, 3.4), flat({ map: ct }), 0, 3.05, -5.48, { cast: false, recv: false }); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) put(BALL, flat({ color: hot(['#ffd23f', '#ff5fa2', '#7df5e6'][i % 3], 2) }), s * 2.95, 1.6 + i * .72, -5.5, { sc: .11, cast: false, recv: false });
+    const n = x.players().length, L = n === 1 ? 2.4 : 1.9, X = lanes(n, L), lv0 = x.levels()[0], C = LV[lv0], plan = script(lv0), w = venue('concierto', { far: 17, C: [0, 1.9, 5], y: -.55, cap: 1.35, dim: .72, shade: 0 }, { sun: ['#fff0d6', 2.5, [-3, 7, 5]], look: { bloom: .24 } }), { put } = w, TOTAL = plan.reduce((s, q) => s + (q.seq || q.orders).length, 0);
+    put(new T.BoxGeometry(13, .55, 11), mat('parque-suelo', [5, 4], { color: '#e0a870', roughness: .35 }, true), 0, -.275, -.6); const BX = [-2.1, 0, .95, 0][n - 1] || 0, c = document.createElement('canvas'); c.width = 768; c.height = 512; const q2 = c.getContext('2d'), ct = new T.CanvasTexture(c); ct.colorSpace = T.SRGBColorSpace; put(BOX, lam({ color: '#20153f', roughness: .4 }), 0, 3.05, -5.6, { sc: [5.5, 3.75, .2] }); put(new T.PlaneGeometry(5.1, 3.4), flat({ map: ct }), 0, 3.05, -5.48, { cast: false, recv: false }); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) put(BALL, flat({ color: hot(['#ffd23f', '#ff5fa2', '#7df5e6'][i % 3], 2) }), s * 2.95, 1.6 + i * .72, -5.5, { sc: .11, cast: false, recv: false });
     put(new T.CylinderGeometry(1.15, 1.3, .32, 40), lam({ color: '#ffd23f', roughness: .35 }), BX, .16, -3.5); const bot = new Robot(w.g, '#2f7bff', { k: 1.05, gloves: '#ffffff' }); bot.g.position.set(BX, .32, -3.5); const arm = { L: [...REST_BOT.L], R: [...REST_BOT.R] };
     const pics = ORDERS.map(o => icon(o.g, '#19967a')), draw = (title, i = -1, col = '#19967a', big = '') => { q2.fillStyle = col; q2.fillRect(0, 0, 768, 512); q2.fillStyle = '#fff'; q2.textAlign = 'center'; q2.textBaseline = 'middle'; let z = 54; do { q2.font = `400 ${z}px "Bowlby One",Impact,sans-serif`; z -= 3; } while (q2.measureText(title).width > 730 && z > 20); q2.fillText(title, 384, 52); if (i >= 0) { q2.save(); q2.beginPath(); q2.roundRect(192, 104, 384, 392, 34); q2.clip(); q2.drawImage(pics[i], 188, 104, 392, 392); q2.restore(); q2.lineWidth = 10; q2.strokeStyle = '#fff'; q2.beginPath(); q2.roundRect(192, 104, 384, 392, 34); q2.stroke(); } else if (big) { q2.font = '400 230px "Bowlby One",Impact,sans-serif'; q2.fillText(big, 384, 300); } ct.needsUpdate = true; };
     const A = open(x, what, start, { world: w, view: { pos: cam(n, [[0, 2.05, 4.3], [0, 2.15, 4.7], [0, 2.3, 5.8], [0, 2.4, 7]]), look: [0, 1.75, -3] }, music: await renderLoop('simon'), name: 'Simón dice', wait: 'Memoriza la serie de Simón y repítela', hold: 1.5, tick }), { ps, say, card, G } = A; let k = -1, st = null, over = 0, shown = -1;

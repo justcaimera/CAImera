@@ -5,6 +5,7 @@ import { ls } from './store.js';
 import { STARS, starsOf, earn } from './prizes.js';
 import { poseFromAngles, REST } from './body.js';
 import { say } from './voice.js';
+import { RULE } from './trials.js';
 import { sfx } from './music.js';
 
 const pad = n => String(n).padStart(2, '0'), day = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, ago = n => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() - n); return day(d); };
@@ -44,15 +45,34 @@ export function club(x) {
     const order = kind === 'mix' ? mix(['bailar', 'deportes', 'accion', 'reflejos']) : [kind], list = []; for (let i = 0; list.length < n; i++) { const k = order[i % order.length]; if (!decks[k].length) decks[k] = of(k).filter(c => c.id !== list.at(-1)?.id); list.push(decks[k].pop()); }
     cup = { list, i: 0, pts: x.players().map(() => 0), marks: [], cast: x.players() }; x.show('cup'); cupUI();
   }
-  const top = () => Math.max(...cup.pts), rank = i => cup.pts.filter(v => v > cup.pts[i]).length + 1;
-  function table(box) { const n = cup.cast.length, o = [...cup.pts.keys()].sort((a, b) => cup.pts[b] - cup.pts[a]); box.replaceChildren(...o.map(i => { const l = el('li', {}, el('b', { className: 'pos', textContent: n > 1 ? rank(i) : '★' }), x.portrait(cup.cast[i]), el('b', { textContent: cup.cast[i].name || `J${i + 1}` }), el('strong', { textContent: `${cup.pts[i]}` })); l.style.setProperty('--j', x.color(i)); return l; })); }
+  // ---------- La Gran Prueba: las siete pruebas seguidas, con una hucha de monedas
+  const gran = { id: 'gran', mode: 'gran', name: 'La Gran Prueba', how: 'Todas las pruebas seguidas. Cada una llena la hucha con hasta 100 monedas por jugador, y gana quien más reúna. Quien falla cae en la piscina de bolas y sigue jugando; si elegís «Quedas fuera», gana quien resista hasta el final.', opt: RULE, opt2: { key: 'gpN', title: 'Duración', items: [['7', 'Las siete pruebas'], ['4', 'Corta: cuatro']] } };
+  function startGran() { const two = (...a) => a[Math.floor(Math.random() * 2)], ids = x.option(gran, 2) === '4' ? ['semaforo', two('galleta', 'canicas'), two('cuerda', 'comba'), two('puente', 'puertas')] : ['semaforo', 'galleta', 'cuerda', 'canicas', 'comba', 'puente', 'puertas'], cast = x.players(); cup = { gran: true, hard: x.option(gran) === 'out', list: ids.map(k => x.modes()[k].what), i: 0, pts: cast.map(() => 0), marks: [], cast, in: cast.map((_, i) => i), out: {}, pot: 0 }; x.show('cup'); cupUI(); }
+  /** Reparte las monedas de una prueba y decide quién sigue. */
+  function coins(G) {
+    const got = cup.cast.map(() => '–'); cup.in.forEach((c, j) => { const v = Math.max(0, Math.min(100, Math.round((G.ps[j]?.score || 0) / 100))); got[c] = v; cup.pts[c] += v; cup.pot += v; }); cup.marks.push(got); cup.i++; let note = '';
+    if (cup.hard) { const lost = cup.in.filter((_, j) => G.ps[j]?.failed), many = cup.cast.length > 1; if (lost.length && lost.length < cup.in.length) { for (const c of lost) cup.out[c] = cup.i; cup.in = cup.in.filter(c => !lost.includes(c)); note = `${lost.map(c => cup.cast[c].name || `J${c + 1}`).join(' y ')} ${lost.length > 1 ? 'quedan' : 'queda'} fuera.`; } else if (lost.length && !many) { cup.dead = cup.list[cup.i - 1].name; cup.i = cup.list.length; } else if (lost.length && cup.in.length > 1) note = 'Nadie la ha superado, así que seguís todos.'; if (many && cup.in.length === 1) cup.i = cup.list.length; }
+    return note;
+  }
+  const val = i => cup.hard ? (cup.out[i] ?? 99) * 1e5 + cup.pts[i] : cup.pts[i], vals = () => cup.pts.map((_, i) => val(i)), top = () => Math.max(...vals()), rank = i => vals().filter(v => v > val(i)).length + 1, tag = i => cup.gran && cup.out[i] ? ' (fuera)' : '';
+  let bank = null;
+  /** Hucha de cristal que se llena con las monedas ganadas. */
+  function piggy() {
+    const g = new T.Group(), k = Math.min(1, cup.pot / (cup.cast.length * cup.list.length * 62)), n = Math.round(k * 420), R = .82, o = new T.Object3D(), m = new T.InstancedMesh(new T.CylinderGeometry(.085, .085, .022, 18), new T.MeshStandardMaterial({ color: '#ffc928', metalness: .75, roughness: .28, emissive: '#8a5200', emissiveIntensity: .45 }), Math.max(1, n)); let s = 5; const r = () => { s = s * 16807 % 2147483647; return s / 2147483647; };
+    for (let i = 0; i < Math.max(1, n); i++) { const y = -R * .92 + 1.5 * R * k * (i / Math.max(1, n)), q = Math.sqrt(Math.max(0, (R * .9) ** 2 - y * y)) * Math.sqrt(r()), a = r() * 6.283; o.position.set(Math.cos(a) * q, y, Math.sin(a) * q); o.rotation.set(r() * 1.2 - .6, r() * 3, r() * 1.2 - .6); o.scale.setScalar(n ? 1 : 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); } m.frustumCulled = false; g.add(m);
+    const ball = new T.Mesh(new T.SphereGeometry(R, 40, 28), new T.MeshStandardMaterial({ color: '#dff6ff', transparent: true, opacity: .24, roughness: .03, metalness: .1, depthWrite: false })), rim = new T.MeshStandardMaterial({ color: '#ff5fa2', roughness: .35 }), cap = new T.Mesh(new T.CylinderGeometry(.24, .3, .16, 28), rim), ring = new T.Mesh(new T.TorusGeometry(R * .55, .07, 12, 40).rotateX(Math.PI / 2), rim); cap.position.y = R + .03; ring.position.y = -R * .86; g.add(ball, cap, ring); g.position.set(0, 2.72, -.9); g.scale.setScalar(.85); return g;
+  }
+  function table(box) { const n = cup.cast.length, o = [...cup.pts.keys()].sort((a, b) => val(b) - val(a)); box.replaceChildren(...o.map(i => { const l = el('li', {}, el('b', { className: 'pos', textContent: n > 1 ? rank(i) : '★' }), x.portrait(cup.cast[i]), el('b', { textContent: (cup.cast[i].name || `J${i + 1}`) + tag(i) }), el('strong', { className: cup.gran ? 'coin' : '', textContent: `${cup.pts[i]}` })); l.style.setProperty('--j', x.color(i)); return l; })); }
   const pic = c => IMG(c.mode ? c.id : 'baile');
   function cupUI() {
-    const n = cup.list.length, end = cup.i >= n, c = cup.list[cup.i], solo = cup.cast.length < 2; $('cuT').textContent = end ? 'Podio' : `Prueba ${cup.i + 1} de ${n}`; $('cuNow').hidden = end; $('cuGo').textContent = end ? 'Otro torneo' : '¡A jugar!'; $('cuOut').textContent = end ? 'Menú principal' : 'Salir del torneo';
+    const n = cup.list.length, end = cup.i >= n, c = cup.list[cup.i], solo = cup.cast.length < 2; if (cup.gran) end ? x.seat(null) : x.seat(cup.in); if (cup.gran && !end && innerWidth > 760) x.stage.extra(bank = piggy()); $('cuT').textContent = end ? 'Podio' : `Prueba ${cup.i + 1} de ${n}`; $('cuNow').hidden = end; $('cuGo').textContent = end ? cup.gran ? 'Jugar otra vez' : 'Otro torneo' : '¡A jugar!'; $('cuOut').textContent = end ? 'Menú principal' : cup.gran ? 'Salir' : 'Salir del torneo'; $('cuPot').hidden = !cup.gran; $('cuPot').textContent = `Hucha: ${cup.pot} monedas`;
     if (!end) { $('cuImg').src = pic(c); $('cuName').textContent = c.name; $('cuHow').textContent = c.how || GAMES.find(g => g.id === c.mode)?.how || 'Copia los pasos de tu personaje.'; }
-    $('cuList').replaceChildren(...cup.list.map((q, i) => el('li', { className: i < cup.i ? 'ok' : i === cup.i ? 'now' : '' }, el('b', { textContent: q.name }), el('span', { textContent: i < cup.i ? cup.marks[i].join(' · ') : '' })))); $('cuRank').hidden = !cup.i; table($('cuRank'));
+    $('cuList').replaceChildren(...cup.list.map((q, i) => el('li', { className: i < cup.i ? 'ok' : i === cup.i ? 'now' : '' }, el('b', { textContent: q.name }), el('span', { textContent: cup.marks[i] ? cup.marks[i].join(' · ') : '' })))); $('cuRank').hidden = !cup.i; table($('cuRank'));
     $('cuEnd').hidden = !end; if (!end) return; let msg, prizes = [];
-    if (solo) { const avg = cup.pts[0] / n, m = avg >= 70 ? 3 : avg >= 50 ? 2 : avg >= 30 ? 1 : 0, r = ls.get('cups', {}), old = +r[n] || 0; if (cup.pts[0] > old) ls.set('cups', { ...r, [n]: cup.pts[0] }); msg = ['¡Torneo completado!', '¡Medalla de bronce!', '¡Medalla de plata!', '¡Medalla de oro!'][m]; prizes = earn('torneo', Math.min(5, m + (m ? 2 : 1))); $('cuEnd').textContent = `${msg} ${cup.pts[0]} puntos de ${n * 100}. ${cup.pts[0] > old && old ? '¡Nuevo récord!' : old ? `Tu récord: ${Math.max(old, cup.pts[0])}.` : ''}`; }
+    if (cup.gran) {
+      const max = cup.list.length * 100, r = ls.get('gran', {}), k = `${cup.list.length}${cup.hard ? 'x' : ''}`, best = Math.max(...cup.pts), old = +r[k] || 0; if (best > old) ls.set('gran', { ...r, [k]: best }); const w = [...cup.pts.keys()].filter(i => val(i) === top()).map(i => cup.cast[i].name || `J${i + 1}`);
+      msg = solo ? cup.dead ? `Has llegado hasta «${cup.dead}».` : '¡Has superado La Gran Prueba!' : w.length > 1 ? `¡Empate entre ${w.slice(0, -1).join(', ')} y ${w.at(-1)}!` : `¡${w[0]} gana La Gran Prueba!`; $('cuEnd').textContent = `${msg} ${solo ? `${cup.pts[0]} monedas de ${max}.` : `La hucha tiene ${cup.pot} monedas.`} ${best > old && old ? '¡Nuevo récord!' : ''}`.trim(); prizes = earn('gran', cup.dead ? 1 : Math.max(1, Math.min(5, Math.round(best / max * 6))));
+    } else if (solo) { const avg = cup.pts[0] / n, m = avg >= 70 ? 3 : avg >= 50 ? 2 : avg >= 30 ? 1 : 0, r = ls.get('cups', {}), old = +r[n] || 0; if (cup.pts[0] > old) ls.set('cups', { ...r, [n]: cup.pts[0] }); msg = ['¡Torneo completado!', '¡Medalla de bronce!', '¡Medalla de plata!', '¡Medalla de oro!'][m]; prizes = earn('torneo', Math.min(5, m + (m ? 2 : 1))); $('cuEnd').textContent = `${msg} ${cup.pts[0]} puntos de ${n * 100}. ${cup.pts[0] > old && old ? '¡Nuevo récord!' : old ? `Tu récord: ${Math.max(old, cup.pts[0])}.` : ''}`; }
     else { const w = [...cup.pts.keys()].filter(i => cup.pts[i] === top()).map(i => cup.cast[i].name || `J${i + 1}`); msg = w.length > 1 ? `¡Empate entre ${w.slice(0, -1).join(', ')} y ${w.at(-1)}!` : `¡${w[0]} gana el torneo!`; prizes = earn('torneo', 3); $('cuEnd').textContent = msg; }
     if (prizes.length) { $('cuEnd').textContent += ` Premio nuevo: ${prizes.map(p => p.name).join(', ')}.`; x.newPrizes(); } sfx.prize(); say(msg, { now: true }); podium();
   }
@@ -60,20 +80,22 @@ export function club(x) {
   function podium() {
     x.stage.setCast(cup.cast); const g = new T.Group(), n = cup.cast.length, tex = t => { const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d'); q.fillStyle = ['#ffd23f', '#dfe6ee', '#e2a06a'][t - 1]; q.fillRect(0, 0, 128, 128); q.fillStyle = '#2b0b1e'; q.font = '400 92px "Bowlby One", sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(t, 64, 70); const m = new T.CanvasTexture(c); m.colorSpace = T.SRGBColorSpace; return m; };
     const used = Math.min(3, Math.max(n, 1)); for (let i = 0; i < used; i++) { const [X, h] = SPOT[i], side = new T.MeshStandardMaterial({ color: ['#e0b01f', '#b6c0cc', '#b97a45'][i], roughness: .6 }), m = new T.Mesh(new T.BoxGeometry(.86, h, .8), [side, side, side, side, new T.MeshStandardMaterial({ map: tex(i + 1), roughness: .6 }), side]); m.position.set(X, h / 2, 0); m.castShadow = m.receiveShadow = true; g.add(m); }
-    x.stage.extra(g); blocks = g; const o = [...cup.pts.keys()].sort((a, b) => cup.pts[b] - cup.pts[a]); cup.spot = []; o.forEach((i, k) => { cup.spot[i] = [k, rank(i)]; }); x.stage.burst(140);
+    x.stage.extra(g); blocks = g; const o = [...cup.pts.keys()].sort((a, b) => val(b) - val(a)); cup.spot = []; o.forEach((i, k) => { cup.spot[i] = [k, rank(i)]; }); x.stage.burst(140);
   }
   /** Mueve a los personajes en el podio; devuelve false si no toca. */
   function tick(t) { if (!blocks || !cup?.spot) return false; cup.cast.forEach((_, i) => { const [k, r] = cup.spot[i], [X, h] = SPOT[k], q = Math.sin(t * 6 + k), p = (r === 1 ? WIN : CLAP)[q > 0 ? 1 : 0]; const s = (cup.soft ||= [])[i] ||= Float32Array.from(REST); for (let j = 0; j < s.length; j++) s[j] += (p[j] - s[j]) * .22; x.stage.stand(i, s, X, h + (r === 1 ? Math.max(0, q) * .1 : 0), 0, false); }); return true; }
-  $('cuGo').onclick = () => { if (cup.i >= cup.list.length) { leave(); x.go('torneo'); } else x.play(cup.list[cup.i]); }; $('cuOut').onclick = () => x.show('home');
-  function leave() { if (blocks) { x.stage.extra(null); blocks = null; } cup = null; $('eNext').hidden = true; for (const b of ['eAgain', 'eHome', 'eMore', 'eHand']) $(b).hidden = false; }
+  $('cuGo').onclick = () => { if (cup.i >= cup.list.length) { const id = cup.gran ? 'gran' : 'torneo'; leave(); x.go(id); } else { unbank(); x.play(cup.list[cup.i]); } }; $('cuOut').onclick = () => x.show('home');
+  const unbank = () => { if (bank) { x.stage.extra(null); bank = null; } };
+  function leave() { unbank(); x.seat(null); if (blocks) { x.stage.extra(null); blocks = null; } cup = null; $('eNext').hidden = true; for (const b of ['eAgain', 'eHome', 'eMore', 'eHand']) $(b).hidden = false; }
 
   /** Se llama al terminar cualquier partida. Devuelve lo que hay que añadir a la pantalla final. */
   function after(G, { s, name }) {
     const w = G.c || G.what, id = w.id; log(G, id, w.name || name); const d = markDay(id), out = { note: d?.text || '', prizes: d?.prizes || [] }; $('eCup').hidden = !cup; if (!cup) return out;
+    if (cup.gran) { const note = coins(G); $('eCupT').textContent = `${note} Hucha: ${cup.pot} monedas`.trim(); if (note) say(note); } else {
     const n = cup.cast.length; let pts; if (n < 2) pts = [Math.min(100, Math.round(s / 100))]; else { const v = G.ps.slice(0, n).map(p => Math.round(p.score)); pts = v.map(q => PTS[v.filter(o => o > q).length]); }
-    cup.pts = cup.pts.map((q, i) => q + (pts[i] || 0)); cup.marks.push(pts); cup.i++; $('eCupT').textContent = `Clasificación del torneo tras ${cup.i} de ${cup.list.length} pruebas`; if (n > 1) $('eCup').lastChild.replaceChildren(); table($('eCup').lastChild);
+    cup.pts = cup.pts.map((q, i) => q + (pts[i] || 0)); cup.marks.push(pts); cup.i++; $('eCupT').textContent = `Clasificación del torneo tras ${cup.i} de ${cup.list.length} pruebas`; } table($('eCup').lastChild);
     $('eNext').hidden = false; $('eNext').textContent = cup.i < cup.list.length ? `Siguiente: ${cup.list[cup.i].name}` : 'Ver el podio'; for (const b of ['eAgain', 'eHome', 'eMore']) $(b).hidden = true; return out;
   }
   
-  return { what, start, after, tick, dailyUI, profileUI, leave, today, daily, resume: () => { x.show('cup'); cupUI(); }, get cup() { return cup; } };
+  return { what, gran, start, startGran, after, tick, dailyUI, profileUI, leave, today, daily, resume: () => { x.show('cup'); cupUI(); }, get cup() { return cup; } };
 }

@@ -50,6 +50,8 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 | `js/magic.js` | Espejo mágico: Pinta el cielo, Globos de colores, Pompas con la boca y Atrapa luciérnagas, sobre la imagen de la cámara, que tampoco se guarda ni se envía |
 | `js/wonder.js` | Más Espejo mágico: monstruo comilón, orquesta, caras, nieve y pintacaras |
 | `js/family.js` | Pasa la bomba, Sombras chinescas y El escondite inglés |
+| `js/trials.js` | Pruebas: Puente de cristal, La comba gigante, Las puertas y Tira y afloja |
+| `js/skill.js` | Pruebas: La galleta y Canicas. «Luz roja, luz verde» está en `js/family.js` y La Gran Prueba, en `js/club.js` |
 | `js/adapt.js`, `js/watch.js`, `js/report.js` | Dificultad automática, avisos de cámara e informe de partida |
 | `js/howto.js`, `js/plan.js`, `js/photo.js`, `js/cheer.js` | Demostración, plan semanal, foto del podio y celebraciones |
 | `js/wellness.js` | Entrenamiento funcional y Estiramientos |

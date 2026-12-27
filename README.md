@@ -42,6 +42,8 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 | `js/swat.js` | Ninjas, Topos y Limpiacristales |
 | `js/crew.js` | Rápidos y Tapa las fugas, en equipo |
 | `js/floor.js` | El suelo es lava y Relevos locos |
+| `js/statues.js` | Estatuas: detecta quién se mueve cuando calla la música |
+| `js/mimic.js` | Posturas locas: catálogo de 52 posturas y su comparación |
 | `js/volley.js` | Voleibol |
 | `js/mirror.js` | Espejo loco. Dibuja la cámara en un lienzo de la página: la imagen no se guarda ni se envía |
 | `js/adapt.js`, `js/watch.js`, `js/report.js` | Dificultad automática, avisos de cámara e informe de partida |
@@ -78,6 +80,7 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 - [x] Corta la fruta, Batería (también con YouTube) y Simón dice, de 1 a 4 jugadores
 - [x] Jefe final, de 1 a 4 jugadores en equipo
 - [x] Rápidos, Tapa las fugas, Ninjas, Topos, Limpiacristales, El suelo es lava, Voleibol, Espejo loco y Relevos locos
+- [x] Estatuas y Posturas locas
 - [x] 2 contra 2 con cuatro jugadores
 - [x] Dificultad automática, avisos de cámara e informe de partida sin imágenes
 - [x] Demostración de cada juego, favoritos, listas recomendadas y plan semanal

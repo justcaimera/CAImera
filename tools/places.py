@@ -10,7 +10,7 @@ P = {'noche': ('vignaioli_night', .575), 'plaza': ('quattro_canti', .155), 'atar
 # fondos de los juegos: además, la latitud más baja que hace falta
 J = {'futbol': ('orlando_stadium', .5, -62), 'estadio': ('stadium_01', .25, -62), 'grada': ('stadium_01', .72, -62), 'cancha': ('netball_court', .5, -62), 'pabellon': ('wrestling_gym', .63, -62), 'ring': ('basement_boxing_ring', .6, -62), 'bar': ('warm_bar', .65, -62), 'golf': ('limpopo_golf_course', .6, -62), 'playa': ('spiaggia_di_mondello', .02, -62),
      'claustro': ('historic_cloister_passage', .33, -62), 'parque': ('autumn_park', .5, -62), 'coliseo': ('colosseum', .87, -62), 'cueva': ('small_cave', 0, -62), 'campo': ('hay_bales', .53, -62), 'cuarto': ('empty_play_room', .5, -62), 'pista': ('snowy_field', .6, -62), 'cabo': ('cape_hill', .55, -62), 'risco': ('neurathen_rock_castle', .5, -62),
-     'calderas': ('boiler_room', .5, -62), 'merendero': ('medieval_cafe', .5, -62), 'japon': ('ninomaru_teien', .5, -62), 'pergola': ('symmetrical_garden_02', .48, -62), 'torres': ('canary_wharf', .45, -62), 'teatro': ('theater_01', .48, -62), 'circo': ('circus_arena', .5, -62), 'concierto': ('music_hall_01', .5, -62), 'gimnasio': ('gym_01', .752, -62), 'yoga': ('yoga_room', .6, -62)}
+     'calderas': ('boiler_room', .5, -62), 'merendero': ('medieval_cafe', .5, -62), 'japon': ('ninomaru_teien', .5, -62), 'pergola': ('symmetrical_garden_02', .48, -62), 'torres': ('canary_wharf', .45, -62), 'teatro': ('theater_01', .48, -62), 'circo': ('circus_arena', .5, -62), 'concierto': ('music_hall_01', .5, -62), 'gimnasio': ('gym_01', .752, -62), 'yoga': ('yoga_room', .6, -62), 'gala': ('ballroom', .47, -62), 'fauna': ('hall_of_mammals', .57, -62)}
 LON, TOP, BOT = 75, 48, -62
 
 def hdr(p):

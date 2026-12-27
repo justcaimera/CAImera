@@ -26,7 +26,11 @@ function shape(g, o, m, col) {
 }
 const skeleton = (ref, d) => { const o = solve(ref.p, d); o.k = Math.max(.8, (d.torso + d.thigh + d.shin) / 1.34); return o; };
 /** Tarjeta con la figura en blanco. */
-export function icon(ref, col) { const c = document.createElement('canvas'), o = skeleton(ref, DEFAULT_DIMS), g = c.getContext('2d'); c.width = c.height = 300; g.fillStyle = col; g.fillRect(0, 0, 300, 300); g.translate(150 - W / 2 * PX * .5, 285 - H * PX * .5); g.scale(.5, .5); shape(g, o, 0, '#fff'); return c; }
+export function icon(ref, col) { const c = document.createElement('canvas'), o = skeleton(ref, DEFAULT_DIMS), g = c.getContext('2d'); c.width = c.height = 300; g.fillStyle = col; g.fillRect(0, 0, 300, 300); g.translate(150 - W / 2 * PX * .5, 285 - H * PX * .5); g.scale(.5, .5); shape(g, o, 0, '#fff');
+  // borde en los antebrazos, para que se lean por delante del cuerpo
+  const clear = col.length > 7, arm = (h, w) => { const P = [o['el' + h], o['wr' + h], o['ha' + h]]; g.lineWidth = w * o.k * PX; g.beginPath(); P.forEach((p, i) => { const x = (p[0] + W / 2) * PX, y = (H - (p[1] - o.low)) * PX; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); };
+  for (const h of 'LR') { g.globalCompositeOperation = clear ? 'destination-out' : 'source-over'; g.strokeStyle = clear ? '#000' : col; arm(h, .235); g.globalCompositeOperation = 'source-over'; g.strokeStyle = '#fff'; arm(h, .15); const e = [o['sh' + h], o['el' + h]].map(p => [(p[0] + W / 2) * PX, (H - (p[1] - o.low)) * PX]); g.beginPath(); g.moveTo(...e[0]); g.lineTo(...e[1]); g.stroke(); }
+  return c; }
 
 class Wall {
   constructor(par) {

@@ -6,12 +6,12 @@ import { cam, detail, detailOn, setDetail, loadDetail, lookCloser } from './trac
 import { HATS, balloon } from './mirror.js';
 import { open, clamp, rnd, pick, COLS, clap } from './arena.js';
 
-const TAU = Math.PI * 2, INK = '#2b0b1e', SP = { facil: .8, normal: 1, dificil: 1.25 }, EASY = { facil: 1.35, normal: 1, dificil: .85 };
-const circle = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, TAU); g.fill(); }, ring = (g, x, y, r, w, c) => { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, TAU); g.stroke(); };
-function starPath(g, x, y, r, a = 0, k = .45) { g.beginPath(); for (let i = 0; i < 10; i++) { const q = a - Math.PI / 2 + i * Math.PI / 5, s = i % 2 ? r * k : r; g.lineTo(x + Math.cos(q) * s, y + Math.sin(q) * s); } g.closePath(); }
+export const TAU = Math.PI * 2, INK = '#2b0b1e', SP = { facil: .8, normal: 1, dificil: 1.25 }, EASY = { facil: 1.35, normal: 1, dificil: .85 };
+export const circle = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, TAU); g.fill(); }, ring = (g, x, y, r, w, c) => { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, TAU); g.stroke(); };
+export function starPath(g, x, y, r, a = 0, k = .45) { g.beginPath(); for (let i = 0; i < 10; i++) { const q = a - Math.PI / 2 + i * Math.PI / 5, s = i % 2 ? r * k : r; g.lineTo(x + Math.cos(q) * s, y + Math.sin(q) * s); } g.closePath(); }
 /** Distancia de un punto al tramo que ha recorrido una mano, para que un gesto rápido no se salte nada. */
 export const reach = (x, y, a, b) => { const vx = b[0] - a[0], vy = b[1] - a[1], l = vx * vx + vy * vy, k = l ? clamp(((x - a[0]) * vx + (y - a[1]) * vy) / l, 0, 1) : 0; return Math.hypot(x - a[0] - vx * k, y - a[1] - vy * k); };
-function label(g, txt, x, y, s, c = '#fff') { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${s}px Figtree,system-ui,sans-serif`; g.lineJoin = 'round'; g.lineWidth = s * .28; g.strokeStyle = INK; g.strokeText(txt, x, y); g.fillStyle = c; g.fillText(txt, x, y); }
+export function label(g, txt, x, y, s, c = '#fff') { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${s}px Figtree,system-ui,sans-serif`; g.lineJoin = 'round'; g.lineWidth = s * .28; g.strokeStyle = INK; g.strokeText(txt, x, y); g.fillStyle = c; g.fillText(txt, x, y); }
 const WEAR = {
   ...HATS,
   mago(g) { g.lineJoin = 'round'; g.lineWidth = .05; g.strokeStyle = INK; g.fillStyle = '#5b34c9'; g.beginPath(); g.moveTo(-.62, -.62); g.quadraticCurveTo(-.2, -1.3, .12, -2.05); g.quadraticCurveTo(.3, -1.3, .62, -.62); g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.ellipse(0, -.62, .95, .17, 0, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#ffd23f'; for (const [x, y, r] of [[-.12, -.95, .15], [.2, -1.25, .11], [.05, -1.62, .08]]) { starPath(g, x, y, r); g.fill(); } },
@@ -19,15 +19,15 @@ const WEAR = {
 };
 
 /** Lienzo con la cámara en espejo, cabezas y manos en píxeles, chispas y final de partida. o.hand / o.step / o.back / o.front dan vida a cada juego. */
-async function mirror(x, what, again, o) {
+export async function mirror(x, what, again, o) {
   const music = await renderLoop(what.id), n = x.players().length, c = x.el('canvas', { id: 'mirror' }), g = c.getContext('2d', { alpha: false }), bits = []; x.$('mirror')?.remove(); x.$('game').prepend(c); let over = 0, ox = 0, oy = 0, vw = 1, vh = 1, on = false;
   const S = { n, g, W: 0, H: 0, bits, lane: p => [p.i / n * S.W, (p.i + 1) / n * S.W], get on() { return on && !over; } };
-  const A = S.A = open(x, what, again, { music, name: what.name, wait: 'Tu imagen no se guarda ni se envía', hold: 0, tick, person: see, stop() { c.remove(); o.stop?.(); if (x.$('game').dataset.sport === what.id) delete x.$('game').dataset.sport; } }), { ps, say, card, G } = A; G.flat = true; S.ps = ps; G.info = () => ({ S, on: S.on, map: { ox, oy, vw, vh } });
+  const A = S.A = open(x, what, again, { music, name: what.name, wait: o.wait || 'Tu imagen no se guarda ni se envía', hold: 0, tick, person: see, stop() { c.remove(); o.stop?.(); if (x.$('game').dataset.sport === what.id) delete x.$('game').dataset.sport; } }), { ps, say, card, G } = A; G.flat = true; S.ps = ps; G.info = () => ({ S, on: S.on, map: { ox, oy, vw, vh } });
   ps.forEach(p => { p.n = 0; p.H = [{}, {}]; p.it = []; card(p, 0, ''); });
   const px = q => [ox + (1 - q.x) * vw, oy + q.y * vh];
   function see(p, f, t) {
     if (!S.W) size(); const I = f.img, a = px(I[7]), b = px(I[8]), nose = px(I[0]), u = f.scale * vh, w = Math.max(u * .36, Math.hypot(a[0] - b[0], a[1] - b[1]) * 1.02), k = p.head ? .55 : 1, hd = p.head ||= { x: nose[0], y: a[1], w, a: 0 }, side = a[0] < b[0] ? 1 : -1, an = Math.atan2((b[1] - a[1]) * side, Math.abs(b[0] - a[0]) + w * .2);
-    hd.x += (((a[0] + b[0]) / 2 + nose[0]) / 2 - hd.x) * k; hd.y += ((a[1] + b[1]) / 2 - hd.y) * k; hd.w += (w - hd.w) * k * .6; hd.a += (clamp(an, -.7, .7) - hd.a) * k; p.u = p.u ? p.u + (u - p.u) * .2 : u; p.w = hd.w; p.mouth = [hd.x - Math.sin(hd.a) * hd.w * .42, hd.y + hd.w * .42]; p.seenAt = t; p.f = f;
+    hd.x += (((a[0] + b[0]) / 2 + nose[0]) / 2 - hd.x) * k; hd.y += ((a[1] + b[1]) / 2 - hd.y) * k; hd.w += (w - hd.w) * k * .6; hd.a += (clamp(an, -.7, .7) - hd.a) * k; p.u = p.u ? p.u + (u - p.u) * .2 : u; p.w = hd.w; p.mouth = [hd.x - Math.sin(hd.a) * hd.w * .42, hd.y + hd.w * .42]; p.seenAt = t; p.f = f; if (o.limbs) { p.J = {}; for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) p.J[i] = px(I[i]); }
     [15, 16].forEach((i, j) => { const h = p.H[j]; if (f.v[j ? 8 : 7] < .35) { if (t - (h.t ?? -9) > .35) h.at = h.was = null; return; } const q = px(I[i]), e = px(I[i - 2]), at = [q[0] + (q[0] - e[0]) * .3, q[1] + (q[1] - e[1]) * .3]; h.was = h.at && t - h.t < .3 ? h.at : at; h.at = at; h.v = h.t && t > h.t ? Math.hypot(at[0] - h.was[0], at[1] - h.was[1]) / (t - h.t) / p.u : 0; h.t = t; });
     if (S.on && t > 0) o.hand(p, p.H.filter(h => h.at && h.t === t), t, S);
   }
@@ -40,22 +40,22 @@ async function mirror(x, what, again, o) {
   });
   function size() { const s = Math.min(1, 1280 / innerWidth) * Math.min(1.5, devicePixelRatio || 1), w = Math.round(innerWidth * s), h = Math.round(innerHeight * s); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } S.W = w; S.H = h; const a = cam.videoWidth ? cam.videoWidth / cam.videoHeight : 16 / 9; if (w / h > a) { vw = w; vh = w / a; } else { vh = h; vw = h * a; } ox = (w - vw) / 2; oy = (h - vh) / 2; }
   function draw(t, dt) {
-    const { W, H } = S; if (cam.readyState >= 2 && cam.videoWidth) { g.save(); g.translate(ox + vw, oy); g.scale(-1, 1); g.drawImage(cam, 0, 0, vw, vh); g.restore(); } else { g.fillStyle = '#3a2a66'; g.fillRect(0, 0, W, H); } o.back(t, S, dt);
-    if (n > 1) { g.setLineDash([H * .02, H * .02]); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.55)'; for (let i = 1; i < n; i++) { g.beginPath(); g.moveTo(W * i / n, 0); g.lineTo(W * i / n, H); g.stroke(); } g.setLineDash([]); }
-    for (const p of ps) { if (!p.head || t - p.seenAt > 1) continue; const h = p.head; g.save(); g.translate(h.x, h.y); g.rotate(h.a); g.scale(h.w, h.w); WEAR[o.wear](g); g.restore(); } o.front(t, S, dt);
+    const { W, H } = S; if (!o.plain && cam.readyState >= 2 && cam.videoWidth) { g.save(); g.translate(ox + vw, oy); g.scale(-1, 1); g.drawImage(cam, 0, 0, vw, vh); g.restore(); } else { g.fillStyle = '#3a2a66'; g.fillRect(0, 0, W, H); } o.back(t, S, dt);
+    if (n > 1 && !o.plain) { g.setLineDash([H * .02, H * .02]); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.55)'; for (let i = 1; i < n; i++) { g.beginPath(); g.moveTo(W * i / n, 0); g.lineTo(W * i / n, H); g.stroke(); } g.setLineDash([]); }
+    for (const p of ps) { if (!o.wear || !p.head || t - p.seenAt > 1) continue; const h = p.head; g.save(); g.translate(h.x, h.y); g.rotate(h.a); g.scale(h.w, h.w); WEAR[o.wear](g); g.restore(); } o.front(t, S, dt);
     for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; b.t += dt; if (b.t > b.T) { bits.splice(i, 1); continue; } const q = 1 - dt * 1.8; b.x += b.vx * dt * 2.4; b.y += b.vy * dt * 2.4; b.vx *= q; b.vy = b.vy * q + b.G * dt * 1.1; circle(g, b.x, b.y, b.r * (1 - b.t / b.T * .8), b.c); }
   }
   function tick(t, dt) {
     size(); if (over && t > over) return finish(); if (!on && t > .1) { on = true; A.hint(''); A.big(o.cmd); speak(o.cmd, { now: true }); o.begin?.(t, S); }
-    if (S.on) { for (const p of ps) o.step(p, t, dt, S); if (t > o.secs) { over = t + 2.6; A.hint(''); A.big('¡Bravo!'); sfx.gold(); clap(1.6); o.end?.(t, S); } } A.bar(clamp(t / o.secs, 0, 1)); draw(t, dt);
+    if (S.on) { for (const p of ps) o.step(p, t, dt, S); if (t > o.secs || S.quit) { over = t + 2.6; A.hint(''); A.big(S.quit || '¡Bravo!'); sfx.gold(); clap(1.6); o.end?.(t, S); } } A.bar(clamp(t / o.secs, 0, 1)); draw(t, dt);
   }
-  function finish() { ps.forEach(p => { p.score = clamp(p.pts / o.top[p.lv], 0, 1) * 10000; }); A.end({ rec: p => p.pts, best: v => `${v} puntos`, unit: p => `${p.pts} puntos`, tip: `${ps.map(p => `${n > 1 ? x.nameOf(p) + ': ' : ''}${o.sum(p)}`).join(' ')} Tu imagen no se ha guardado ni enviado.` }); }
+  function finish() { ps.forEach(p => { p.score = o.score ? o.score(p) : clamp(p.pts / o.top[p.lv], 0, 1) * 10000; }); A.end({ ...(o.free ? { unit: () => '¡Qué arte!', title: '¡Obra terminada!' } : { rec: p => p.pts, best: v => `${v} puntos`, unit: p => `${p.pts} puntos` }), team: o.team, tip: `${o.team ? o.sum(ps[0]) : ps.map(p => `${n > 1 ? x.nameOf(p) + ': ' : ''}${o.sum(p)}`).join(' ')}${o.plain ? '' : ' Tu imagen no se ha guardado ni enviado.'}` }); }
   return S;
 }
-const PRIV = ' Tu imagen solo se usa en este dispositivo para mostrarla: no se guarda, no se graba ni se envía.', mode = (x, id, name, how, start) => { const what = { id, mode: id, name, cat: 'espejo', cam: true, how: how + PRIV }, go = () => start(what, go); return { what, start: go, warm: () => renderLoop(id) }; };
+export const PRIV = ' Tu imagen solo se usa en este dispositivo para mostrarla: no se guarda, no se graba ni se envía.', mode = (x, id, name, how, start, more) => { const what = { id, mode: id, name, cat: 'espejo', cam: true, how: how + PRIV, ...more }, go = () => start(what, go); return { what, start: go, warm: () => renderLoop(id) }; };
 /** De noche: primero oscurece la imagen conservando la figura y luego la tiñe. */
 const dusk = (g, W, H, a, b, k) => { g.globalCompositeOperation = 'multiply'; g.fillStyle = '#8f94d2'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; night(g, W, H, a, b, k); };
-const night = (g, W, H, a, b, k) => { const l = g.createLinearGradient(0, 0, 0, H); l.addColorStop(0, a); l.addColorStop(1, b); g.globalAlpha = k; g.fillStyle = l; g.fillRect(0, 0, W, H); g.globalAlpha = 1; };
+export const night = (g, W, H, a, b, k) => { const l = g.createLinearGradient(0, 0, 0, H); l.addColorStop(0, a); l.addColorStop(1, b); g.globalAlpha = k; g.fillStyle = l; g.fillRect(0, 0, W, H); g.globalAlpha = 1; };
 
 // ---------- Pinta el cielo
 export function skyMode(x) {

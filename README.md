@@ -48,6 +48,8 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 | `js/volley.js` | Voleibol |
 | `js/mirror.js` | Espejo loco. Dibuja la cámara en un lienzo de la página: la imagen no se guarda ni se envía |
 | `js/magic.js` | Espejo mágico: Pinta el cielo, Globos de colores, Pompas con la boca y Atrapa luciérnagas, sobre la imagen de la cámara, que tampoco se guarda ni se envía |
+| `js/wonder.js` | Más Espejo mágico: monstruo comilón, orquesta, caras, nieve y pintacaras |
+| `js/family.js` | Pasa la bomba, Sombras chinescas y El escondite inglés |
 | `js/adapt.js`, `js/watch.js`, `js/report.js` | Dificultad automática, avisos de cámara e informe de partida |
 | `js/howto.js`, `js/plan.js`, `js/photo.js`, `js/cheer.js` | Demostración, plan semanal, foto del podio y celebraciones |
 | `js/wellness.js` | Entrenamiento funcional y Estiramientos |

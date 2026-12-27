@@ -28,7 +28,7 @@ const KIND = { jump: ['#e8232f', [[64, 20], [104, 66], [78, 66], [78, 106], [50,
 /** Obstáculos de la carrera: tiempo y tipo, cada vez más seguidos. */
 export function route(lv, n = 32) { const gap = { facil: [2.9, 1.95], normal: [2.5, 1.55], dificil: [2.15, 1.25] }[lv], o = []; let t = 4, last = ''; for (let i = 0; i < n; i++) { let k; do k = pick(['jump', 'duck', 'left', 'right', 'punch']); while (k === last); last = k; o.push({ t, k }); t += gap[0] + (gap[1] - gap[0]) * i / n; } return o; }
 const V0 = 6, AC = .035, dist = t => t <= 0 ? 0 : V0 * t + AC * t * t / 2;
-function runPose(ph, v, st) {
+export function runPose(ph, v, st) {
   const s = Math.sin(ph), c = Math.cos(ph), a = v, leg = (q, w) => [5, 3, q * a, q * a - (.25 + 1.3 * Math.max(0, w)) * a], arm = q => [16, 12, q * .8 * a, .5 + 1.6 * a];
   if (st.duck) return poseFromAngles({ lR: [12, 4, 2.4, -1.5], lL: [12, 4, 2.4, -1.5], aR: [30, 20, .8, 2.5], aL: [30, 20, .8, 2.5] }); if (st.jump) return poseFromAngles({ lR: [14, 8, 1.6, -.9], lL: [14, 8, .3, -1.4], aR: [120, 150], aL: [120, 150] });
   if (st.hurt) return poseFromAngles({ lR: [16, 6, .5, -.4], lL: [16, 6, .2, -.5], aR: [70, 100, .5], aL: [80, 60, .5], lean: Math.sin(st.t * 18) * 9 }); if (st.punch) return poseFromAngles({ lR: leg(s, c), lL: leg(-s, -c), aR: [40, 50, 2.6, 3], aL: [40, 110, .6, 1.2], yaw: -18 }); return poseFromAngles({ lR: leg(s, c), lL: leg(-s, -c), aR: arm(-s), aL: arm(s), lean: st.side * 9 });

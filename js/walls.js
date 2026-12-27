@@ -15,16 +15,17 @@ const EASY = [two([90, 90], [6, 2]), two([152, 160], [18, 14]), two([170, 178], 
   HARD = [two([90, 2], [18, 12]), { aR: [90, 178], aL: [90, 2], lR: [16, 8], lL: [16, 8] }, { aR: [168, 174], aL: [90, 90], lR: [8, 3], lL: [26, 22] }, { aR: [140, 142], aL: [40, 40], lR: [26, 22], lL: [6, 2], lean: -8 }, two([120, 215], [12, 6]), { aR: [90, 90], aL: [90, 90], lR: [44, 42], lL: [2, 0], lean: -8 }, { aR: [165, 200], aL: [50, -50], lR: [22, 16], lL: [10, 4], lean: -6 }, two([90, 90], [44, 4]), { aR: [150, 155], aL: [90, 178], lR: [30, 26], lL: [8, 2], lean: 5 }];
 /** Serie de posturas sin repetir la anterior: de fáciles a difíciles, unas reflejadas. */
 export function course(n = TOTAL) { const o = []; let last = null; for (let i = 0; i < n; i++) { const set = Math.random() < (i - 3) / 11 ? HARD : EASY; let k; do k = set[Math.floor(Math.random() * set.length)]; while (k === last); last = k; const q = Math.random() < .5 ? k : flip(k); o.push({ k: q, p: poseFromAngles(q) }); } return o; }
-const STUN = poseFromAngles({ aR: [60, 100, -.6], aL: [75, 60, -.6], lR: [20, 8, .5, -.4], lL: [22, 6, .2, -.6], lean: 8 }), W = 2.24, H = 2.7, PX = 230, COLS = ['#ff5a4f', '#2f6bff', '#19b8a6', '#ff9f2f', '#8a4fe0', '#f0428f'];
+const STUN = poseFromAngles({ aR: [60, 100, -.6], aL: [75, 60, -.6], lR: [20, 8, .5, -.4], lL: [22, 6, .2, -.6], lean: 8 }), COLS = ['#ff5a4f', '#2f6bff', '#19b8a6', '#ff9f2f', '#8a4fe0', '#f0428f'];
 
+export const W = 2.24, H = 2.7, PX = 230;
 /** Traza la silueta (con el margen m) en el lienzo de un muro. */
-function shape(g, o, m, col) {
+export function shape(g, o, m, col) {
   const X = p => (p[0] + W / 2) * PX, Y = p => (H - (p[1] - o.low)) * PX, k = o.k; g.strokeStyle = g.fillStyle = col; g.lineCap = g.lineJoin = 'round';
   const line = (ps, w) => { g.lineWidth = (w * k + m * 2) * PX; g.beginPath(); ps.forEach((p, i) => i ? g.lineTo(X(p), Y(p)) : g.moveTo(X(p), Y(p))); g.stroke(); };
   for (const s of 'LR') { line([o['hip' + s], o['kn' + s], o['an' + s]], .2); line([o['an' + s], [o['an' + s][0], o.low + .03, 0]], .22); line([o['sh' + s], o['el' + s], o['wr' + s], o['ha' + s]], .15); }
   g.lineWidth = (.2 * k + m * 2) * PX; g.beginPath(); [o.shL, o.shR, o.hipR, o.hipL].forEach((p, i) => i ? g.lineTo(X(p), Y(p)) : g.moveTo(X(p), Y(p))); g.closePath(); g.fill(); g.stroke(); line([o.chest, o.head], .16); g.beginPath(); g.arc(X(o.head), Y(o.head) - .02 * PX, (.17 * k + m) * PX, 0, 7); g.fill();
 }
-const skeleton = (ref, d) => { const o = solve(ref.p, d); o.k = Math.max(.8, (d.torso + d.thigh + d.shin) / 1.34); return o; };
+export const skeleton = (ref, d) => { const o = solve(ref.p, d); o.k = Math.max(.8, (d.torso + d.thigh + d.shin) / 1.34); return o; };
 /** Tarjeta con la figura en blanco. */
 export function icon(ref, col) { const c = document.createElement('canvas'), o = skeleton(ref, DEFAULT_DIMS), g = c.getContext('2d'); c.width = c.height = 300; g.fillStyle = col; g.fillRect(0, 0, 300, 300); g.translate(150 - W / 2 * PX * .5, 285 - H * PX * .5); g.scale(.5, .5); shape(g, o, 0, '#fff');
   // borde en los antebrazos, para que se lean por delante del cuerpo

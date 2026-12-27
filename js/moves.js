@@ -14,7 +14,7 @@ export class Moves extends Motion {
     const sh = (y(J.shL) + y(J.shR)) / 2, wl = v[J.wrL] > .35 ? y(J.wrL) - sh : -.5, wr = v[J.wrR] > .35 ? y(J.wrR) - sh : -.5; if (wl > .2 && wr > .2) this.at.arms = t;
     if (wl > -.12 && wr > -.12 && wl < .34 && wr < .34 && Math.abs(X(J.wrL) - X(J.nose)) < .24 && Math.abs(X(J.wrR) - X(J.nose)) < .24) this.at.guard = t;
     const h = Math.max(wl, wr), dh = dt > .004 ? (h - this.high) / dt : 0; this.high = h; this.vh = dh;
-    const p = this.sw.see(f, t, ease * .8 / pace); if (p) { this.at.punch = p.t; this.on.punch?.(p, t); }
+    const p = this.sw.see(f, t, ease * .8 * (this.gentle || 1) / pace); if (p) { this.at.punch = p.t; this.on.punch?.(p, t); }
     // carga: lo más alto de la mano en el último segundo y pico
     this.load = Math.max(h, (this.load ?? h) - dt * .22); const L = this.lifts;
     if (h < Math.min(-.28, (this.liftAt ?? -.1) - .1)) L.low = t; if (L.low > t - .7 && h > (this.liftAt ?? -.1)) { const up = Math.max(.4, (h + .28) / Math.max(.06, t - L.low)), side = wr > wl ? 1 : -1; L.low = -9; this.on.lift?.({ t, v: up, side }, t); }

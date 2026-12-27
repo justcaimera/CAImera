@@ -11,6 +11,7 @@ export const THEMES = {
   rosa: ['#f2387c', '#ff5b95', '#b3185a'], cielo: ['#2563ff', '#447bff', '#1537b0'], lima: ['#7cc400', '#92d61c', '#4b8500'],
 };
 import { soft as ease } from './walk.js';
+const MOZ = /firefox/i.test(navigator.userAgent);
 export class Stage {
   constructor(canvas) {
     const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -112,6 +113,7 @@ export class Stage {
   fit(top, bottom, x = 0) { this.tight = true; const h = this.h, r = Math.max(.12, (bottom - top) / h); this.want = [x, (top + bottom) / 2 / h - .5, 1.32 * Math.max(1, .62 / this.cam.aspect) * r]; }
   burst(n = 60) { if (this.lite) n = Math.ceil(n / 4); let k = 0; for (const b of this.bits) { if (b.y > -1 || k++ >= n) continue; Object.assign(b, { x: (Math.random() - .5) * 2.4, y: .6 + Math.random(), z: (Math.random() - .3) * 1.2, vx: (Math.random() - .5) * 2.2, vy: 2 + Math.random() * 2.6, r: Math.random() * 6 }); } }
   render(dt, beat = 0) {
+    if (MOZ) this.r.resetState(); // en Firefox la tarjeta se queda a veces con texturas de otra escena
     this.time += dt; this.pulse += (beat - this.pulse) * Math.min(1, dt * 14); this.u.t.value = this.time; this.u.k.value = this.pulse * this.pulse;
     const e = Math.min(1, dt * 5); this.shift = this.shift.map((v, i) => v + (this.want[i] - v) * e);
     const [sx, sy, z] = this.shift, narrow = Math.max(1, .62 / this.cam.aspect); // en pantallas estrechas, más lejos

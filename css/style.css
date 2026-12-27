@@ -288,8 +288,10 @@ html,body{overflow:hidden;height:100%}#home{overflow:hidden}
 #cat[data-k=espejo] #catList img{object-position:50% 30%}
 @media(min-width:761px) and (min-height:481px){#cat:is([data-k=espejo],[data-k=accion]) #catList{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}#cat:is([data-k=espejo],[data-k=accion]) .card b{font-size:clamp(12.5px,1.28vw,20px);padding:8px 10px 2px}#cat:is([data-k=espejo],[data-k=accion]) .card span{padding-inline:10px}#cat:is([data-k=espejo],[data-k=accion]) .ft{padding-inline:10px;flex-wrap:wrap}}
 #game[data-sport=monstruo] #multi .fd{bottom:auto;position:absolute;top:calc(-100dvh + 230px)}
-@media(min-width:761px) and (max-width:1180px) and (max-height:620px){:is(#cat[data-k=espejo],#cat[data-k=pruebas]) .card>span:not(.ft){display:none}}
+@media(min-width:761px) and (max-width:1180px) and (max-height:620px){:is(#cat[data-k=espejo],#cat[data-k=pruebas],#cat[data-k=castillo]) .card>span:not(.ft){display:none}}
 /* Pruebas y La Gran Prueba */
-@media(min-width:761px) and (min-height:481px){#cat[data-k=pruebas] #catList{grid-template-columns:repeat(4,minmax(0,1fr))}#cat[data-k=pruebas] .card[data-id=gran]{background:#ffd23f}}
+@media(min-width:761px) and (min-height:481px){#cat[data-k=pruebas] #catList{grid-template-columns:repeat(4,minmax(0,1fr))}#cat[data-k=castillo] #catList{grid-template-columns:repeat(5,minmax(0,1fr))}#cat[data-k=castillo] .card b{font-size:clamp(13px,1.35vw,21px)}#cat[data-k=castillo] #catList>:first-child{grid-column:span 2}#cat .card:is([data-id=gran],[data-id=castillo]){background:#ffd23f}}
 .coin::before{content:'';display:inline-block;width:.8em;height:.8em;margin-right:.3em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0 0 18%,#ffc928 20% 60%,#d98f00 62%);box-shadow:0 0 0 2px var(--ink);vertical-align:-.06em}
 #cuPot{margin:14px 0 4px;font:400 22px/1.2 var(--tit)}#cuPot[hidden]{display:none}
+
+@media(min-width:761px) and (min-height:481px){#cat[data-k=accion] #catList{grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}#cat[data-k=accion] .card b{font-size:clamp(11.5px,1.12vw,18px);padding:7px 8px 2px}#cat[data-k=accion] .card span{padding-inline:8px}#cat[data-k=accion] .ft{padding-inline:8px}}

@@ -9,7 +9,7 @@ import { say as speak } from './voice.js';
 import { open, clamp, pick, BALL, FLAT, thud, clap, heart } from './arena.js';
 
 const UP = new T.Vector3(0, 1, 0), CONE = new T.ConeGeometry(1, 2, 14), LIMB = new T.CylinderGeometry(.19, .15, 1, 14);
-class Beast {
+export class Beast {
   constructor(par) {
     const g = this.g = new T.Group(); par.add(g); this.skin = lam({ color: '#7a3fd0', roughness: .65, fx: { rock: .8 } }); const belly = lam({ color: '#e9b36a', roughness: .8, fx: { rock: .5 } }), horn = lam({ color: '#fff0d0', roughness: .4 }), dark = lam({ color: '#2b0b1e', roughness: .5 }), white = lam({ color: '#ffffff', roughness: .25 }), hoof = lam({ color: '#4a2470', roughness: .8 });
     const add = (geo, m, x, y, z, s, to) => { const q = new T.Mesh(geo, m); q.position.set(x, y, z); Array.isArray(s) ? q.scale.set(...s) : q.scale.setScalar(s); q.castShadow = q.receiveShadow = true; to.add(q); return q; };

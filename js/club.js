@@ -1,5 +1,6 @@
 // Lo que une unos juegos con otros: el reto del día, el torneo y el perfil de cada jugador.
 import * as T from '../vendor/three.module.js';
+import { Troop } from './castle2.js';
 import { GAMES, IMG } from './games.js';
 import { ls } from './store.js';
 import { STARS, starsOf, earn } from './prizes.js';
@@ -48,6 +49,16 @@ export function club(x) {
   // ---------- La Gran Prueba: las siete pruebas seguidas, con una hucha de monedas
   const gran = { id: 'gran', mode: 'gran', name: 'La Gran Prueba', how: 'Todas las pruebas seguidas. Cada una llena la hucha con hasta 100 monedas por jugador, y gana quien más reúna. Quien falla cae en la piscina de bolas y sigue jugando; si elegís «Quedas fuera», gana quien resista hasta el final.', opt: RULE, opt2: { key: 'gpN', title: 'Duración', items: [['7', 'Las siete pruebas'], ['4', 'Corta: cuatro']] } };
   function startGran() { const two = (...a) => a[Math.floor(Math.random() * 2)], ids = x.option(gran, 2) === '4' ? ['semaforo', two('galleta', 'canicas'), two('cuerda', 'comba'), two('puente', 'puertas')] : ['semaforo', 'galleta', 'cuerda', 'canicas', 'comba', 'puente', 'puertas'], cast = x.players(); cup = { gran: true, hard: x.option(gran) === 'out', list: ids.map(k => x.modes()[k].what), i: 0, pts: cast.map(() => 0), marks: [], cast, in: cast.map((_, i) => i), out: {}, pot: 0 }; x.show('cup'); cupUI(); }
+  const castle = { id: 'castillo', mode: 'castillo', name: 'El Gran Castillo', how: 'Empiezas con una tropa de ayudantes. En cada prueba se quedan algunos en el barro: cuanto mejor lo hagas, menos pierdes. Con los que queden asaltas el castillo. Todos vais en el mismo equipo.', opt: { key: 'gcN', title: 'Duración', items: [['4', 'Corta: cuatro pruebas y el asalto'], ['8', 'Las ocho y el asalto']] } };
+  function startCastle() { const one = (...a) => a[Math.floor(Math.random() * a.length)], ids = x.option(castle) === '8' ? ['piedras', 'canones', 'laberinto', 'rodillos', 'sumo', 'cuesta', 'seta', 'bollo'] : ['piedras', one('canones', 'rodillos'), one('sumo', 'seta', 'bollo'), one('laberinto', 'cuesta')], cast = x.players(), max = ids.length > 4 ? 24 : 14; cup = { castle: true, list: [...ids, 'asalto'].map(k => x.modes()[k].what), i: 0, pts: cast.map(() => 0), marks: [], cast, left: max, max, line: '' }; x.show('cup'); cupUI(); say('¡Empieza El Gran Castillo! Que nadie se manche… demasiado.', { now: true }); }
+  /** Cuántos ayudantes se quedan en el barro según lo bien que ha ido la prueba. */
+  function mudded(G) {
+    const v = cup.cast.map((_, i) => Math.max(0, Math.min(100, Math.round((G.ps[i]?.score || 0) / 100)))), a = v.reduce((s, q) => s + q, 0) / v.length, last = cup.i === cup.list.length - 1; cup.pts = cup.pts.map((q, i) => q + v[i]); cup.i++; if (last) { cup.won = !!G.won; cup.left = G.left ?? cup.left; cup.marks.push([cup.won ? 'Conquistado' : 'Resiste']); return cup.line = cup.won ? '¡El castillo ha caído!' : 'El castillo resiste… por hoy.'; }
+    const k = Math.min(cup.left - 2, a >= 80 ? 0 : a >= 60 ? 1 : a >= 35 ? 2 : 3); cup.left -= k; cup.marks.push([k ? `−${k}` : 'Nadie cae']); return cup.line = k ? k === 1 ? 'Uno se ha quedado en el barro. Dice que está calentito.' : `${k} se han quedado en el barro. ${['Han pedido toallas.', 'Dicen que es un balneario.', 'Mandan saludos.', 'Han fundado un club de cerditos.'][cup.i % 4]}` : '¡Nadie se ha manchado! Las lavadoras respiran.';
+  }
+  let army = null;
+  /** La tropa que queda, formada detrás de los personajes. */
+  function parade() { const g = new T.Group(); army = new Troop(g, cup.max, i => { const c = 7, r = i / c | 0; return [((i % c) - (c - 1) / 2) * .42 + (r % 2) * .2, 1.95, -1.2 - r * .5]; }, .95); army.at.forEach((p, i) => { p[1] = .02 + (i / 7 | 0) * .26; }); army.set(cup.left, -9); army.step(0); return g; }
   /** Reparte las monedas de una prueba y decide quién sigue. */
   function coins(G) {
     const got = cup.cast.map(() => '–'); cup.in.forEach((c, j) => { const v = Math.max(0, Math.min(100, Math.round((G.ps[j]?.score || 0) / 100))); got[c] = v; cup.pts[c] += v; cup.pot += v; }); cup.marks.push(got); cup.i++; let note = '';
@@ -65,11 +76,13 @@ export function club(x) {
   function table(box) { const n = cup.cast.length, o = [...cup.pts.keys()].sort((a, b) => val(b) - val(a)); box.replaceChildren(...o.map(i => { const l = el('li', {}, el('b', { className: 'pos', textContent: n > 1 ? rank(i) : '★' }), x.portrait(cup.cast[i]), el('b', { textContent: (cup.cast[i].name || `J${i + 1}`) + tag(i) }), el('strong', { className: cup.gran ? 'coin' : '', textContent: `${cup.pts[i]}` })); l.style.setProperty('--j', x.color(i)); return l; })); }
   const pic = c => IMG(c.mode ? c.id : 'baile');
   function cupUI() {
-    const n = cup.list.length, end = cup.i >= n, c = cup.list[cup.i], solo = cup.cast.length < 2; if (cup.gran) end ? x.seat(null) : x.seat(cup.in); if (cup.gran && !end && innerWidth > 760) x.stage.extra(bank = piggy()); $('cuT').textContent = end ? 'Podio' : `Prueba ${cup.i + 1} de ${n}`; $('cuNow').hidden = end; $('cuGo').textContent = end ? cup.gran ? 'Jugar otra vez' : 'Otro torneo' : '¡A jugar!'; $('cuOut').textContent = end ? 'Menú principal' : cup.gran ? 'Salir' : 'Salir del torneo'; $('cuPot').hidden = !cup.gran; $('cuPot').textContent = `Hucha: ${cup.pot} monedas`;
+    const n = cup.list.length, end = cup.i >= n, c = cup.list[cup.i], solo = cup.cast.length < 2; if (cup.gran) end ? x.seat(null) : x.seat(cup.in); if (cup.gran && !end && innerWidth > 760) x.stage.extra(bank = piggy()); $('cuT').textContent = end ? 'Podio' : `Prueba ${cup.i + 1} de ${n}`; $('cuNow').hidden = end; $('cuGo').textContent = end ? cup.gran ? 'Jugar otra vez' : 'Otro torneo' : '¡A jugar!'; $('cuOut').textContent = end ? 'Menú principal' : cup.gran ? 'Salir' : 'Salir del torneo'; $('cuPot').hidden = !cup.gran && !cup.castle; $('cuPot').className = cup.castle ? '' : 'coin'; $('cuPot').textContent = cup.castle ? `Tropa: ${cup.left} de ${cup.max}. ${cup.line}` : `Hucha: ${cup.pot} monedas`; if (cup.castle) { $('cuT').textContent = end ? cup.won ? '¡Conquistado!' : 'Fin del asalto' : cup.i === n - 1 ? 'El asalto final' : $('cuT').textContent; $('cuGo').textContent = end ? 'Jugar otra vez' : '¡A jugar!'; $('cuOut').textContent = end ? 'Menú principal' : 'Salir'; if (!end && innerWidth > 760) x.stage.extra(bank = parade()); }
     if (!end) { $('cuImg').src = pic(c); $('cuName').textContent = c.name; $('cuHow').textContent = c.how || GAMES.find(g => g.id === c.mode)?.how || 'Copia los pasos de tu personaje.'; }
     $('cuList').replaceChildren(...cup.list.map((q, i) => el('li', { className: i < cup.i ? 'ok' : i === cup.i ? 'now' : '' }, el('b', { textContent: q.name }), el('span', { textContent: cup.marks[i] ? cup.marks[i].join(' · ') : '' })))); $('cuRank').hidden = !cup.i; table($('cuRank'));
     $('cuEnd').hidden = !end; if (!end) return; let msg, prizes = [];
-    if (cup.gran) {
+    if (cup.castle) {
+      const r = ls.get('castillo', {}), k = cup.max, old = +r[k] || 0; if (cup.won && cup.left > old) ls.set('castillo', { ...r, [k]: cup.left }); msg = cup.won ? '¡Habéis conquistado El Gran Castillo!'.replace(solo ? 'Habéis' : '~', 'Has') : 'El castillo ha resistido. ¡A por la revancha!'; $('cuEnd').textContent = `${msg} ${cup.won ? `Llegan ${cup.left} de ${cup.max} compañeros.` : ''} ${cup.won && cup.left > old && old ? '¡Nuevo récord!' : ''}`.trim(); prizes = earn('castillo', cup.won ? cup.left > cup.max * .7 ? 5 : 4 : 2);
+    } else if (cup.gran) {
       const max = cup.list.length * 100, r = ls.get('gran', {}), k = `${cup.list.length}${cup.hard ? 'x' : ''}`, best = Math.max(...cup.pts), old = +r[k] || 0; if (best > old) ls.set('gran', { ...r, [k]: best }); const w = [...cup.pts.keys()].filter(i => val(i) === top()).map(i => cup.cast[i].name || `J${i + 1}`);
       msg = solo ? cup.dead ? `Has llegado hasta «${cup.dead}».` : '¡Has superado La Gran Prueba!' : w.length > 1 ? `¡Empate entre ${w.slice(0, -1).join(', ')} y ${w.at(-1)}!` : `¡${w[0]} gana La Gran Prueba!`; $('cuEnd').textContent = `${msg} ${solo ? `${cup.pts[0]} monedas de ${max}.` : `La hucha tiene ${cup.pot} monedas.`} ${best > old && old ? '¡Nuevo récord!' : ''}`.trim(); prizes = earn('gran', cup.dead ? 1 : Math.max(1, Math.min(5, Math.round(best / max * 6))));
     } else if (solo) { const avg = cup.pts[0] / n, m = avg >= 70 ? 3 : avg >= 50 ? 2 : avg >= 30 ? 1 : 0, r = ls.get('cups', {}), old = +r[n] || 0; if (cup.pts[0] > old) ls.set('cups', { ...r, [n]: cup.pts[0] }); msg = ['¡Torneo completado!', '¡Medalla de bronce!', '¡Medalla de plata!', '¡Medalla de oro!'][m]; prizes = earn('torneo', Math.min(5, m + (m ? 2 : 1))); $('cuEnd').textContent = `${msg} ${cup.pts[0]} puntos de ${n * 100}. ${cup.pts[0] > old && old ? '¡Nuevo récord!' : old ? `Tu récord: ${Math.max(old, cup.pts[0])}.` : ''}`; }
@@ -83,19 +96,19 @@ export function club(x) {
     x.stage.extra(g); blocks = g; const o = [...cup.pts.keys()].sort((a, b) => val(b) - val(a)); cup.spot = []; o.forEach((i, k) => { cup.spot[i] = [k, rank(i)]; }); x.stage.burst(140);
   }
   /** Mueve a los personajes en el podio; devuelve false si no toca. */
-  function tick(t) { if (!blocks || !cup?.spot) return false; cup.cast.forEach((_, i) => { const [k, r] = cup.spot[i], [X, h] = SPOT[k], q = Math.sin(t * 6 + k), p = (r === 1 ? WIN : CLAP)[q > 0 ? 1 : 0]; const s = (cup.soft ||= [])[i] ||= Float32Array.from(REST); for (let j = 0; j < s.length; j++) s[j] += (p[j] - s[j]) * .22; x.stage.stand(i, s, X, h + (r === 1 ? Math.max(0, q) * .1 : 0), 0, false); }); return true; }
-  $('cuGo').onclick = () => { if (cup.i >= cup.list.length) { const id = cup.gran ? 'gran' : 'torneo'; leave(); x.go(id); } else { unbank(); x.play(cup.list[cup.i]); } }; $('cuOut').onclick = () => x.show('home');
-  const unbank = () => { if (bank) { x.stage.extra(null); bank = null; } };
+  function tick(t) { army?.step(t); if (!blocks || !cup?.spot) return false; cup.cast.forEach((_, i) => { const [k, r] = cup.spot[i], [X, h] = SPOT[k], q = Math.sin(t * 6 + k), p = (r === 1 ? WIN : CLAP)[q > 0 ? 1 : 0]; const s = (cup.soft ||= [])[i] ||= Float32Array.from(REST); for (let j = 0; j < s.length; j++) s[j] += (p[j] - s[j]) * .22; x.stage.stand(i, s, X, h + (r === 1 ? Math.max(0, q) * .1 : 0), 0, false); }); return true; }
+  $('cuGo').onclick = () => { if (cup.i >= cup.list.length) { const id = cup.gran ? 'gran' : cup.castle ? 'castillo' : 'torneo'; leave(); x.go(id); } else { unbank(); x.play(cup.list[cup.i]); } }; $('cuOut').onclick = () => x.show('home');
+  const unbank = () => { if (bank) { x.stage.extra(null); bank = army = null; } };
   function leave() { unbank(); x.seat(null); if (blocks) { x.stage.extra(null); blocks = null; } cup = null; $('eNext').hidden = true; for (const b of ['eAgain', 'eHome', 'eMore', 'eHand']) $(b).hidden = false; }
 
   /** Se llama al terminar cualquier partida. Devuelve lo que hay que añadir a la pantalla final. */
   function after(G, { s, name }) {
     const w = G.c || G.what, id = w.id; log(G, id, w.name || name); const d = markDay(id), out = { note: d?.text || '', prizes: d?.prizes || [] }; $('eCup').hidden = !cup; if (!cup) return out;
-    if (cup.gran) { const note = coins(G); $('eCupT').textContent = `${note} Hucha: ${cup.pot} monedas`.trim(); if (note) say(note); } else {
+    if (cup.castle) { const note = mudded(G); $('eCupT').textContent = `${note} Tropa: ${cup.left} de ${cup.max}.`; say(note); } else if (cup.gran) { const note = coins(G); $('eCupT').textContent = `${note} Hucha: ${cup.pot} monedas`.trim(); if (note) say(note); } else {
     const n = cup.cast.length; let pts; if (n < 2) pts = [Math.min(100, Math.round(s / 100))]; else { const v = G.ps.slice(0, n).map(p => Math.round(p.score)); pts = v.map(q => PTS[v.filter(o => o > q).length]); }
     cup.pts = cup.pts.map((q, i) => q + (pts[i] || 0)); cup.marks.push(pts); cup.i++; $('eCupT').textContent = `Clasificación del torneo tras ${cup.i} de ${cup.list.length} pruebas`; } table($('eCup').lastChild);
     $('eNext').hidden = false; $('eNext').textContent = cup.i < cup.list.length ? `Siguiente: ${cup.list[cup.i].name}` : 'Ver el podio'; for (const b of ['eAgain', 'eHome', 'eMore']) $(b).hidden = true; return out;
   }
   
-  return { what, gran, start, startGran, after, tick, dailyUI, profileUI, leave, today, daily, resume: () => { x.show('cup'); cupUI(); }, get cup() { return cup; } };
+  return { what, gran, castle, start, startGran, startCastle, army: () => cup?.castle ? { n: cup.left, max: cup.max } : null, after, tick, dailyUI, profileUI, leave, today, daily, resume: () => { x.show('cup'); cupUI(); }, get cup() { return cup; } };
 }

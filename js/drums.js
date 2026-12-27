@@ -4,8 +4,8 @@ import { lam } from './scenes.js';
 import { hot } from './gfx.js';
 import { venue, mat } from './venues.js';
 import { TRACKS, renderLoop, Player, audio, beep, sfx } from './music.js';
-import { YTPlayer, parseLink } from './youtube.js';
-import * as yts from './ytsearch.js';
+import { YTPlayer } from './youtube.js';
+import { songFinder, picked } from './finder.js';
 import { ls } from './store.js';
 import { Hands, spot, near } from './reflex.js';
 import { open, clamp, BALL, Cue, clap } from './arena.js';
@@ -43,17 +43,14 @@ export function beatNotes(b, lv, last, R = Math.random) {
 let noise; function hiss(f, v, d, type = 'highpass') { const c = audio(); if (!noise) { noise = c.createBuffer(1, c.sampleRate, c.sampleRate); const n = noise.getChannelData(0); for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1; } const s = c.createBufferSource(), q = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise; q.type = type; q.frequency.value = f; g.gain.setValueAtTime(v, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + d); s.connect(q); q.connect(g); g.connect(c.destination); s.start(0, Math.random() * .4, d); }
 const SOUND = [() => { hiss(1700, .32, .16, 'bandpass'); beep(0, 190, .2, .09); }, () => { const c = audio(), o = c.createOscillator(), g = c.createGain(), t = c.currentTime; o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(70, t + .22); g.gain.setValueAtTime(.42, t); g.gain.exponentialRampToValueAtTime(.001, t + .28); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + .3); }, () => hiss(5200, .2, .7), () => { hiss(7600, .16, .42); beep(0, 2400, .03, .2); }];
 
-const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'), song = () => { const s = ls.get('drumSong', null); return /^[\w-]{11}$/.test(s?.id || '') ? s : null; };
+const song = () => picked('drumSong');
 export function drumMode(x) {
   const { el } = x, WIN = { facil: .32, normal: .25, dificil: .165 }, SECS = 72, YSECS = 95, yt = () => x.option(what) === 'yt';
   const what = { id: 'bateria', mode: 'bateria', name: 'Batería', cat: 'reflejos', opt: { key: 'ritmo', title: 'Música', items: [...Object.entries(TRACKS).map(([k, t]) => [k, t.name]), ['yt', 'YouTube']] },
     get audio() { const s = song(); return yt() && s ? { kind: 'yt', id: s.id, from: s.from || 0 } : undefined; }, blocked: () => yt() && !song() ? 'Busca una canción y elige un vídeo, o pega un enlace.' : '', extra: finder };
   /** Buscador que sale debajo de las opciones al elegir YouTube. */
   function finder() {
-    const box = el('div', { className: 'drf', hidden: !yt() }), input = el('input', { type: 'search', id: 'drLink', autocomplete: 'off', enterKeyHint: 'search', placeholder: 'Canción o artista, o pega un enlace' }), go = el('button', { type: 'button', className: 'btn small', textContent: 'Buscar' }), msg = el('p', { className: 'note' }), list = el('div', { className: 'vids' }), now = el('div', { className: 'row' }), lab = el('label', { textContent: 'Busca una canción en YouTube' }); lab.htmlFor = 'drLink'; msg.setAttribute('role', 'status');
-    const cur = () => { const s = song(); now.replaceChildren(); if (!s) return; now.append(el('b', { textContent: `Elegida: ${s.title}${s.from ? `, desde ${mmss(s.from)}` : ''}` })); if (ls.get('pulse', {})[s.id]) { const b = el('button', { type: 'button', className: 'btn small ghost', textContent: 'Volver a marcar el ritmo' }); b.onclick = () => { const p = ls.get('pulse', {}); delete p[s.id]; ls.set('pulse', p); cur(); msg.textContent = 'Lo marcarás al empezar.'; }; now.append(b); } }, set = s => { ls.set('drumSong', s); list.replaceChildren(); msg.textContent = ''; input.value = ''; cur(); };
-    async function find() { const q = input.value.trim(), v = parseLink(q); if (!q) { msg.textContent = 'Escribe qué canción buscas o pega un enlace.'; return; } if (v) return set({ ...v, title: 'tu enlace' }); if (!yts.hasKey()) { msg.textContent = 'Para buscar falta la clave de YouTube, en Ajustes. También puedes pegar un enlace.'; return; } msg.textContent = 'Buscando…'; try { const vs = await yts.search(q); msg.textContent = vs.length ? 'Elige un vídeo:' : 'No hay resultados. Prueba con otras palabras.'; list.replaceChildren(...vs.map(o => { const b = el('button', { type: 'button', className: 'vid' }, el('img', { src: o.img, alt: '', loading: 'lazy' }), el('span', { className: 'len', textContent: o.time, hidden: !o.time }), el('b', { textContent: o.title }), el('small', { textContent: o.by })); b.onclick = () => set({ id: o.id, from: 0, title: o.title.slice(0, 60) }); return b; })); } catch (e) { msg.textContent = e.message; } }
-    go.onclick = find; input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); find(); } }; cur(); box.append(lab, el('div', { className: 'find' }, input, go), msg, now, list, el('p', { className: 'note', textContent: 'Suena con el reproductor de YouTube, que se ve en pequeño. La primera vez marcarás el ritmo golpeando los tambores; después, el juego lo recuerda.' })); box.sync = () => { box.hidden = !yt(); }; return box;
+    return songFinder(x, { key: 'drumSong', on: yt, id: 'drLink', note: 'Suena con el reproductor de YouTube, que se ve en pequeño. La primera vez marcarás el ritmo golpeando los tambores; después, el juego lo recuerda.', more: (s, again) => { if (!ls.get('pulse', {})[s.id]) return null; const b = el('button', { type: 'button', className: 'btn small ghost', textContent: 'Volver a marcar el ritmo' }); b.onclick = () => { const p = ls.get('pulse', {}); delete p[s.id]; ls.set('pulse', p); again('Lo marcarás al empezar.'); }; return b; } });
   }
   async function start() {
     const au = what.audio, id = au ? null : TRACKS[x.option(what)] ? x.option(what) : 'disco', music = id && await renderLoop(id), n = x.players().length, L = n === 1 ? 3 : 2.4, X = lanes(n, L), END = au ? YSECS : SECS;

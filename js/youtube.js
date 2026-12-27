@@ -54,3 +54,13 @@ export class YTPlayer {
   resume() { if (this.phase !== 'count') yt.playVideo(); }
   stop() { if (this.dead) return; this.dead = true; onState = onErr = () => {}; try { yt.pauseVideo(); } catch { /* aún sin cargar */ } showBox(false); }
 }
+
+/** Vídeo que el juego para y sigue cuando quiere. playing: suena de verdad (ya sin anuncio ni carga). */
+export class YTMusic {
+  constructor(a) { this.from = a.from || 0; this.id = a.id; this.pos = this.from; showBox(true); onErr = e => { this.error = e; }; onState = s => { this.state = s; if (s === 0) { this.pos = this.from; if (this.want) this.play(); } }; }
+  play() { this.want = true; this.mark = this.pos; this.state = -1; this.born = performance.now(); if (yt.getVideoData?.().video_id === this.id && this.used) { yt.seekTo(this.pos, true); yt.playVideo(); } else { this.used = true; yt.loadVideoById(this.id, this.pos); } }
+  get playing() { return this.want && this.state === 1 && (yt.getCurrentTime?.() || 0) > this.mark + .05; }
+  get stuck() { return this.want && !this.playing && performance.now() - this.born > 5000; }
+  pause() { if (!this.want) return; if (this.playing) this.pos = yt.getCurrentTime(); this.want = false; yt.pauseVideo(); }
+  stop() { if (this.dead) return; this.dead = true; this.want = false; onState = onErr = () => {}; try { yt.pauseVideo(); } catch { /* aún sin cargar */ } showBox(false); }
+}

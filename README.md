@@ -38,6 +38,7 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 | `js/adventure.js` | Aventura: persecución por cuatro mundos |
 | `js/glide.js` | Esquí, surf y Vuela |
 | `js/reflex.js`, `js/drums.js` | Corta la fruta, Simón dice y Batería |
+| `js/finder.js` | Buscador de canciones de YouTube para Batería y Estatuas |
 | `js/boss.js` | Jefe final, en equipo |
 | `js/swat.js` | Ninjas, Topos y Limpiacristales |
 | `js/crew.js` | Rápidos y Tapa las fugas, en equipo |

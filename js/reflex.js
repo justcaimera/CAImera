@@ -14,7 +14,7 @@ export class Hands {
   constructor() { this.L = {}; this.R = {}; }
   see(f, t, d) {
     const o = solve(f.p, d); this.sh = o.chest[1] - o.low; this.arm = d.upArm + d.foreArm + d.hand;
-    for (const s of 'LR') { const h = o['ha' + s], a = this[s], q = { t, x: h[0], y: h[1] - o.low, rx: (h[0] - o['sh' + s][0]) / this.arm, ry: (h[1] - o['sh' + s][1]) / this.arm }; a.was = a.ok && t - a.now.t < .3 && t > a.now.t ? a.now : null; a.now = q; a.ok = f.v[J['wr' + s]] > .35; a.v = a.was ? Math.hypot(q.x - a.was.x, q.y - a.was.y) / (t - a.was.t) : 0; }
+    for (const s of 'LR') { const h = o['ha' + s], a = this[s], q = { t, x: h[0], y: h[1] - o.low, rx: (h[0] - o['sh' + s][0]) / this.arm, ry: (h[1] - o['sh' + s][1]) / this.arm }; if (f.v[J['wr' + s]] <= .35) { a.ok = !!a.now && t - a.now.t < .22; a.was = null; a.v = 0; continue; } a.was = a.now && t - a.now.t < .3 && t > a.now.t ? a.now : null; a.now = q; a.ok = true; a.v = a.was ? Math.hypot(q.x - a.was.x, q.y - a.was.y) / (t - a.was.t) : 0; }
     return this;
   }
 }

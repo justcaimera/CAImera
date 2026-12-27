@@ -12,7 +12,7 @@ export class Limbs {
   constructor() { this.pts = { L: {}, R: {}, fL: {}, fR: {}, H: {} }; }
   see(f, t, d) {
     const o = solve(f.p, d), P = { L: [o.haL, J.wrL], R: [o.haR, J.wrR], fL: [o.toL, J.anL], fR: [o.toR, J.anR], H: [o.head, J.nose] }; this.arm = d.upArm + d.foreArm + d.hand; this.k = this.arm / .56; this.t = t;
-    for (const k in P) { const [h, j] = P[k], a = this.pts[k], q = { t, x: h[0], y: h[1] - o.low }; a.was = a.ok && t - a.now.t < .3 && t > a.now.t ? a.now : null; a.now = q; a.ok = f.v[j] > .35; a.v = a.was ? Math.hypot(q.x - a.was.x, q.y - a.was.y) / (t - a.was.t) : 0; }
+    for (const k in P) { const [h, j] = P[k], a = this.pts[k], q = { t, x: h[0], y: h[1] - o.low }; if (f.v[j] <= .35) { a.ok = !!a.now && t - a.now.t < .22; a.was = null; a.v = 0; continue; } a.was = a.now && t - a.now.t < .3 && t > a.now.t ? a.now : null; a.now = q; a.ok = true; a.v = a.was ? Math.hypot(q.x - a.was.x, q.y - a.was.y) / (t - a.was.t) : 0; }
     return this;
   }
   /** ¿Alguna de esas partes del cuerpo pasa a menos de r del punto (respecto al jugador), con esa velocidad mínima? */
@@ -104,7 +104,7 @@ function tower(n, L) {
   return { g, put, metal, fog: ['#dff0ff', 36, 90], sun: ['#fff0d2', 3, [-4, 6, 6]], amb: ['#ffffff', '#b8cfe8', GFX.real ? 2.4 : 1.8], look: { fogC: '#ffffff', fogK: [.001, .3, 14], sunAt: [-13, 18, -40], shafts: 0, exposure: .9 } };
 }
 export function wipeMode(x) {
-  const what = { id: 'cristales', mode: 'cristales', name: 'Limpiacristales', cat: 'reflejos' }, BR = { facil: .3, normal: .25, dificil: .2 }, GOAL = { facil: 10, normal: 11, dificil: 11 };
+  const what = { id: 'cristales', mode: 'cristales', name: 'Limpiacristales', cat: 'reflejos' }, BR = { facil: .34, normal: .28, dificil: .21 }, GOAL = { facil: 10, normal: 11, dificil: 11 };
   async function start() {
     const music = await renderLoop('cristales'), n = x.players().length, L = n === 1 ? 2.6 : 2.05, X = lanes(n, L), w = tower(n, L), order = DIRT.map((_, i) => i).sort(() => Math.random() - .5); let over = 0;
     const A = open(x, what, start, { world: w, view: { pos: by(n, [[0, 1.45, 4], [0, 1.6, 5], [0, 1.8, 6.5], [0, 2, 8.2]]), look: [0, 1.2, -2] }, music, name: 'Limpiacristales: un minuto', wait: 'Frota el cristal con las dos manos hasta dejarlo limpio', hold: 1.2, tick, person: (p, f, t) => rub(p, p.b.see(f, t, p.av.d), t) }), { ps, say, card, G } = A; G.info = () => ({});

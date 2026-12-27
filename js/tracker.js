@@ -3,6 +3,8 @@ import { peopleFrom } from './body.js';
 const base = new URL('../vendor/mediapipe/', import.meta.url).href;
 let lm, loading, last = 0;
 
+/** En móviles y en modo ligero basta el modelo pequeño: pesa casi la mitad y va más rápido. */
+let small = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600; export const setSmall = on => { if (on) small = true; };
 async function fetchModel(url, onP, TOTAL = 9398198) {
   const r = await fetch(url); if (!r.ok) throw new Error('No se pudo descargar el detector (' + r.status + ')');
   const rd = r.body.getReader(), parts = []; let n = 0;
@@ -27,7 +29,7 @@ export const ready = () => !!(lm || wk && up), threaded = () => !!wk;
 let up = false;
 export function loadModel(onP) {
   return loading ||= (async () => {
-    const model = await fetchModel(base + 'pose_landmarker_full.task', onP), q = new URLSearchParams(location.search), cpu = q.has('cpu');
+    const model = await fetchModel(base + (small ? 'pose_landmarker_lite.task' : 'pose_landmarker_full.task'), onP, small ? 5777746 : 9398198), q = new URLSearchParams(location.search), cpu = q.has('cpu');
     try { if (q.has('hilo0')) throw new Error('desactivado'); await inWorker(model, cpu); } catch (e) { console.info('Detector en el hilo principal:', e.message); await inPage(model, cpu); } up = true;
   })().catch(e => { loading = null; throw e; });
 }

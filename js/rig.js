@@ -3,6 +3,7 @@
 import * as T from '../vendor/three.module.js';
 import { fx } from './gfx.js';
 import { Pendulum } from './sway.js';
+import { dye } from './outfit.js';
 
 const P = (name, kind, kid = false) => ({ name, kind, kid });
 export const PEOPLE = { laura: P('Laura', 'Adulta'), pablo: P('Pablo', 'Adulto'), emma: P('Emma', 'Niña', true), samu: P('Samu', 'Niño', true), mei: P('Mei', 'Adulta'), dani: P('Dani', 'Adulto'), clara: P('Clara', 'Adulta'), ivan: P('Iván', 'Adulto'), nico: P('Nico', 'Niño', true), ana: P('Ana', 'Adulta'), ramon: P('Ramón', 'Adulto') };
@@ -19,7 +20,7 @@ export function loadPerson(id) {
     h.groups.forEach(([s, k], i) => g.addGroup(s, k, i)); g.boundingSphere = new T.Sphere(new T.Vector3(0, 1, 0), 3);
     const mats = await Promise.all(h.groups.map(async ([, , k]) => {
       if (k === 'opacity') { const map = await tex('opacity.webp', true); return () => fx(new T.MeshStandardMaterial({ map, alphaTest: .42, alphaToCoverage: true, side: T.DoubleSide, roughness: .5 }), { rim: .15 }); }
-      const [map, normalMap] = await Promise.all([tex(k + '.webp', true), tex(k + '_n.webp')]); return fx(new T.MeshStandardMaterial({ map, normalMap, normalScale: new T.Vector2(.9, .9), roughness: k === 'head' ? .56 : .8 }), k === 'head' ? { skin: .8, rim: .16 } : { rim: .2 });
+      const [map, normalMap] = await Promise.all([tex(k + '.webp', true), tex(k + '_n.webp')]); const make = map => fx(new T.MeshStandardMaterial({ map, normalMap, normalScale: new T.Vector2(.9, .9), roughness: k === 'head' ? .56 : .8 }), k === 'head' ? { skin: .8, rim: .16 } : { rim: .2 }), m = make(map); if (k === 'body') m.userData.dress = (a, b) => { const t = map.clone(); t.source = new T.Source(dye(id, map.image, a, b)); t.needsUpdate = true; const o = make(t); o.userData.mine = t; return o; }; return m;
     }));
     const pos = h.pos.map(p => new T.Vector3(...p)), ix = Object.fromEntries(h.names.map((k, i) => [k, i])); return { id, g, mats, pos, ix, names: h.names, parent: h.parent };
   })().catch(e => { cache.delete(id); throw e; }));
@@ -39,10 +40,11 @@ function hinge(q, h0, axis, want, sin, max) {
 const q1ax = new T.Vector3();
 
 export class Rig {
-  constructor(data) {
+  /** wear: { a, b } colores de la ropa de arriba y de abajo; sin ellos, la original. */
+  constructor(data, wear = null) {
     this.data = data; const { pos, ix, names } = data, p = k => pos[ix[k]]; this.root = new T.Group();
     this.bones = pos.map((v, i) => { const b = new T.Bone(); b.position.copy(v); b.name = names[i]; this.root.add(b); return b; });
-    this.own = data.mats.map(m => typeof m === 'function' ? this.hair(m(), pos[ix.Head]) : m); this.mesh = new T.SkinnedMesh(data.g, this.own); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.root.add(this.mesh); this.root.updateMatrixWorld(true); this.mesh.bind(new T.Skeleton(this.bones), new T.Matrix4());
+    this.own = data.mats.map(m => typeof m === 'function' ? this.hair(m(), pos[ix.Head]) : wear && (wear.a || wear.b) && m.userData.dress ? m.userData.dress(wear.a, wear.b) : m); this.mesh = new T.SkinnedMesh(data.g, this.own); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.root.add(this.mesh); this.root.updateMatrixWorld(true); this.mesh.bind(new T.Skeleton(this.bones), new T.Matrix4());
     // el esqueleto se recorre de padres a hijos; el muslo cuelga de la pelvis y la clavícula, del pecho
     const par = data.parent.slice(); for (const s of 'LR') { par[ix[s + '_Thigh']] = ix.Pelvis; par[ix[s + '_Clavicle']] = ix.Spine2; } par[ix.Spine] = ix.Pelvis; const done = new Set([ix.Pelvis]), order = [];
     for (let n = 0; n < 90 && order.length < pos.length; n++) names.forEach((_, i) => { if (i !== ix.Pelvis && !done.has(i) && done.has(par[i])) { done.add(i); order.push([i, par[i]]); } }); names.forEach((_, i) => { if (!done.has(i)) order.push([i, ix.Pelvis]); }); this.order = order;
@@ -53,7 +55,7 @@ export class Rig {
     this.dims = { torso: p('L_UpperArm').y - p('Pelvis').y, shoulder: Math.abs(p('L_UpperArm').x), hip: Math.abs(p('L_Thigh').x), upArm: L('L_UpperArm', 'L_Forearm'), foreArm: L('L_Forearm', 'L_Hand'), hand: L('L_Hand', 'L_Finger2'), thigh: L('L_Thigh', 'L_Calf'), shin: L('L_Calf', 'L_Foot'), foot: .13, ankle: p('L_Foot').y, neck: p('Head').y - p('L_UpperArm').y, head: .09 };
     this.Q = pos.map(() => new T.Quaternion()); this.W = pos.map(v => v.clone()); this.sole = [['L_Foot', p('L_Foot').y], ['R_Foot', p('R_Foot').y], ['L_Toe0', p('L_Toe0').y], ['R_Toe0', p('R_Toe0').y]].map(([k, y]) => [ix[k], y]);
   }
-  dispose() { this.root.removeFromParent(); this.mesh.skeleton.dispose(); this.own.forEach((m, i) => { if (m !== this.data.mats[i]) m.dispose(); }); }
+  dispose() { this.root.removeFromParent(); this.mesh.skeleton.dispose(); this.own.forEach((m, i) => { if (m !== this.data.mats[i]) { m.userData.mine?.dispose(); m.dispose(); } }); }
   /** El pelo que cae por debajo de la cara se mueve con inercia. */
   hair(m, head) {
     const u = this.wave = { value: new T.Vector3() }, was = m.onBeforeCompile, key = m.customProgramCacheKey(), y = head.y.toFixed(4); this.pend = new Pendulum({ len: .2, max: .75, k: 130, c: 9 }); m.customProgramCacheKey = () => key + 'pelo' + y;

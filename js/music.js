@@ -18,7 +18,7 @@ export const TRACKS = {
   latino: { name: 'Latino', bpm: 104, root: 57, prog: [0, 5, -2, 0] },
   funk: { name: 'Funk', bpm: 112, root: 52, prog: [0, 0, 5, 3] },
   rock: { name: 'Rock', bpm: 136, root: 52, prog: [0, 3, 5, 0] },
-  raga: { name: 'India', bpm: 100 }, swing: { name: 'Charlestón', bpm: 124 }, twist: { name: 'Años 60', bpm: 126 },
+  raga: { name: 'India', bpm: 100 }, swing: { name: 'Charlestón', bpm: 124 }, twist: { name: 'Años 60', bpm: 126 }, festival: { name: 'Festival', bpm: 112 }, estepa: { name: 'Estepa', bpm: 132 },
 };
 const hz = m => 440 * 2 ** ((m - 69) / 12), cache = {};
 
@@ -59,6 +59,8 @@ const B = (bpm, root, prog, kick, snare, hat, bass, chord, lead, mel, o = {}) =>
 export const TUNES = {
   raga: B(100, 57, [0, 0, 1, 0], 'x..x..x.x..x..x.', '..x..x....x..x.x', 'x.xxx.xxx.xxx.xx', 'x.......x.......', 'x...............', 'pluck', '0.1.2.4.5.4.2.1.0.1.2.1.0.......', { swing: 0 }),
   swing: B(124, 60, [0, -3, 5, 7], 'x.......x.......', S2, 'x...x.x.x...x.x.', 'x...x...x...x...', '....x..x....x..x', 'organ', '4.4.5.4.2.4.7...5.5.4.2.1.2.4...', { swing: .3 }),
+  festival: B(112, 60, [0, 5, 7, 0], 'x...x...x...x...', '....x.......x..x', 'x.x.x.x.x.x.x.x.', 'x..x..x.x..x..x.', '..x...x...x...x.', 'pluck', '4.5.4.2.0...2.4.5...4.2.0.2.4...', { swing: 0 }),
+  estepa: B(132, 57, [0, 0, 7, 0], 'x...x...x...x...', '..x...x...x...x.', H8, 'x...x...x...x...', '..x...x...x...x.', 'pluck', '4.4.5.4.2.0.2...4.4.5.7.4...2.0.', { swing: 0 }),
   twist: B(126, 57, [0, 5, 0, 7], 'x...x...x...x...', S2, H8, 'x.x.x.x.x.x.x.x.', '..x...x...x...x.', 'square', '0.2.4.5.6.5.4.2.0.2.4.5.4.2.0...'),
   tenis: B(122, 60, [0, 5, -3, 7], F4, S2, H8, 'x..x..x...x.x...', '....x.....x.....', 'marimba', '4.2.4.5...4.2...1.2.4...2.1.0...'),
   boxeo: B(142, 52, [0, 0, 3, -2], 'x..x..x.x..x..x.', S2, 'x.x.x.x.x.x.x.x.', 'x.xxx.xxx.xxx.x.', 'x.......x.......', 'saw', '0...3.0...4.3...0...3.0.5.4.3...', { minor: 1 }),

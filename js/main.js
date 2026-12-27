@@ -1,6 +1,8 @@
 import { solve, legsVisible, armsVisible, assign, REST } from './body.js';
 import { Walk, magOf } from './walk.js';
-import { FPS, buildTake, sliceTake, poseAt, rootAt, findMoves, judge, rankOf, RANKS, LEVELS, comboOf, maxRaw, stepOf } from './choreo.js';
+import { gesture } from './refine.js';
+import { keep, replay } from './replay.js';
+import { FPS, detailAt, buildTake, sliceTake, poseAt, rootAt, findMoves, judge, rankOf, RANKS, LEVELS, comboOf, maxRaw, stepOf } from './choreo.js';
 import { builtins, realDances, poseList } from './dances.js';
 import { hand } from './hand.js';
 import * as cal from './calib.js';
@@ -60,7 +62,8 @@ const byId = id => chars.find(c => c.id === id) || chars[0];
 let players = (ls.get('players', null) || [chars[0].id]).slice(0, 4).map(id => byId(id).id), char = byId(players[0]);
 const boot = window.cover || { step() {}, done() {} }; boot.step(.72, 'Montando el escenario');
 let screen = '', live = [], liveAt = 0, onFrame = null, lagS = .08; // retraso de cámara y análisis, en segundos
-const dances = builtins(), demo = dances[0]; dances.splice(3, 0, ...await realDances());
+const dances = builtins(), demo = dances[0]; const reals = realDances(); dances.splice(3, 0, ...reals);
+const realsIn = () => Promise.all(reals.map(c => c.load().catch(() => null)));
 let levels = [0, 1, 2, 3].map(i => { const v = ls.get('levels', [])[i]; return LEVELS[v] ? v : 'auto'; }), rule = ls.get('rule', 'duelo'), playing = ''; const LVN = { auto: 'Automática', ...Object.fromEntries(Object.entries(LEVELS).map(([k, l]) => [k, l.name])) };
 const cfg = { lag: 0, lite: false, ...ls.get('cfg', {}) }, saveCfg = () => ls.set('cfg', cfg), lag = () => lagS + cfg.lag; voice.setVoice(cfg.voice !== false);
 cfg.gfx ||= cfg.lite ? 'lite' : 'auto'; stage.setQuality(cfg.gfx);
@@ -89,7 +92,7 @@ function show(n) {
   voice.hush(); const where = { prep: 'prep', probe: 'prep', rec: 'rec', game: 'game', calib: 'game' }[n] || (hand.on && 'menu'); pip.className = where || ''; pip.hidden = !where;
   if (n === 'prep' || n === 'probe') $(n === 'prep' ? 'slotPrep' : 'slotPr').append(pip); else if (pip.parentNode !== document.body) document.body.append(pip);
   if (['you', 'plan', 'how', 'home', 'dance', 'cat', 'retos', 'retoEd', 'about', 'char', 'end', 'bgs', 'who', 'prizes', 'cfg', 'cup'].includes(n)) { onFrame = null; if (!hand.on) { trk.stopCam(); live = []; } }
-  if (!['game', 'end'].includes(n)) stage.setCast(n === 'cup' ? players.map(byId) : [char]);
+  if (n !== 'replay' && rp) { rp.stop(); rp = null; rpP?.stop(); rpP = null; } if (!['game', 'end'].includes(n)) stage.party(n === 'replay'); if (!['game', 'end', 'replay'].includes(n)) stage.setCast(n === 'cup' ? players.map(byId) : [char]);
   music(); if (n === 'dance') { renderList(); tabs($('dTabs'), 'bailar'); } if (n === 'home') homeUI();
   if (n === 'home' || n === 'you' || n === 'plan' || n === 'cat' || n === 'retos' || n === 'about' || n === 'char' || n === 'dance' || n === 'setup' || n === 'cfg' || n === 'prizes') stage.theme('coral');
 }
@@ -136,7 +139,10 @@ function charForm() {
   name.oninput = () => setChar('name', name.value); out.push(el('label', {}, 'Nombre', name));
   const sl = el('div', { className: 'grid2' });
   for (const [k, t] of [['height', 'Altura'], ...(char.model ? [] : [['build', 'Complexión'], ['shoulders', 'Hombros'], ['hips', 'Caderas']])]) { const r = el('input', { type: 'range', min: 0, max: 1, step: .05, value: char[k], id: 'c-' + k }); r.oninput = () => setChar(k, +r.value); sl.append(el('label', {}, t, r)); }
-  if (char.model) { F.replaceChildren(...out, sl, el('p', { className: 'note', textContent: 'La cara, el pelo y la ropa de las personas realistas vienen con el modelo. Para cambiarlo todo, elige un personaje de Animación o Infantil.' + (GFX.real ? '' : ' Tienes puesto el modo ligero, que las dibuja como muñecos: puedes quitarlo en Ajustes.') })); charGallery(); return; }
+  if (char.model) {
+    const wear = (k, t) => { const b = el('div', { className: 'sw' }); swatches(b, [['', 'repeating-linear-gradient(45deg,#fff 0 7px,#c9b3ab 7px 14px)'], ...OPTIONS.cloth.map(c => [c, c])], char[k] || '', v => setChar(k, v), t); b.firstChild.setAttribute('aria-label', `${t}: original`); return el('fieldset', {}, el('legend', { textContent: t }), b); };
+    F.replaceChildren(...out, sl, wear('wearA', 'Color de la ropa de arriba'), wear('wearB', 'Color de la ropa de abajo'), el('p', { className: 'note', textContent: 'La cara y el pelo de las personas realistas vienen con el modelo; la primera muestra devuelve la ropa original. Para cambiarlo todo, elige un personaje de Animación o Infantil.' + (GFX.real ? '' : ' Tienes puesto el modo ligero, que las dibuja como muñecos: puedes quitarlo en Ajustes.') })); charGallery(); return;
+  }
   const colors = (k, t, list) => { const b = el('div', { className: 'sw' }); swatches(b, list.map(c => [c, c]), char[k], v => setChar(k, v), t); out.push(el('fieldset', {}, el('legend', { textContent: t }), b)); };
   const opts = (k, t, o) => { const b = el('div', { className: 'chips' }); chips(b, Object.entries(o).map(([v, n]) => [v, n, locked(k, v)]), char[k], v => setChar(k, v)); out.push(el('fieldset', {}, el('legend', { textContent: t }), b)); };
   const age = el('div', { className: 'chips' }); chips(age, [[true, char.style ? 'Niño o niña' : 'Infantil'], [false, 'Adulto']], !!char.kid, v => setChar('kid', v)); out.push(el('fieldset', {}, el('legend', { textContent: 'Edad' }), age));
@@ -158,7 +164,7 @@ async function purgeVideos() {
 }
 const purged = purgeVideos().catch(() => {});
 async function renderList() {
-  const my = ++listed; await purged; const own = await allChoreos(); if (my !== listed) return; choreos = [...own, ...dances];
+  const my = ++listed; await purged; const own = await allChoreos(); await Promise.race([realsIn(), new Promise(ok => setTimeout(ok, $('list').children.length ? 0 : 2500))]); if (my !== listed) return; choreos = [...own, ...dances.filter(c => c.P)]; if (reals.some(c => !c.P)) realsIn().then(L => { if (my === listed && screen === 'dance' && L.some(Boolean)) renderList(); });
   $('list').replaceChildren(...choreos.map(c => {
     const pic = drawPicto(c, c.moves.find(m => m.gold) || c.moves[0] || { t: 1 }, { size: 184, card: (THEMES[c.theme] || THEMES.coral)[0] }), voices = 1 + (c.parts?.length || 0);
     const go = el('button', { className: 'btn main', textContent: 'Jugar' }); go.onclick = () => openWho(c);
@@ -242,7 +248,7 @@ const waitText = p => p.waiting ? (p.stuck ? 'Si el vídeo no arranca, pulsa ▶
 const setup = { music: 'disco', secs: 30, yt: 0, file: null }, LONG = 900; // yt: 0 es el vídeo entero, hasta 15 minutos
 $('ytGo').onclick = () => { const shut = setup.music === 'yt' && !ytSel && !$('ytLink').value.trim(); setup.music = shut ? 'disco' : 'yt'; setupUI(); if (shut) return; if (!ytSel && matchMedia('(hover: hover)').matches) $('ytLink').focus(); };
 function setupUI() {
-  chips($('music'), [...Object.entries(TRACKS).map(([k, t]) => [k, t.name]), ['none', 'Sin música']], setup.music, v => { setup.music = v; note(); });
+  fineUI(); chips($('music'), [...Object.entries(TRACKS).map(([k, t]) => [k, t.name]), ['none', 'Sin música']], setup.music, v => { setup.music = v; note(); });
   note();
 }
 /** Con YouTube, el baile dura lo que el vídeo salvo que se elija menos. */
@@ -294,7 +300,7 @@ $('recGo').onclick = async () => {
 };
 function record({ aud, buffer, secs, start, fail, partner = null, min = 3, done = null }) {
   show('rec'); samples = []; recPlayer = play(aud, buffer, { start, lead: 4, ticks: true });
-  onFrame = fs => { const t = recPlayer.time() - lag(); if (t >= -.2 && t <= secs) samples.push({ t, f: fs[0] ? { ...fs[0], img: null } : null }); };
+  onFrame = fs => { const t = recPlayer.time() - lag(); if (t >= -.2 && t <= secs) samples.push({ t, f: fs[0] ? { ...fs[0], img: null } : null, d: cfg.fine ? gesture(trk.detail) : null }); };
   const end = () => { const d = aud.kind === 'yt' && recPlayer.time() > 0 ? recPlayer.duration - recPlayer.start : 0; return d > 0 ? Math.min(secs, d) : secs; }; // lo que queda de vídeo
   const stop = async () => { if (screen !== 'rec') return; const t = Math.min(end(), recPlayer.time()); recPlayer.stop(); onFrame = null; if (t < min) return fail(done ? 'El tramo no se ha grabado entero.' : 'La grabación debe durar al menos 3 segundos.'); beep(0, 1200); if (done) return done(samples, t); finishTake(samples, t, aud, buffer, partner); };
   $('recStop').onclick = stop; recTick = () => { const t = recPlayer.time(); if (recPlayer.error) { recPlayer.stop(); onFrame = null; return fail(recPlayer.error.message); } $('recWait').textContent = waitText(recPlayer); $('recLive').textContent = t < 0 ? 'Prepárate' : 'Grabando'; $('recTime').textContent = t < -4.2 ? '' : t < 0 ? String(Math.ceil(-t)) : aud.kind === 'yt' && end() < LONG ? `${mmss(t)} de ${mmss(end())}` : mmss(t); $('recFill').style.transform = `scaleX(${Math.max(0, Math.min(1, t / end()))})`; if (t >= end() || recPlayer.ended) stop(); };
@@ -319,7 +325,7 @@ $('vid').onchange = async () => {
   let buffer = null, aud = { kind: 'none' }; try { buffer = await decode(file); aud = { kind: 'blob', blob: toWav(buffer, 240) }; /* nunca el vídeo */ } catch { /* vídeo sin sonido */ }
   $('busyTitle').textContent = 'Aprendiendo los pasos del vídeo'; $('busyStop').hidden = false; const S = [], max = Math.min(240, v.duration);
   await v.play(); let halt = false; $('busyStop').onclick = () => { halt = true; };
-  await new Promise(ok => { let cost = 0; const go = async () => { const a = performance.now(), t = v.currentTime, f = await trk.analyze(v).catch(() => null); if (f) { S.push({ t, f: f[0] || null }); cost += (performance.now() - a - cost) * .2; v.playbackRate = Math.min(1, Math.max(.25, 45 / cost)); } // en equipos lentos, el vídeo va más despacio
+  await new Promise(ok => { let cost = 0; const go = async () => { const a = performance.now(), t = v.currentTime, f = await trk.analyze(v).catch(() => null); if (f) { if (cfg.fine && f[0]) trk.lookCloser(f[0], v); S.push({ t, f: f[0] ? { ...f[0], img: null } : null, d: cfg.fine ? gesture(trk.detail) : null }); cost += (performance.now() - a - cost) * .2; const rate = Math.min(1, Math.max(.2, 32 / cost)); if (Math.abs(rate / v.playbackRate - 1) > .15) v.playbackRate = rate; } // el vídeo va todo lo despacio que haga falta para mirar unas 30 imágenes de cada segundo
     $('busyBar').value = v.currentTime / max; if (v.ended || halt || v.currentTime >= max) ok(); else requestAnimationFrame(go); }; go(); });
   const d = Math.min(max, v.currentTime); v.pause(); $('busyStop').hidden = true; URL.revokeObjectURL(v.src); if (d < 3) return fail('El vídeo debe durar al menos 3 segundos.'); finishTake(S, d, aud, buffer);
 };
@@ -375,14 +381,14 @@ $('fxRec').onclick = async () => {
   record({ aud: take.aud, buffer: take.buffer, secs: b - from + .2, start: take.base + from, min: b - from - .3, fail: back, done: (S, d) => { const r = buildTake(S, d); if (!r) return back('No te he visto bien. Prueba otra vez con todo el cuerpo a la vista.'); setPart(take.k, r, a, b, from); if (!hand.on) trk.stopCam(); show('review'); fixed('Paso repetido.', m.t); } });
 };
 /** Abre un baile guardado para retocarlo. */
-async function editChoreo(c) { const { n, P, X, Y, G: g, legs } = c; take = { k: copyTake({ n, P, X, Y, legs, quality: 1, ...(g ? { G: g } : {}) }), moves: c.moves.map(m => ({ ...m })), aud: c.audio, buffer: await Promise.resolve(bufferFor(c)).catch(() => null), dur: c.duration, dens: 1, t0: 0, t1: c.duration, base: c.audioStart, theme: c.theme, edit: c }; unlock(); if (c.audio.kind === 'yt') await ytPrepare(c.audio.id).catch(() => {}); openReview(); }
+async function editChoreo(c) { const { n, P, X, Y, G: g, H: h, legs } = c; take = { k: copyTake({ n, P, X, Y, legs, quality: 1, ...(g ? { G: g } : {}), ...(h ? { H: h } : {}) }), moves: c.moves.map(m => ({ ...m })), aud: c.audio, buffer: await Promise.resolve(bufferFor(c)).catch(() => null), dur: c.duration, dens: 1, t0: 0, t1: c.duration, base: c.audioStart, theme: c.theme, edit: c }; unlock(); if (c.audio.kind === 'yt') await ytPrepare(c.audio.id).catch(() => {}); openReview(); }
 for (const i of ['t0', 't1']) { $(i).oninput = () => { take[i] = +$(i).value; if (take.t1 - take.t0 < 3) { if (i === 't0') take.t0 = Math.max(0, take.t1 - 3); else take.t1 = Math.min(take.dur, take.t0 + 3); if (take.t1 - take.t0 < 3) { take.t0 = Math.max(0, take.t1 - 3); } } $('o0').textContent = take.t0.toFixed(1) + ' s'; $('o1').textContent = take.t1.toFixed(1) + ' s'; }; $(i).onchange = () => { const a = take.t0, b = take.t1; take.t0 = take.at; take.t1 = take.to; keepMoves(); take.t0 = a; take.t1 = b; $('t0').value = a; $('t1').value = b; rvPick = null; remake(); }; }
 $('rvAdd').onclick = () => { const t = Math.min(draft.duration - .1, Math.max(.3, rv.time())); if (draft.moves.some(m => Math.abs(m.t - t) < .35)) { $('rvMsg').textContent = 'Ya hay un paso en ese momento.'; return; } draft.moves.push({ t, gold: false }); draft.moves.sort((a, b) => a.t - b.t); keepMoves(); movesUI(); };
 sure($('rvDrop'), () => { rv.stop(); take = draft = null; show('dance'); });
 $('rvSave').onclick = async () => {
   if (!draft.moves.length) { $('rvMsg').textContent = 'Añade al menos un paso antes de guardar.'; return; }
   const c = { ...draft, id: 'c' + Date.now(), created: Date.now(), name: $('rvName').value.trim() || 'Mi coreografía', best: 0 }; rv.stop();
-  if (take.partner) { const p = take.partner, { n, P, X, Y, G: g, legs, moves } = draft; p.parts = [...(p.parts || []), { n, P, X, Y, legs, moves, ...(g ? { G: g } : {}) }]; $('memo').hidden = await saveChoreo(p); take = draft = null; return show('dance'); }
+  if (take.partner) { const p = take.partner, { n, P, X, Y, G: g, H: h, legs, moves } = draft; p.parts = [...(p.parts || []), { n, P, X, Y, legs, moves, ...(g ? { G: g } : {}), ...(h ? { H: h } : {}) }]; $('memo').hidden = await saveChoreo(p); take = draft = null; return show('dance'); }
   if (take.edit) { const e = take.edit, a = take.t0, b = take.t1; Object.assign(c, { id: e.id, created: e.created, best: e.best }); if (e.parts?.length) c.parts = e.parts.map(p => ({ ...sliceTake(p, a, b), moves: p.moves.filter(m => m.t >= a && m.t < b).map(m => ({ ...m, t: m.t - a })) })); }
   $('memo').hidden = await saveChoreo(c); take = draft = null; show('dance');
 };
@@ -431,6 +437,7 @@ function openHow(c, go, back) { const S = how.stepsOf(c); let t0 = performance.n
 let demoTick = null; $('whoDemo').onclick = () => { const c = whoFor; openHow(c, null, () => openWho(c)); };
 async function startPlay(c, prac = null, shown = false) {
   unlock(); $('listMsg').textContent = ''; if (c.mode === 'torneo') return cl.start(); if (!prac && !shown && how.hasHow(c) && !how.seenHow(c)) return openHow(c, () => startPlay(c, null, true), () => cl.cup ? cl.resume() : openWho(c));
+  if (c.load && !c.P) { try { await c.load(); } catch { openWho(c, 'No se ha podido descargar este baile. Revisa la conexión y prueba otra vez.'); return; } }
   if (c.audio?.kind === 'yt' && !prac) { $('whoGo').disabled = $('eAgain').disabled = true; try { await ytPrepare(c.audio.id); } catch (e) { openWho(c); $('whoMsg').textContent = e.message; return; } finally { $('whoGo').disabled = $('eAgain').disabled = false; } }
   const wait = Promise.resolve(c.mode ? MODES[c.mode].warm() : bufferFor(c)).catch(() => null);
   if (!await prep(prac ? `Practicar «${c.name}»` : c.name, { to: 'play', id: c.id }, prac ? 1 : players.length)) return cl.cup ? cl.resume() : show(homeOf(c));
@@ -463,7 +470,7 @@ function begin(c, buffer, prac = null) {
   const duet = !!c.cross && cast.length === 2, tracks = all.slice(0, cast.length).map(q => { const k = c.cross && !duet ? { ...q, X: q.X0, G: q.G.map(() => 1), moves: q.moves.map(({ t, gold }) => ({ t, gold })) } : q, pics = []; return { k, i: 0, max: maxRaw(k.moves), ps: [], pic(i) { return pics[i] ||= drawPicto(k, k.moves[i], { size: 260 }); } }; });
   stage.theme(c.theme); newMatch(cast, { kind: 'dance', c, buffer, tracks, prac, sync: 0, tick: danceTick, again: () => begin(c, buffer, prac), player: prac ? { stop() {} } : play(c.audio, buffer, { start: c.audioStart, lead: 4, ticks: true }) });
   G.ps.forEach((p, i) => { p.tr = tracks[i % tracks.length]; p.tr.ps.push(p); p.col = PCOL[i]; });
-  if (duet) { stage.free = true; const at = c.moves.filter(m => m.cross).map(m => m.cross); G.swap = t => at.filter(x => t >= x).length % 2 === 1; G.touch = [0, c.moves.filter(m => m.touch).length]; }
+  stage.party(!prac); if (duet) { stage.free = true; const at = c.moves.filter(m => m.cross).map(m => m.cross); G.swap = t => at.filter(x => t >= x).length % 2 === 1; G.touch = [0, c.moves.filter(m => m.touch).length]; }
   delete $('game').dataset.sport; $('strip').dataset.rows = tracks.length; $('gName').textContent = prac ? `Práctica: ${c.name}` : cast.length === 1 && char.name ? `${char.name}, baila «${c.name}»` : c.name;
   if (tracks.length > 1 && innerWidth > 760) stage.frame(-.1, -.03, .7); // sitio para dos filas de pasos
   if (prac) pracInit(Array.isArray(prac) ? prac : null);
@@ -476,6 +483,7 @@ function score(p, tr, m, from) {
   const N = tr.k.moves.length; if (G.cam && !G.prac && (p.free || 0) < N * .2 && !p.hist.some(h => Math.abs(h.t - m.t) < .7)) { p.free = (p.free || 0) + 1; p.pts = 0; feed(p, el('span', { className: 'ok', textContent: 'No te veo' }), el('em', { textContent: 'Este paso no cuenta' })); return 0; } // si la cámara no ve al jugador, el paso no resta
   const j = judge(tr.k, m.t, from, p.hist, LEVELS[p.lv]), r = rankOf(j.s), gold = m.gold && r.pts >= .8; p.tally[r.key] = (p.tally[r.key] || 0) + 1; p.pts = r.pts;
   if (r.pts >= .55) p.combo++; else if (r.pts === 0) p.combo = 0; p.top = Math.max(p.top, p.combo); const x = comboOf(p.combo);
+  if (r.pts >= .55 && !G.prac) keep(G.clips ||= [], G.ps, G.ps.indexOf(p), m.t, j.s, r.name, gold); stage.show.hit(r.pts, gold);
   p.raw += r.pts * (m.gold ? 2 : 1) * x; if (!G.prac) setScore(p, p.raw / (tr.max * (1 - (p.free || 0) / N)) * 10000);
   if (r.pts < .55 && j.tip) { const q = p.tips[j.tip.group] ||= { n: 0, ...j.tip }; q.n++; (p.weak ||= []).push(tr.i - 1); }
   feed(p, el('span', { className: gold ? 'gold' : r.key, textContent: gold ? '¡DORADO!' : r.name }), j.tip && (r.pts < .8 || j.tip.group === 7) ? el('em', { textContent: j.tip.text }) : p.combo >= 4 ? el('em', { className: 'cb', textContent: `${p.combo} seguidos${G.prac ? '' : ` ×${String(x).replace('.', ',')}`}` }) : '');
@@ -557,7 +565,7 @@ function finish() {
 }
 /** Pantalla final, común a todos los juegos. */
 function results({ name, s, team, stars, best, tip = '', rows, prac = [], prizes = [], unit = v => v, title }) {
-  const { ps } = G, many = ps.length > 1, rank = [...ps].sort((a, b) => b.score - a.score), top = rank[0], n = starsOf(s); G.player.stop(); G.held = false; $('eNext').hidden = true; $('eAgain').classList.add('main'); const cupOn = !!cl.cup, W = G.c || G.what, plus = cl.after(G, { s, name }), pn = cupOn ? '' : plan.after(W.id), rv = rival && !team && W.id === rival.id ? s > rival.s ? `¡Reto superado! ${num(s)} frente a ${num(rival.s)}.` : `Te falta poco para superar el reto: ${num(s)} de ${num(rival.s)}.` : ''; prizes = [...prizes, ...plus.prizes]; best = [rv, pn, plus.note, best].filter(Boolean).join(' '); const slow = G.slow > 1 / 20 && !cfg.lite;
+  const { ps } = G, many = ps.length > 1, rank = [...ps].sort((a, b) => b.score - a.score), top = rank[0], n = starsOf(s); G.player.stop(); G.held = false; $('eNext').hidden = true; $('eAgain').classList.add('main'); const cupOn = !!cl.cup, W = G.c || G.what, plus = cl.after(G, { s, name }), pn = cupOn ? '' : plan.after(W.id), rv = rival && !team && W.id === rival.id ? s > rival.s ? `¡Reto superado! ${num(s)} frente a ${num(rival.s)}.` : `Te falta poco para superar el reto: ${num(s)} de ${num(rival.s)}.` : ''; stage.party(false); prizes = [...prizes, ...plus.prizes]; best = [rv, pn, plus.note, best].filter(Boolean).join(' '); const slow = G.slow > 1 / 20 && !cfg.lite;
   show('end'); const tie = many && Math.round(rank[1].score) === Math.round(top.score); stage.setCast(ps.map(p => p.ch)); party4 = ps.map((p, i) => ({ ch: p.ch, won: team || !many ? n > 1 : tie ? Math.round(p.score) === Math.round(top.score) : p === top, i })); if (many && innerWidth > 760) stage.frame(.24, .02, [1, 1, .72, .52][ps.length - 1]);
   const words = ['¡A por otra!', '¡Buen comienzo!', '¡Muy bien!', '¡Qué ritmo!', '¡Impresionante!', '¡Leyenda!'][n];
   const duo = pairsOn() && !team ? [0, 2].map(i => Math.round((ps[i].score + ps[i + 1].score) / 2)) : null, wt = duo && (duo[0] === duo[1] ? -1 : duo[0] > duo[1] ? 0 : 1); if (duo) { title = wt < 0 ? '¡Empate entre equipos!' : `¡Gana el ${TEAM[wt].toLowerCase()}!`; best = `${TEAM[0]} (${nameOf(ps[0])} y ${nameOf(ps[1])}): ${num(duo[0])}. ${TEAM[1]} (${nameOf(ps[2])} y ${nameOf(ps[3])}): ${num(duo[1])}. ${best}`; party4.forEach((q, i) => { q.won = wt < 0 || (i < 2 ? 0 : 1) === wt; }); }
@@ -574,7 +582,7 @@ let party4 = [], rival = null, last = null; const num = v => String(Math.round(v
 function tools({ name, s, team, rank, unit }) {
   const W = G.c || G.what, ps = G.ps, g = G, wall = performance.now(), v = trk.cam; $('eMsg').textContent = ''; const lines = ps.filter(p => p.auto).map(p => `${ps.length > 1 ? nameOf(p) + ': ' : ''}${LVN[p.lv]}`); $('eAuto').hidden = !lines.length; $('eAuto').textContent = lines.length ? `Dificultad automática. Has acabado en: ${lines.join(', ')}.`.replace(ps.length > 1 ? 'Has acabado en' : '~', 'Nivel al acabar') : ''; const lv = ps.filter((_, i) => G.hum.includes(i)).map(p => p.auto ? `automática (${LVN[p.lv].toLowerCase()})` : LVN[p.lv].toLowerCase()); ps.forEach(p => p.auto?.end(p.score));
   last = { text: g.rep.text({ name: W.demo || W.mode && W.mode !== 'reto' ? name : W.mode ? 'Reto con vídeo' : 'Baile propio', score: s, secs: g.active || 0, levels: lv, lum: g.w.lum, warn: g.w.count, now: wall, cam: v.videoWidth ? `${v.videoWidth}×${v.videoHeight}` : 'sin datos', lag: lag(), cal: cfg.cal, slow: g.slow, gfx: { auto: 'automáticos', alto: 'realistas', lite: 'ligeros' }[cfg.gfx] || 'automáticos' }), id: W.id, name: W.name, s, W, rank: rank.slice(0, 4).map(p => ({ ch: p.ch, name: nameOf(p), score: String(unit(Math.round(p.score), p)), place: rank.findIndex(q => Math.round(q.score) === Math.round(p.score)) + 1 })) };
-  $('eDare').hidden = team || s < 1 || !(W.demo || W.mode && W.mode !== 'reto');
+  $('eReplay').hidden = !(G.c && G.clips?.length); $('eDare').hidden = team || s < 1 || !(W.demo || W.mode && W.mode !== 'reto');
 }
 async function send(text, ok) { if (touch && navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(text); } catch { const a = el('textarea', { value: text }); document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); } $('eMsg').textContent = ok; }
 $('eRep').onclick = () => send(last.text, 'Informe copiado. Pégalo en un mensaje y añade qué has notado. No lleva imágenes ni nombres.');
@@ -620,10 +628,14 @@ function cfgUI() {
   $('cLag').textContent = cfg.cal ? `Retraso medido: ${Math.round((.08 + cfg.lag) * 1000)} ms.` : 'Todavía sin calibrar.'; $('cLagX').hidden = !cfg.cal;
 }
 /** Manos y cara: descarga los detectores al activarlo. */
-function fineUI(note = '') {
-  $('cFineT').textContent = note || (cfg.fine ? 'Activado. Mejor con un solo jugador, cerca de la cámara y con buena luz.' : 'Tu personaje abre y cierra las manos, sonríe y parpadea contigo. Solo con un jugador; gasta más y descarga unos 12 MB.');
-  chips($('cFine'), [[false, 'No'], [true, 'Sí']], !!cfg.fine, async v => { cfg.fine = v; saveCfg(); trk.setDetail(v); fineUI(v ? 'Descargando…' : ''); if (!v) return; try { await trk.loadDetail(p => { if (cfg.fine) $('cFineT').textContent = `Descargando… ${Math.round(p * 100)} %`; }); if (cfg.fine) fineUI(); } catch (e) { cfg.fine = false; saveCfg(); trk.setDetail(false); fineUI(/navegador/.test(e.message) ? e.message : 'No se ha podido descargar. Revisa la conexión y prueba otra vez.'); } });
+function fineUI(note = '') { for (const id of ['cFine', 'sFine']) fineBox(id, note); }
+function fineBox(id, note) {
+  $(id + 'T').textContent = note || (id === 'sFine' ? cfg.fine ? 'Activado. Acércate todo lo que puedas sin que se te corten los pies.' : 'El personaje repetirá también tus manos y tus gestos. Se guardan como números, nunca como imágenes. Descarga unos 12 MB.' : cfg.fine ? 'Activado. Mejor con un solo jugador, cerca de la cámara y con buena luz.' : 'Tu personaje abre y cierra las manos, sonríe y parpadea contigo. Solo con un jugador; gasta más y descarga unos 12 MB.');
+  chips($(id), [[false, 'No'], [true, 'Sí']], !!cfg.fine, async v => { cfg.fine = v; saveCfg(); trk.setDetail(v); fineUI(v ? 'Descargando…' : ''); if (!v) return; try { await trk.loadDetail(p => { if (cfg.fine) $(id + 'T').textContent = `Descargando… ${Math.round(p * 100)} %`; }); if (cfg.fine) fineUI(); } catch (e) { cfg.fine = false; saveCfg(); trk.setDetail(false); fineUI(/navegador/.test(e.message) ? e.message : 'No se ha podido descargar. Revisa la conexión y prueba otra vez.'); } });
 }
+trk.setSmall(cfg.lite);
+/** Con el menú ya abierto se va preparando el detector, para que la primera partida empiece antes. En móviles y con ahorro de datos se espera a que haga falta. */
+function warmUp() { const n = navigator.connection; if (matchMedia('(pointer: coarse)').matches || n?.saveData || /2g|3g/.test(n?.effectiveType || '') || new URLSearchParams(location.search).has('cpu')) return; setTimeout(() => trk.loadModel().catch(() => {}), 5000); }
 if (cfg.fine) { trk.setDetail(true); setTimeout(() => trk.loadDetail().catch(() => {}), 4000); }
 function offUI() { $('cOff').hidden = !inst.canOffline(); $('cInst').hidden = !inst.canInstall(); $('cOffT').textContent = ls.get('offline', false) ? 'Ya está descargado para jugar sin conexión.' : 'Descarga unos 27 MB para jugar sin conexión. Las canciones de YouTube seguirán necesitando internet.'; $('cDown').textContent = ls.get('offline', false) ? 'Descargar de nuevo' : 'Descargar'; $('cHow').hidden = inst.canInstall() || inst.installed(); }
 inst.watch(() => { if (screen === 'cfg') offUI(); }); $('cInst').onclick = () => inst.install();
@@ -658,6 +670,12 @@ function calib() {
   show('calib'); $('calBox').hidden = true; K = { player: new Player(null, { lead: 3, ticks: true }), S: [], n: 0, legs: 0, lum: [], beat: 0, next: 0 };
   onFrame = fs => { const f = fs[0], t = K.player.time(); if (t < 0) return; K.n++; if (!f) return; if (legsVisible(f)) K.legs++; K.S.push({ t: t - lagS, y: cal.height(f.p) }); };
 }
+let rp = null, rpP = null;
+/** Repetición de los mejores pasos del baile que acaba de terminar. */
+$('eReplay').onclick = () => {
+  const g = G, clips = g.clips, want = stage.want, back = () => { rp?.stop(); rp = null; rpP?.stop(); rpP = null; if (screen !== 'replay') return; show('end'); stage.setCast(g.ps.map(p => p.ch)); stage.want = want; stage.party(false); }; if (!clips?.length) return; unlock(); show('replay'); stage.setCast(g.ps.map(p => p.ch)); stage.party(true); $('rpNext').textContent = 'Siguiente';
+  rp = replay({ stage, clips, idle: REST, end: () => back(), sound: c => { rpP?.stop(); rpP = null; const at = c.t - 1.35; if (g.c.audio.kind !== 'yt' && g.buffer && at >= 0) rpP = new Player(g.buffer, { start: g.c.audioStart, at }); }, info: (c, i, n, shot) => { $('rpT').textContent = g.ps.length > 1 ? `${nameOf(g.ps[c.who])}: ${c.name}` : c.name; $('rpS').textContent = `Paso ${i + 1} de ${n}. ${shot}`; } }); $('rpNext').onclick = () => rp?.next(); $('rpBack').onclick = back;
+};
 const small = el('canvas', { width: 32, height: 18 }), smg = small.getContext('2d', { willReadFrequently: true });
 function calTick() {
   const t = K.player.time(); $('calMsg').textContent = t < 0 ? 'Sube y baja los brazos a la vez que tu personaje' : Math.floor(t / cal.BEAT) % 2 ? '¡Abajo!' : '¡Arriba!'; $('calNum').textContent = t < 0 ? Math.ceil(-t) : ''; $('calFill').style.transform = `scaleX(${Math.max(0, Math.min(1, t / cal.SECS))})`;
@@ -680,9 +698,9 @@ function loop(now) {
   requestAnimationFrame(loop); if (front?.isConnected && !front.classList.contains('out')) { prev = now; return; } // detrás de la portada no se dibuja nada
   const real = (now - prev) / 1000, dt = Math.min(.1, real); prev = now; idle += dt;
   const pm = screen === 'game' && !$('paused').hidden, menu = hand.on && (pm || !['game', 'rec', 'prep', 'busy', 'calib', 'probe'].includes(screen));
-  if (trk.camOn() && (onFrame || menu)) { const f = trk.detect(); if (f !== undefined) { if (cfg.fine && screen === 'game' || screen === 'probe') { if (f.length === 1) trk.lookCloser(f[0]); } lagS = .08 + trk.delay() / 1000; if (f.length || now - liveAt > 400) live = f; if (f.length) liveAt = now; if (menu) hand.see(f, trk.cam.videoWidth / trk.cam.videoHeight); else onFrame?.(f); } }
+  if (trk.camOn() && (onFrame || menu)) { const f = trk.detect(); if (f !== undefined) { if (cfg.fine && (screen === 'game' || screen === 'rec') || screen === 'probe') { if (f.length === 1) trk.lookCloser(f[0]); } lagS = .08 + trk.delay() / 1000; if (f.length || now - liveAt > 400) live = f; if (f.length) liveAt = now; if (menu) hand.see(f, trk.cam.videoWidth / trk.cam.videoHeight); else onFrame?.(f); } }
   if (screen === 'game' && G?.cam) watchCam(now, pm); const paused = pm || screen === 'game' && !!G?.held;
-  hand.step(dt, menu); if (!pip.hidden) drawPip(); stage.cast[0].life.live = cfg.fine && (screen === 'game' && G?.ps?.length === 1 || screen === 'probe') ? trk.detail : null;
+  hand.step(dt, menu); if (!pip.hidden) drawPip(); stage.cast[0].life.live = cfg.fine && (screen === 'game' && G?.ps?.length === 1 || screen === 'probe') ? trk.detail : null; for (let i = 1; i < 4; i++) stage.cast[i].life.live = null;
   const calm = MENU.includes(screen); if (calm && now - drawn < 30) return; const sdt = Math.min(.1, (now - drawn) / 1000); drawn = now; stage.rhythm(calm); // en los menús bastan 30 imágenes por segundo
   let c = demo, t = idle % demo.duration;
   if (screen === 'rec') recTick?.(); if (screen === 'retoEd') MODES.reto.tick();
@@ -691,10 +709,11 @@ function loop(now) {
   else if (screen === 'game' && G) {
     if (!paused) for (const p of G.ps) { p.walk.step(dt); if (p.last) { if (!p.view) p.view = Float32Array.from(p.last); else { const k = 1 - Math.exp(-dt / .045); for (let q = 0; q < p.view.length; q++) p.view[q] += (p.last[q] - p.view[q]) * k; } } } // el dibujo va más fluido que la cámara
     if (!paused && G.player.time() > 0) G.active = (G.active || 0) + dt; stage.step = paused ? 0 : dt; if (!paused) { if (real < .5) G.slow += (real - G.slow) * .02; G.tick(G.player.time(), dt); }
-    if (screen === 'game' && G.tracks) { t = G.player.time(); G.ps.forEach((p, i) => { const [x, y, g] = rootAt(p.tr.k, t); stage.poseOne(i, poseAt(p.tr.k, t), x, y, g); }); }
+    if (screen === 'game' && G.tracks) { t = G.player.time(); G.ps.forEach((p, i) => { const [x, y, g] = rootAt(p.tr.k, t); stage.cast[i].life.live ||= detailAt(p.tr.k, t); stage.poseOne(i, poseAt(p.tr.k, t), x, y, g); }); }
   } else if (screen === 'how' && demoTick) { const [p, x, y] = demoTick(now); stage.pose(p, x, y); }
+  else if (screen === 'replay' && rp) { stage.step = dt; rp.tick(dt); }
   else if (screen === 'end' && party4.length) { party4.forEach(q => { const [p, y] = cheer(q.ch, q.won, idle, q.i); stage.poseOne(q.i, p, 0, y); }); }
-  else if (screen === 'cup' && (stage.step = sdt, cl.tick(idle))) { /* podio */ } else { const [x, y, g] = rootAt(c, t); stage.pose(screen === 'char' || screen === 'prizes' ? REST : poseAt(c, t), screen === 'char' ? 0 : x, screen === 'char' ? 0 : y, screen === 'char' || screen === 'prizes' ? 1 : g); }
+  else if (screen === 'cup' && (stage.step = sdt, cl.tick(idle))) { /* podio */ } else { const [x, y, g] = rootAt(c, t); if (screen === 'review') stage.cast[0].life.live = detailAt(draft, t); stage.pose(screen === 'char' || screen === 'prizes' ? REST : poseAt(c, t), screen === 'char' ? 0 : x, screen === 'char' ? 0 : y, screen === 'char' || screen === 'prizes' ? 1 : g); }
   if (screen !== 'rec' && !(screen === 'game' && G?.flat)) { const own = screen === 'review' ? draft : screen === 'game' ? G?.c : null; stage.render(paused ? 0 : sdt, own && own.audio.kind !== 'yt' ? bass() : .5 + .5 * Math.cos(idle * 12.36)); }
 }
 // si la página se recargó al conceder la cámara, se vuelve donde estaba
@@ -704,6 +723,6 @@ if (back && Date.now() - back.at < 60000) { if (back.to === 'guia') guide(); els
 (async () => {
   const wait = (p, ms) => Promise.race([p, new Promise(ok => setTimeout(ok, ms))]); boot.step(.8, `Llamando a ${char.name || 'tu personaje'}`);
   await wait(Promise.all(stage.cast.map(a => a.ready)), 20000); boot.step(.93, 'Encendiendo los focos'); await wait(document.fonts?.ready, 4000);
-  stage.render(0, 0); requestAnimationFrame(loop); await new Promise(ok => setTimeout(ok, 60)); const dared = readDare(); boot.done(!!back, () => { heard = true; unlock(); music(); if (dared) openDare(dared); else if (!ls.get('guided', false) && !ls.get('last', null) && !Object.keys(bests).length) { $('hello').hidden = false; $('heGo').focus({ preventScroll: true }); } });
+  stage.render(0, 0); requestAnimationFrame(loop); await new Promise(ok => setTimeout(ok, 60)); const dared = readDare(); boot.done(!!back, () => { heard = true; unlock(); music(); setTimeout(() => { realsIn(); }, 1500); warmUp(); if (dared) openDare(dared); else if (!ls.get('guided', false) && !ls.get('last', null) && !Object.keys(bests).length) { $('hello').hidden = false; $('heGo').focus({ preventScroll: true }); } });
 })();
 export const _test = { get G() { return G; }, get K() { return K; }, get draft() { return draft; }, get screen() { return screen; }, see: f => { live = f; onFrame?.(f); }, begin, party: ids => MODES.party.start(ids), modes: MODES, rule: v => { rule = v; }, calib, finishTake, results, demo, dances, stage, solve, hand, show, startPlay, cfg, openCat, openWho, pr, guide, cl, setup, editChoreo, touching, plan, get last() { return last; }, get rival() { return rival; }, readDare, openDare, openYou, openPlan, openHow, get take() { return take; } };

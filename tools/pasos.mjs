@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 const J = new URL('../js/', import.meta.url), C = await import(new URL('choreo.js', J)), B = await import(new URL('body.js', J));
 const NJ = B.REST.length / 3, out = {};
-for (const id of ['sesenta', 'charleston', 'india']) {
+for (const id of ['sesenta', 'charleston', 'india', 'festival', 'rusa']) {
   const b = fs.readFileSync(new URL(`../moves/${id}.bin`, import.meta.url)), n = b.readInt32LE(0), q = new Int16Array(b.buffer.slice(b.byteOffset + 4, b.byteOffset + b.length)); let at = 0;
   const take = (len, k) => { const o = new Float32Array(len); for (let i = 0; i < len; i++) o[i] = q[at++] / k; return o; };
   const k = { n, P: take(n * NJ * 3, 25000), X: take(n, 10000), Y: take(n, 10000), G: take(n, 10000), legs: true, duration: n / C.FPS };

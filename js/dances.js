@@ -51,14 +51,15 @@ function dance(id, name, level, track, theme, every, ...seqs) {
 }
 /** Bailes de personas reales: captura de movimiento de la Universidad Carnegie Mellon (mocap.cs.cmu.edu), de uso libre. Los prepara tools/mocap.py. */
 let stepsP; const steps = () => stepsP ||= fetch(new URL(`../moves/pasos.json${new URL(import.meta.url).search}`, import.meta.url)).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
-async function real(id, name, level, track, theme) {
+async function real(id) {
   const r = await fetch(new URL(`../moves/${id}.bin${new URL(import.meta.url).search}`, import.meta.url)); if (!r.ok) throw new Error(r.status); const b = await r.arrayBuffer(), n = new DataView(b).getInt32(0, true), q = new Int16Array(b.slice(4)); let at = 0;
   const take = (len, k) => { const o = new Float32Array(len); for (let i = 0; i < len; i++) o[i] = q[at++] / k; return o; }, k = { n, P: take(n * NJ * 3, 25000), X: take(n, 10000), Y: take(n, 10000), G: take(n, 10000), legs: true, duration: n / FPS };
-  const list = (await steps())[id], still = Object.fromEntries(list.map(([t, ...v]) => [t, v])), mv = list.map(([t], i) => ({ t, gold: i === list.length - 1 || i === list.length >> 1 }));
-  return { ...k, still, moves: mv, id, name, level, audioStart: 0, theme, audio: { kind: 'track', id: track }, demo: true, real: true };
+  const list = (await steps())[id], still = Object.fromEntries(list.map(([t, ...v]) => [t, v])), mv = list.map(([t], i) => ({ t, gold: i === list.length - 1 || i === list.length >> 1 })); return { ...k, still, moves: mv };
 }
-/** Si no se pueden descargar, el juego sigue con los demás bailes. */
-export const realDances = () => Promise.all([['sesenta', 'Años 60', 'Fácil', 'twist', 'sol'], ['charleston', 'Charlestón', 'Normal', 'swing', 'turquesa'], ['india', 'Danza india', 'Difícil', 'raga', 'rosa']].map(a => real(...a).catch(e => (console.info('Baile', a[0], e.message), null)))).then(l => l.filter(Boolean));
+/** Fichas de los bailes reales. Los movimientos se descargan aparte, con load(), para que el juego se abra antes. */
+export const realDances = () => [['sesenta', 'Años 60', 'Fácil', 'twist', 'sol'], ['festival', 'Festival', 'Normal', 'festival', 'lima'], ['charleston', 'Charlestón', 'Normal', 'swing', 'turquesa'], ['india', 'Danza india', 'Difícil', 'raga', 'rosa'], ['rusa', 'Danza rusa', 'Difícil', 'estepa', 'coral']].map(([id, name, level, track, theme]) => {
+  let p = null; const c = { id, name, level, audioStart: 0, theme, audio: { kind: 'track', id: track }, demo: true, real: true, moves: [], duration: 40 }; c.load = () => p ||= real(id).then(k => Object.assign(c, k)).catch(e => { p = null; console.info('Baile', id, e.message); throw e; }); return c;
+});
 /** Serie suelta de posturas, sin rebote; la usa Fiesta. */
 export const sequence = (bpm, seq, every) => part(bpm, seq, every, 0);
 /** Posturas con nombre para el editor de pasos. */

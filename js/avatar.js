@@ -57,14 +57,16 @@ outline.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#inclu
 
 const Y = new T.Vector3(0, 1, 0), v1 = new T.Vector3(), v2 = new T.Vector3(), m4 = new T.Matrix4(), V = a => new T.Vector3(...a);
 
+/** El muñeco que sustituye a una persona realista lleva sus mismos colores. */
+const lookOf = c => c.model ? { ...c, ...LOOKS[c.model], ...(c.wearA ? { topColor: c.wearA } : {}), ...(c.wearB ? { bottomColor: c.wearB } : {}) } : c;
 const SKIRT = { len: .3, max: .28, k: 170, c: 13, back: false, hang: .7 };
 export class Avatar {
   /** live: se mueve en el escenario, con peso e inercia; si no, es un retrato quieto. */
   constructor(live = false) { this.root = new T.Group(); this.turn = 0; this.life = live ? new Life() : null; }
   /** Las personas realistas se descargan aparte: hasta que llegan, no se dibuja nada. En modo ligero se usa el muñeco. */
   build(c) {
-    const me = ++this.turn; this.rig?.dispose(); this.rig = null; this.toy({ ...c, ...(c.model ? LOOKS[c.model] : {}) }); this.char = c; this.waiting = false; if (!c.model || !GFX.real) return; this.root.clear(); this.waiting = true;
-    this.ready = loadPerson(c.model).then(d => { if (me !== this.turn) return; this.waiting = false; this.rig = new Rig(d); this.d = this.rig.size((.93 + c.height * .14)); this.parts = {}; this.root.add(this.rig.root); if (this.args) this.pose(...this.args); }).catch(() => { if (me === this.turn) { this.waiting = false; this.toy({ ...c, ...LOOKS[c.model] }); this.char = c; if (this.args) this.pose(...this.args); } });
+    const me = ++this.turn; this.rig?.dispose(); this.rig = null; this.toy(lookOf(c)); this.char = c; this.waiting = false; if (!c.model || !GFX.real) return; this.root.clear(); this.waiting = true;
+    this.ready = loadPerson(c.model).then(d => { if (me !== this.turn) return; this.waiting = false; this.rig = new Rig(d, { a: c.wearA, b: c.wearB }); this.d = this.rig.size((.93 + c.height * .14)); this.parts = {}; this.root.add(this.rig.root); if (this.args) this.pose(...this.args); }).catch(() => { if (me === this.turn) { this.waiting = false; this.toy(lookOf(c)); this.char = c; if (this.args) this.pose(...this.args); } });
   }
 
   toy(c) {

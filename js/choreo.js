@@ -1,6 +1,7 @@
 // De grabación en bruto a coreografía: limpieza, detección de pasos y puntuación.
 import { J, NJ, REST, LEGS, sub, norm, jt } from './body.js';
 import { magOf, sideOf } from './walk.js';
+import { refine, lengths, gestures, gestureAt, GEST } from './refine.js';
 
 export const FPS = 30;
 
@@ -36,17 +37,14 @@ export function buildTake(samples, duration) {
   const legs = LEGS.every(j => good.filter(s => s.f.v[j] > 0.5).length > good.length * 0.5);
   for (let j = 0; j < NJ; j++) {
     const leg = j >= J.knL;
-    // los puntos tapados se descartan y se interpolan entre los fiables
-    let keys = good.filter(s => s.f.v[j] > 0.35);
-    if (keys.length < good.length * 0.1) keys = good;
+    const T = good.map(s => s.t), V = good.map(s => s.f.v[j]);
     for (let c = 0; c < 3; c++) {
-      const o = j * 3 + c;
-      if (leg && !legs) { for (let i = 0; i < n; i++) P[i * NJ * 3 + o] = REST[o]; continue; }
-      const med = keys.map((s, i) => ({ t: s.t, f: median([keys[Math.max(0, i - 1)].f.p[o], s.f.p[o], keys[Math.min(keys.length - 1, i + 1)].f.p[o]]) }));
-      resample(med, v => v, (i, v) => { P[i * NJ * 3 + o] = v; });
-      smooth(P, n, NJ * 3, o, c === 2 ? 3 : 1.5);
+      const o = j * 3 + c; if (leg && !legs) { for (let i = 0; i < n; i++) P[i * NJ * 3 + o] = REST[o]; continue; }
+      const z = c === 2 ? 2 : 1, q = refine(T, good.map(s => s.f.p[o]), V, n, FPS, .045 * z, .13 * z); for (let i = 0; i < n; i++) P[i * NJ * 3 + o] = q[i];
     }
   }
+  lengths(P, n, NJ, [[J.shL, J.elL, J.wrL, J.haL], [J.shR, J.elR, J.wrR, J.haR], [J.elL, J.wrL, J.haL], [J.elR, J.wrR, J.haR], ...(legs ? [[J.hipL, J.knL, J.anL, J.heL, J.toL], [J.hipR, J.knR, J.anR, J.heR, J.toR], [J.knL, J.anL, J.heL, J.toL], [J.knR, J.anR, J.heR, J.toR]] : [])], .7);
+  for (let j = J.elL; j < NJ; j++) if (legs || j < J.knL) smooth(P, n, NJ * 3, j * 3 + 2, 2);
   // desplazamiento: a los lados en metros, y cerca o lejos como tamaño respecto al del principio (1)
   const mg = good.map(s => magOf(s.f)), t0 = good[0].t, first = mg.filter((_, i) => good[i].t < t0 + 1.2), m0 = median(first.length > 4 ? first : mg), mx = median(good.map(s => sideOf(s.f)));
   const near3 = (a, i) => median([a[Math.max(0, i - 1)], a[i], a[Math.min(a.length - 1, i + 1)]]);
@@ -66,14 +64,16 @@ export function buildTake(samples, duration) {
     }
     smooth(Y, n, 1, 0, 1.2);
   }
-  return { n, P, X, Y, G, legs, quality: good.length / samples.length };
+  const H = gestures(samples, n, FPS); return { n, P, X, Y, G, ...(H ? { H } : {}), legs, quality: good.length / samples.length };
 }
 
 export function sliceTake(k, t0, t1) {
   const a = Math.round(t0 * FPS), b = Math.max(a + 2, Math.min(k.n, Math.round(t1 * FPS)));
-  return { ...k, n: b - a, P: k.P.slice(a * NJ * 3, b * NJ * 3), X: k.X.slice(a, b), Y: k.Y.slice(a, b), ...(k.G ? { G: k.G.slice(a, b) } : {}) };
+  return { ...k, n: b - a, P: k.P.slice(a * NJ * 3, b * NJ * 3), X: k.X.slice(a, b), Y: k.Y.slice(a, b), ...(k.G ? { G: k.G.slice(a, b) } : {}), ...(k.H ? { H: k.H.slice(a * GEST, b * GEST) } : {}) };
 }
 
+/** Manos y cara grabadas, o null. */
+export const detailAt = (k, t) => gestureAt(k, t, FPS);
 const buf = new Float32Array(NJ * 3);
 /** Postura interpolada en el segundo t (el resultado se reutiliza entre llamadas salvo que pases `out`). */
 export function poseAt(k, t, out = buf) {

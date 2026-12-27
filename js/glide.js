@@ -94,10 +94,12 @@ export function rideMode(x) {
 /** Alas: detecta brazos abiertos y aleteos a partir de la altura de las manos. */
 export class Wings {
   constructor() { this.top = -1; this.low = 1; this.open = false; this.h = -.5; this.at = -9; this.n = 0; }
+  /** Todo se mide en largos de brazo, para que un niño vuele igual que un adulto. */
   see(f, t) {
-    const y = i => f.p[i * 3 + 1], X = i => f.p[i * 3], ok = f.v[J.wrL] > .35 && f.v[J.wrR] > .35; if (!ok) return 0; const h = this.h = (y(J.wrL) + y(J.wrR) - y(J.shL) - y(J.shR)) / 2, span = X(J.wrR) - X(J.wrL); this.open = span > .8 && h > -.34;
-    if (h > this.top) { this.top = h; this.tt = t; } this.low = Math.min(this.low, h); if (h > this.low + .16 && this.done) { this.done = false; this.top = h; this.tt = t; }
-    if (!this.done && this.top > -.12 && this.top - h > .24) { const k = clamp((this.top - h) / Math.max(.05, t - this.tt) / 2.2, .45, 1.15); this.done = true; this.low = h; if (t - this.tt < .8) { this.at = t; this.n++; return k; } } return 0;
+    const y = i => f.p[i * 3 + 1], X = i => f.p[i * 3], ok = f.v[J.wrL] > .35 && f.v[J.wrR] > .35; if (!ok) return 0; const seg = (a, b) => Math.hypot(X(a) - X(b), y(a) - y(b)), arm = Math.max(seg(J.shL, J.elL) + seg(J.elL, J.wrL), seg(J.shR, J.elR) + seg(J.elR, J.wrR)); this.arm = Math.max(arm, (this.arm || .3) * .9995); const K = clamp(this.arm / .5, .55, 1.15);
+    const h = this.h = (y(J.wrL) + y(J.wrR) - y(J.shL) - y(J.shR)) / 2 / K, span = (X(J.wrR) - X(J.wrL)) / K; this.open = span > .72 && h > -.38;
+    if (h > this.top) { this.top = h; this.tt = t; } this.low = Math.min(this.low, h); if (h > this.low + .13 && this.done) { this.done = false; this.top = h; this.tt = t; }
+    if (!this.done && this.top > -.2 && this.top - h > .19) { const k = clamp((this.top - h) / Math.max(.05, t - this.tt) / 1.8, .55, 1.15); this.done = true; this.low = h; if (t - this.tt < .95) { this.at = t; this.n++; return k; } } return 0;
   }
 }
 const SPEED = { facil: 7.5, normal: 9, dificil: 10.5 }, RAD = { facil: 1.05, normal: .86, dificil: .72 }, FLY = 72;

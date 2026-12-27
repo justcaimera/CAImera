@@ -44,7 +44,7 @@ const SOUND = [() => { hiss(1700, .32, .16, 'bandpass'); beep(0, 190, .2, .09); 
 
 const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'), song = () => { const s = ls.get('drumSong', null); return /^[\w-]{11}$/.test(s?.id || '') ? s : null; };
 export function drumMode(x) {
-  const { el } = x, WIN = { facil: .27, normal: .21, dificil: .155 }, SECS = 72, YSECS = 95, yt = () => x.option(what) === 'yt';
+  const { el } = x, WIN = { facil: .32, normal: .25, dificil: .165 }, SECS = 72, YSECS = 95, yt = () => x.option(what) === 'yt';
   const what = { id: 'bateria', mode: 'bateria', name: 'Batería', cat: 'reflejos', opt: { key: 'ritmo', title: 'Música', items: [...Object.entries(TRACKS).map(([k, t]) => [k, t.name]), ['yt', 'YouTube']] },
     get audio() { const s = song(); return yt() && s ? { kind: 'yt', id: s.id, from: s.from || 0 } : undefined; }, blocked: () => yt() && !song() ? 'Busca una canción y elige un vídeo, o pega un enlace.' : '', extra: finder };
   /** Buscador que sale debajo de las opciones al elegir YouTube. */

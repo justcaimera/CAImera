@@ -37,6 +37,7 @@ export function loadModel(onP) {
 // ---------- manos y cara (opcional): se miran por turnos, en recortes hechos alrededor de donde el cuerpo dice que están
 let fine = false, dk = null, dLoad = null, dBusy = false, dTurn = 0, dn = 0; const dJobs = new Map();
 export const detail = { at: 0, hand: { L: null, R: null }, face: null, seen: { L: 0, R: 0 }, runs: 0 };
+export const detailOn = () => fine;
 export const setDetail = on => { fine = on; if (!on) { detail.at = 0; detail.face = detail.hand.L = detail.hand.R = null; } }, detailReady = () => !!dk && !dLoad?.wait;
 const dAsk = (m, move = []) => new Promise((ok, no) => { const id = ++dn; dJobs.set(id, { ok, no }); dk.postMessage({ ...m, id }, move); });
 /** Descarga los dos detectores (unos 12 MB) la primera vez que se usan. */
@@ -45,8 +46,8 @@ export function loadDetail(onP) {
   if (!dLoad) { const p = (async () => { const part = [0, 0], say = i => k => { part[i] = k; onP?.(part[0] * .68 + part[1] * .32); }, models = await Promise.all([fetchModel(base + 'hand_landmarker.task', say(0), 7819105), fetchModel(base + 'face_landmarker.task', say(1), 3758596)]); dk = new Worker(new URL('./detail.js' + new URL(import.meta.url).search, import.meta.url)); const drop = e => { for (const j of dJobs.values()) j.no(e); dJobs.clear(); }; dk.onmessage = ({ data: d }) => { const j = dJobs.get(d.id); dJobs.delete(d.id); d.error ? j?.no(new Error(d.error)) : j?.ok(d.r); }; dk.onerror = e => { e.preventDefault?.(); drop(new Error(e.message || 'hilo')); }; await dAsk({ init: { base, models, cpu: new URLSearchParams(location.search).has('cpu') } }); p.wait = false; })(); p.wait = true; dLoad = p; p.catch(() => { dk?.terminate(); dk = null; dLoad = null; }); } return dLoad;
 }
 /** f: la persona recién vista en la imagen de la cámara. Lanza como mucho un recorte cada vez. */
-export function lookCloser(f, video = cam) {
-  if (!fine || !detailReady() || dBusy || !f?.img || !video.videoWidth) return; const im = f.img, W = video.videoWidth, H = video.videoHeight, S = f.mag * H, now = performance.now(), kind = ['handL', 'face', 'handR', 'face'][dTurn++ % 4];
+export function lookCloser(f, video = cam, only = '') {
+  if (!fine || !detailReady() || dBusy || !f?.img || !video.videoWidth) return; const im = f.img, W = video.videoWidth, H = video.videoHeight, S = f.mag * H, now = performance.now(), kind = ['handL', 'face', 'handR', 'face'][only === 'face' ? 1 : dTurn++ % 4];
   let x, y, side; if (kind === 'face') { x = im[0].x * W; y = im[0].y * H; side = S * .46; } else { const [w, a, b] = kind === 'handL' ? [15, 19, 17] : [16, 20, 18]; if ((im[w].visibility ?? 1) < .5) return; x = (im[w].x * .25 + (im[a].x + im[b].x) * .375) * W; y = (im[w].y * .25 + (im[a].y + im[b].y) * .375) * H; side = S * .42; }
   if (side < 36 || x < 0 || y < 0 || x > W || y > H) return; dBusy = true; side = Math.round(side); const px = side < 224 ? 256 : 320;
   createImageBitmap(video, Math.round(x - side / 2), Math.round(y - side / 2), side, side, { resizeWidth: px, resizeHeight: px }).then(frame => dAsk({ kind: kind === 'face' ? 'face' : 'hand', frame }, [frame])).then(r => {

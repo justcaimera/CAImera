@@ -26,10 +26,10 @@ export const FOOD = {
   brocoli(g) { g.fillStyle = '#9ccf6a'; g.beginPath(); g.roundRect(-.18, 0, .36, .75, .1); g.fill(); line(g); for (const [x, y, r] of [[-.42, -.1, .34], [.42, -.1, .34], [0, -.38, .42], [0, 0, .3]]) { circle(g, x, y, r, '#2f8a3a'); } },
 }, GOOD = ['hamburguesa', 'donut', 'fresa'];
 function pie(g) { ell(g, 0, .2, .9, .4, '#c98d58'); line(g); for (const [x, y, r] of [[-.5, 0, .36], [.5, 0, .36], [-.15, -.2, .42], [.25, -.15, .4]]) circle(g, x, y, r, '#fffaf0'); circle(g, .05, -.55, .16, '#e8232f'); }
-function balloon(g, c) { g.strokeStyle = '#fff'; g.lineWidth = .04; g.beginPath(); g.moveTo(0, 1); g.quadraticCurveTo(.2, 1.4, 0, 1.8); g.stroke(); ell(g, 0, 0, .86, 1, c); line(g); g.fillStyle = c; g.beginPath(); g.moveTo(-.12, 1.13); g.lineTo(.12, 1.13); g.lineTo(0, .96); g.fill(); ell(g, -.32, -.42, .16, .26, 'rgba(255,255,255,.6)', .5); }
+export function balloon(g, c) { g.strokeStyle = '#fff'; g.lineWidth = .04; g.beginPath(); g.moveTo(0, 1); g.quadraticCurveTo(.2, 1.4, 0, 1.8); g.stroke(); ell(g, 0, 0, .86, 1, c); line(g); g.fillStyle = c; g.beginPath(); g.moveTo(-.12, 1.13); g.lineTo(.12, 1.13); g.lineTo(0, .96); g.fill(); ell(g, -.32, -.42, .16, .26, 'rgba(255,255,255,.6)', .5); }
 
 export function mirrorMode(x) {
-  const what = { id: 'espejo', mode: 'espejo', name: 'Espejo loco', cat: 'reflejos', cam: true, how: 'Te verás en la pantalla con disfraces y superarás cuatro pruebas cortas. Tu imagen solo se usa en este dispositivo para mostrarla: no se guarda, no se graba ni se envía.' };
+  const what = { id: 'espejo', mode: 'espejo', name: 'Espejo loco', cat: 'espejo', cam: true, how: 'Te verás en la pantalla con disfraces y superarás cuatro pruebas cortas. Tu imagen solo se usa en este dispositivo para mostrarla: no se guarda, no se graba ni se envía.' };
   async function start() {
     const music = await renderLoop('espejo'), n = x.players().length, order = Object.keys(PARTS).sort(() => Math.random() - .5), c = x.el('canvas', { id: 'mirror' }), g = c.getContext('2d', { alpha: false }); x.$('mirror')?.remove(); x.$('game').prepend(c); let r = 0, t0 = 1.2, on = false, over = 0, W = 0, H = 0;
     const A = open(x, what, start, { music, name: 'Espejo loco', wait: 'Tu imagen no se guarda ni se envía', hold: 0, tick, stop: () => { c.remove(); if (x.$('game').dataset.sport === 'espejo') delete x.$('game').dataset.sport; } , person: see }), { ps, say, card, G } = A; G.flat = true; const bits = []; G.info = () => ({ part: order[r], on, t0 }); G.order = order;

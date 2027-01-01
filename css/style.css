@@ -294,4 +294,4 @@ html,body{overflow:hidden;height:100%}#home{overflow:hidden}
 .coin::before{content:'';display:inline-block;width:.8em;height:.8em;margin-right:.3em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0 0 18%,#ffc928 20% 60%,#d98f00 62%);box-shadow:0 0 0 2px var(--ink);vertical-align:-.06em}
 #cuPot{margin:14px 0 4px;font:400 22px/1.2 var(--tit)}#cuPot[hidden]{display:none}
 
-@media(min-width:761px) and (min-height:481px){#cat[data-k=accion] #catList{grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}#cat[data-k=accion] .card b{font-size:clamp(11.5px,1.12vw,18px);padding:7px 8px 2px}#cat[data-k=accion] .card span{padding-inline:8px}#cat[data-k=accion] .ft{padding-inline:8px}}
+@media(min-width:761px) and (min-height:481px){#cat:is([data-k=espejo],[data-k=accion]) #catList{grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}#cat:is([data-k=espejo],[data-k=accion]) .card b{font-size:clamp(11.5px,1.12vw,18px);padding:7px 8px 2px}#cat:is([data-k=espejo],[data-k=accion]) .card span{padding-inline:8px}#cat:is([data-k=espejo],[data-k=accion]) .ft{padding-inline:8px}}

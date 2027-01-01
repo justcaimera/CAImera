@@ -48,6 +48,7 @@ La cámara solo funciona en `localhost` o en páginas `https`, no abriendo `inde
 | `js/volley.js` | Voleibol |
 | `js/mirror.js` | Espejo loco. Dibuja la cámara en un lienzo de la página: la imagen no se guarda ni se envía |
 | `js/magic.js` | Espejo mágico: Pinta el cielo, Globos de colores, Pompas con la boca y Atrapa luciérnagas, sobre la imagen de la cámara, que tampoco se guarda ni se envía |
+| `js/dodge.js` | Esquiva las X: cajas que vienen hacia quien juega, que se ve en pantalla |
 | `js/wonder.js` | Más Espejo mágico: monstruo comilón, orquesta, caras, nieve y pintacaras |
 | `js/family.js` | Pasa la bomba, Sombras chinescas y El escondite inglés |
 | `js/castle.js`, `js/castle2.js` | Castillo: ocho pruebas de barro y bolas, la tropa y el asalto final |
